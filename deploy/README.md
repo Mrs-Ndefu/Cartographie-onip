@@ -1,0 +1,88 @@
+# Déploiement de production FACM01
+
+Backend (API + tableau de bord), base PostgreSQL et application web de saisie, sur un serveur
+Linux avec Docker, derrière Caddy (HTTPS automatique). L'APK Android release se construit à part
+(`android-release.sh`).
+
+Pour le serveur local du bureau, sans nom de domaine : voir `serveur-local/README.md`.
+
+```
+Internet ──443──> Caddy ──> backend:8080 ──> postgres:5432
+                    └──> app web (fichiers statiques)
+```
+
+Seuls les ports 80 et 443 sont ouverts. PostgreSQL et le port 8080 ne sont pas exposés.
+
+## Prérequis
+
+- Serveur Ubuntu 22.04/24.04, 2 Go de RAM minimum, 20 Go de disque.
+- Docker et le plugin compose : `curl -fsSL https://get.docker.com | sh`
+- Deux noms DNS (enregistrements A) pointant vers l'IP du serveur, par exemple :
+  - `api.<domaine>` : API et tableau de bord ;
+  - `saisie.<domaine>` : application web de saisie.
+- Pare-feu : `ufw allow OpenSSH && ufw allow 80,443/tcp && ufw enable`
+
+## Premier déploiement
+
+```bash
+git clone https://github.com/Mrs-Ndefu/Cartographie-onip.git
+cd Cartographie-onip/deploy
+./gen-secrets.sh api.<domaine> saisie.<domaine> <email-contact> <email-admin>
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml logs -f backend   # attendre "Started Facm01Application"
+```
+
+Puis :
+
+1. Ouvrir `https://api.<domaine>/dashboard` et se connecter avec `BOOTSTRAP_ADMIN_USERNAME` et
+   `BOOTSTRAP_ADMIN_PASSWORD` (dans `deploy/.env`). Changer ce mot de passe.
+2. Désactiver le compte agent de démarrage (`BOOTSTRAP_AGENT_USERNAME`).
+3. Importer le personnel (Gérer les agents > Personnel importé), puis créer les comptes.
+4. Créer les zones et importer les sites.
+5. Installer la sauvegarde quotidienne :
+   `sudo crontab -e` puis `0 2 * * * /chemin/Cartographie-onip/deploy/backup.sh >> /var/log/facm01-backup.log 2>&1`
+
+## Mise à jour
+
+```bash
+cd Cartographie-onip && git pull
+cd deploy && ./backup.sh && docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Le schéma de la base est mis à jour automatiquement au démarrage (`ddl-auto: update`) : d'où la
+sauvegarde avant chaque mise à jour.
+
+## Restaurer une sauvegarde
+
+```bash
+gunzip -c /var/backups/facm01/carto_onip_rdc-AAAAMMJJ-HHMMSS.sql.gz \
+  | docker compose -f docker-compose.prod.yml exec -T postgres psql -U facm01 -d carto_onip_rdc
+```
+
+(dans une base vide : arrêter le backend, supprimer puis recréer la base avant.)
+
+## Application Android
+
+```bash
+./android-release.sh
+```
+
+- Le premier lancement crée la clé de signature `android-app/keystore/` et
+  `android-app/keystore.properties`. **Les sauvegarder hors du poste** (deux supports différents) :
+  sans eux, plus aucune mise à jour de l'app ne peut s'installer sur les téléphones.
+- Augmenter `versionCode` (et `versionName`) dans `android-app/app/build.gradle.kts` à chaque
+  nouvelle version distribuée.
+- Les agents saisissent `https://api.<domaine>` comme adresse du serveur à la connexion.
+
+## Avant d'ouvrir au public : à vérifier
+
+- [ ] Base de production vide : aucun compte de test (`admin@onip.local`, `agent1@`, `chef1@`,
+      `admin.test@`…), mot de passe admin changé.
+- [ ] `/download` renvoie 404 (bloqué par Caddy) : `curl -I https://api.<domaine>/download/`
+- [ ] Bug corrigé : un mauvais mot de passe à l'envoi ne doit pas déconnecter l'agent
+      (`android-app/.../data/network/NetworkModule.kt`, réponse 401 de `api/auth/login`).
+- [x] Trafic HTTP en clair interdit dans l'app (version 1.1, sauf émulateur)
+      (`android-app/app/src/main/res/xml/network_security_config.xml`).
+      Pour un vrai domaine, retirer aussi `res/raw/onip_ca.crt` s'il n'est plus utile.
+- [ ] Sauvegarde testée (lancer `backup.sh`, puis une restauration sur une base de test).
+- [ ] Sauvegardes copiées hors du serveur.

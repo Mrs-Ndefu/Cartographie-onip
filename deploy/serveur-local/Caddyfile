@@ -1,0 +1,20 @@
+{
+	# Pas de nom de domaine : certificat émis par l'autorité interne de Caddy
+	# (racine dans le volume caddy-data, valable 10 ans ; certificats renouvelés automatiquement).
+	local_certs
+	skip_install_trust
+	# Connexions par adresse IP : pas de SNI envoyé par le client.
+	default_sni 172.16.0.214
+}
+
+https://172.16.0.214 {
+	tls internal
+	# Certificat racine à installer sur les PC (et intégré à l'app Android).
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	reverse_proxy backend:8080
+}

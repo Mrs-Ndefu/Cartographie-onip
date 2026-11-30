@@ -1,0 +1,22 @@
+services:
+  backend:
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+  caddy:
+    image: caddy:2-alpine
+    container_name: carto-onip-prod-caddy
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  caddy-data:
+    name: carto-onip-caddy-data
+  caddy-config:
+    name: carto-onip-caddy-config

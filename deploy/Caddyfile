@@ -1,0 +1,37 @@
+# Caddy obtient et renouvelle seul les certificats HTTPS (Let's Encrypt) pour les deux noms,
+# qui doivent pointer vers l'IP du serveur avant le premier démarrage.
+{
+	email {$ACME_EMAIL}
+}
+
+# API (app Android + app web) et tableau de bord.
+{$API_DOMAIN} {
+	encode gzip
+
+	# Page d'installation et APK de debug, ajoutés pour les tests en réseau local : jamais
+	# exposés sur Internet (cf. docs/Mise_en_production_FACM01.docx).
+	respond /download* 404
+
+	reverse_proxy backend:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# Application web de saisie (fichiers statiques).
+{$APP_DOMAIN} {
+	encode gzip
+	root * /srv/web
+	try_files {path} /index.html
+	file_server
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
