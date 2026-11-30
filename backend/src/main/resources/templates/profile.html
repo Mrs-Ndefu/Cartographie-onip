@@ -44,7 +44,7 @@
         <p class="text-secondary small mb-3" th:text="'@' + ${agent.username}">-</p>
 
         <form th:action="@{/dashboard/profile/photo}" method="post" enctype="multipart/form-data" class="d-flex gap-2 justify-content-center">
-          <input type="file" name="file" accept="image/*" class="form-control form-control-sm" style="max-width: 220px;" required>
+          <input type="file" name="file" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm" style="max-width: 220px;" required>
           <button type="submit" class="btn btn-sm btn-outline-primary">Envoyer</button>
         </form>
       </div>

@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -17,6 +19,8 @@ import java.util.regex.Pattern;
 public class AgentService {
 
     private static final long MAX_PHOTO_SIZE = 2 * 1024 * 1024; // 2 Mo
+    private static final Set<String> DISPLAYABLE_PHOTO_TYPES =
+            Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
 
     // Format simple mais suffisant pour rejeter les noms d'utilisateur qui ne ressemblent pas
     // à une adresse mail (le nom d'utilisateur EST l'adresse mail de l'agent, pas un pseudo).
@@ -298,8 +302,14 @@ public class AgentService {
         if (contentType == null || !contentType.startsWith("image/")) {
             throw new IllegalArgumentException("Le fichier doit être une image");
         }
+        // Seuls les formats affichés par tous les navigateurs : un HEIC/HEIF d'iPhone serait
+        // enregistré mais resterait invisible dans le tableau de bord.
+        String type = contentType.toLowerCase(Locale.ROOT);
+        if (!DISPLAYABLE_PHOTO_TYPES.contains(type)) {
+            throw new IllegalArgumentException("Format de photo non pris en charge : choisissez une image JPEG, PNG ou WebP");
+        }
         Agent agent = getAgent(id);
-        agent.setPhoto(photo, contentType);
+        agent.setPhoto(photo, type);
         return agentRepository.save(agent);
     }
 }

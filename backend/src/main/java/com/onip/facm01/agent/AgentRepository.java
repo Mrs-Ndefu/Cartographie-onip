@@ -5,11 +5,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+// Lectures en transaction : la photo (@Lob, type oid PostgreSQL) ne peut être lue qu'en
+// transaction ("Large Objects may not be used in auto-commit mode"), or plusieurs contrôleurs
+// appellent ce dépôt directement, hors service transactionnel.
+@Transactional(readOnly = true)
 public interface AgentRepository extends JpaRepository<Agent, UUID> {
     Optional<Agent> findByUsername(String username);
 
