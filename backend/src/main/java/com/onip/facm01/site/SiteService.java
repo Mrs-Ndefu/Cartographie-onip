@@ -43,6 +43,12 @@ public class SiteService {
                     .toList();
             return new SyncResponse(List.of(), rejected);
         }
+        if (agent != null && agent.isFieldAgentWithoutZone()) {
+            // Refus sans perte : l'app garde les fiches et les renverra une fois la zone attribuée.
+            return new SyncResponse(List.of(), items.stream()
+                    .map(item -> new SyncRejection(item.id(), Agent.NO_ZONE_MESSAGE))
+                    .toList());
+        }
 
         List<UUID> accepted = new ArrayList<>();
         List<SyncRejection> rejected = new ArrayList<>();

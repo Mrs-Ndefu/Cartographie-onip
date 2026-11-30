@@ -49,6 +49,12 @@ public class HouseholdService {
 
     @Transactional
     public SyncResponse sync(List<HouseholdSyncItem> items, Agent agent) {
+        if (agent != null && agent.isFieldAgentWithoutZone()) {
+            // Refus sans perte : l'app garde les foyers et les renverra une fois la zone attribuée.
+            return new SyncResponse(List.of(), items.stream()
+                    .map(item -> new SyncRejection(item.id(), Agent.NO_ZONE_MESSAGE))
+                    .toList());
+        }
         List<UUID> accepted = new ArrayList<>();
         List<SyncRejection> rejected = new ArrayList<>();
 

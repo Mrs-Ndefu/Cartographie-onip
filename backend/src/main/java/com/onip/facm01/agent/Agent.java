@@ -156,6 +156,15 @@ public class Agent {
         this.zone = zone;
     }
 
+    // Agent ou chef d'équipe sans zone d'affectation : il ne peut rien enregistrer (ménages,
+    // fiches de repérage) tant qu'un ADMIN/superviseur ne lui a pas attribué une zone.
+    public static final String NO_ZONE_MESSAGE =
+            "Vous n'êtes affecté à aucune zone : l'enregistrement est bloqué. Contactez votre superviseur.";
+
+    public boolean isFieldAgentWithoutZone() {
+        return (role == AgentRole.AGENT || role == AgentRole.CHEF_EQUIPE) && zone == null;
+    }
+
     public Agent getSuperviseur() {
         return superviseur;
     }

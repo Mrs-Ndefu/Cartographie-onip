@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -75,9 +76,18 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
     // un AGENT n'a accès qu'à l'Adressage, cf. SiteService#sync côté backend qui applique la
     // même règle si jamais cet écran était contourné.
     val canAccessReperage = role != null && role != "AGENT"
+    // Agent ou chef d'équipe sans zone d'affectation : saisie bloquée (le serveur refuse aussi
+    // leurs envois, cf. Agent#isFieldAgentWithoutZone côté backend).
+    val zone by AppContainer.agentZone.collectAsState()
+    val blockedNoZone = (role == "AGENT" || role == "CHEF_EQUIPE") && zone == null
 
     // Données envoyées depuis plus de 24 h : effacées de l'appareil à l'ouverture de l'accueil.
     LaunchedEffect(Unit) { SecureSync.purgeSynced() }
+    // Zone et rôle relus à chaque ouverture de l'accueil : une zone tout juste attribuée débloque
+    // la saisie sans reconnexion. Hors connexion, la dernière zone connue est gardée.
+    LaunchedEffect(Unit) {
+        runCatching { AppContainer.api().agent.me() }.getOrNull()?.let { AppContainer.applyAgent(it) }
+    }
 
     // Filtre Province / Ville / Commune / Quartier : compteurs et envoi limités à ce lieu.
     var placeFilter by remember { mutableStateOf(PlaceFilter()) }
@@ -130,6 +140,8 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 sitesPending = sitesPending,
                 onSend = { showSend = true },
             )
+            if (blockedNoZone) NoZoneWarning()
+            val blockedMessage = "Vous n'êtes affecté à aucune zone : contactez votre superviseur."
             HomeActionCard(
                 title = "Adressage",
                 subtitle = "Enregistrer un nouveau foyer",
@@ -137,7 +149,11 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 countLabel = if (households.size > 1) "foyers sur l'appareil" else "foyer sur l'appareil",
                 icon = Icons.Filled.Add,
                 accent = OnipBlue,
-                onClick = { onNavigate(Routes.CAPTURE) },
+                enabled = !blockedNoZone,
+                onClick = {
+                    if (blockedNoZone) scope.launch { snackbarHostState.showSnackbar(blockedMessage) }
+                    else onNavigate(Routes.CAPTURE)
+                },
             )
             if (canAccessReperage) {
                 HomeActionCard(
@@ -147,7 +163,11 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                     countLabel = if (sites.size > 1) "fiches sur l'appareil" else "fiche sur l'appareil",
                     icon = Icons.Filled.LocationOn,
                     accent = SyncedGreen,
-                    onClick = { onNavigate(Routes.REPERAGE) },
+                    enabled = !blockedNoZone,
+                    onClick = {
+                        if (blockedNoZone) scope.launch { snackbarHostState.showSnackbar(blockedMessage) }
+                        else onNavigate(Routes.REPERAGE)
+                    },
                 )
             }
         }
@@ -276,6 +296,33 @@ private fun DetailRow(label: String, synced: Int, pending: Int) {
     }
 }
 
+/** Bandeau affiché à l'agent / chef d'équipe sans zone : la saisie est bloquée. */
+@Composable
+private fun NoZoneWarning() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(24.dp))
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(
+                    "Aucune zone d'affectation",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Text(
+                    "Vous ne pouvez rien enregistrer tant que votre superviseur ne vous a pas affecté à une zone. Revenez sur cet écran une fois l'affectation faite.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomeActionCard(
     title: String,
@@ -284,12 +331,13 @@ private fun HomeActionCard(
     countLabel: String,
     icon: ImageVector,
     accent: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     // Carte claire, liseré et pastille d'icône à la couleur de l'activité (bleu = adressage,
     // vert = repérage) : lisible quelles que soient les couleurs du système.
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
