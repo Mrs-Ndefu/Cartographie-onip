@@ -1,0 +1,52 @@
+# Déploiement serveur : PostgreSQL + backend FACM01.
+# Usage : cp .env.example .env  (puis remplir)  &&  docker compose -f docker-compose.prod.yml up -d --build
+# (docker-compose.yml reste réservé au développement : PostgreSQL seul, port 5432 ouvert.)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: carto-onip-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-carto_onip_rdc}
+      POSTGRES_USER: ${DB_USER:-facm01}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant dans .env}
+      TZ: Africa/Kinshasa
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Pas de port publié : la base n'est joignable que par le backend, sur le réseau Docker.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    image: carto-onip/facm01-backend:latest
+    container_name: carto-onip-prod-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-carto_onip_rdc}
+      DB_USER: ${DB_USER:-facm01}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant dans .env}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-10080}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin@onip.local}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?BOOTSTRAP_ADMIN_PASSWORD manquant dans .env}
+      BOOTSTRAP_AGENT_USERNAME: ${BOOTSTRAP_AGENT_USERNAME:-agent1@onip.local}
+      BOOTSTRAP_AGENT_PASSWORD: ${BOOTSTRAP_AGENT_PASSWORD:?BOOTSTRAP_AGENT_PASSWORD manquant dans .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPRING_THYMELEAF_CACHE: "true"
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
+    name: carto-onip-prod-pgdata

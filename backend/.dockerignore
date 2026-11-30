@@ -1,0 +1,11 @@
+target/
+data/
+.mvn/
+mvnw
+mvnw.cmd
+database/
+*.log
+.claude/
+.idea/
+.vscode/
+.env

@@ -1,4 +1,6 @@
 target/
+# Secrets du déploiement Docker (cf. .env.example)
+.env
 *.iml
 .idea/
 .vscode/
