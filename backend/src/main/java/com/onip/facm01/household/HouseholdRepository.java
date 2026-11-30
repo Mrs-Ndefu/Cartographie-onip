@@ -32,6 +32,16 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
     // Historique du superviseur : ménages (non retirés) enregistrés par ses agents.
     List<Household> findByAgent_IdInAndArchivedFalseOrderByCreatedAtDesc(Collection<UUID> agentIds);
 
+    // Contours de la carte (BoundaryService) : [id, latitude, longitude, statut, province, ville,
+    // commune, quartier] des foyers actifs géolocalisés.
+    @Query("""
+            SELECT h.id, h.location.latitude, h.location.longitude, h.status,
+                   h.address.province, h.address.ville, h.address.commune, h.address.quartier
+            FROM Household h
+            WHERE h.archived = false AND h.location.latitude IS NOT NULL AND h.location.longitude IS NOT NULL
+            """)
+    List<Object[]> findBoundaryRows();
+
     @Query("SELECT h.createdAt FROM Household h WHERE h.archived = false")
     List<Instant> findAllCreatedAt();
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -175,20 +176,27 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         )
                     }
                     if (uiState.gpsLoading) {
-                        Text("Recherche du signal GPS (jusqu'à 30 s)…", style = MaterialTheme.typography.bodySmall)
+                        Text(uiState.gpsProgress ?: "Recherche des satellites…", style = MaterialTheme.typography.bodySmall)
                     }
                     uiState.gpsError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     OutlinedButton(
                         onClick = {
-                            locationPermissionLauncher.launch(
-                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                            )
+                            // Pendant la recherche, le bouton devient « Arrêter » (garde le
+                            // meilleur relevé déjà reçu).
+                            if (uiState.gpsLoading) {
+                                viewModel.stopLocation()
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                )
+                            }
                         },
-                        enabled = !uiState.gpsLoading,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) {
                         if (uiState.gpsLoading) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Arrêter")
                         } else {
                             Text(if (uiState.hasLocation) "Relever à nouveau" else "Localiser")
                         }

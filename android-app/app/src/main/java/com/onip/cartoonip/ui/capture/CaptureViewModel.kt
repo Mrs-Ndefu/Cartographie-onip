@@ -75,6 +75,8 @@ data class CaptureUiState(
     val locationStale: Boolean = false,
     val gpsLoading: Boolean = false,
     val gpsError: String? = null,
+    // Avancement de la recherche (temps écoulé, satellites captés), affiché pendant l'attente.
+    val gpsProgress: String? = null,
     val generatedCode: String? = null,
     val photoPaths: List<String> = emptyList(),
     val photoError: String? = null,
@@ -282,19 +284,25 @@ class CaptureViewModel : ViewModel() {
     }
 
     fun captureLocation() {
-        update { copy(gpsLoading = true, gpsError = null) }
+        update { copy(gpsLoading = true, gpsError = null, gpsProgress = null) }
         viewModelScope.launch {
             if (!locationHelper.hasPermission()) {
                 update { copy(gpsLoading = false, gpsError = "Autorisation de localisation refusée.") }
                 return@launch
             }
-            val fix = locationHelper.bestFix() ?: locationHelper.recentLastKnown()
+            if (!locationHelper.isGpsEnabled()) {
+                update { copy(gpsLoading = false, gpsError = "Le GPS du téléphone est désactivé (ou en mode « économie de batterie ») : activez la localisation en mode « haute précision », puis réessayez.") }
+                return@launch
+            }
+            val fix = locationHelper.bestFix(onProgress = { p -> update { copy(gpsProgress = p.message) } })
+                ?: locationHelper.recentLastKnown()
             if (fix == null) {
-                update { copy(gpsLoading = false, gpsError = "Position indisponible — activez le GPS et réessayez.") }
+                update { copy(gpsLoading = false, gpsProgress = null, gpsError = "Aucun satellite trouvé — sans internet, placez-vous à l'extérieur, loin des bâtiments, et réessayez (le premier relevé peut prendre quelques minutes).") }
             } else {
                 update {
                     copy(
                         gpsLoading = false,
+                        gpsProgress = null,
                         gpsError = null,
                         latitude = fix.latitude,
                         longitude = fix.longitude,
@@ -305,6 +313,9 @@ class CaptureViewModel : ViewModel() {
             }
         }
     }
+
+    /** « Arrêter » : garde la meilleure position déjà reçue (ou signale qu'il n'y en a pas). */
+    fun stopLocation() = locationHelper.stop()
 
     // Emplacement de la photo en cours de prise — un seul bouton "Prendre une photo" réutilisé
     // pour toute la galerie (jusqu'à MAX_HOUSEHOLD_PHOTOS) plutôt qu'un bouton par emplacement ;

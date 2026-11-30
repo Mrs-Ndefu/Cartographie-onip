@@ -117,20 +117,34 @@ fun ReperageFormScreen(
             SectionCard("Q7. Coordonnées GPS (latitude, longitude, altitude, précision)") {
                 OutlinedButton(
                     onClick = {
-                        locationPermissionLauncher.launch(
-                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                        )
+                        // Pendant la recherche, le bouton devient « Arrêter » (garde le meilleur
+                        // relevé déjà reçu).
+                        if (uiState.locating) {
+                            viewModel.stopLocation()
+                        } else {
+                            locationPermissionLauncher.launch(
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                            )
+                        }
                     },
-                    enabled = !uiState.locating,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (uiState.locating) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Arrêter")
                     } else {
                         Icon(Icons.Filled.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(if (uiState.latitude != null) "Relever à nouveau la position" else "Relever la position GPS")
                     }
+                }
+                if (uiState.locating) {
+                    Text(
+                        uiState.locationProgress ?: "Recherche des satellites…",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
                 uiState.locationError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))

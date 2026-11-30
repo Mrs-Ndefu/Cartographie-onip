@@ -28,6 +28,7 @@ data class SiteFormState(
 
     val locating: Boolean = false,
     val locationError: String? = null,
+    val locationProgress: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     val altitude: Double? = null,
@@ -129,19 +130,25 @@ class ReperageFormViewModel : ViewModel() {
     }
 
     fun captureLocation() {
-        update { copy(locating = true, locationError = null) }
+        update { copy(locating = true, locationError = null, locationProgress = null) }
         viewModelScope.launch {
             if (!locationHelper.hasPermission()) {
                 update { copy(locating = false, locationError = "Autorisation de localisation refusée.") }
                 return@launch
             }
-            val fix = locationHelper.bestFix() ?: locationHelper.recentLastKnown()
+            if (!locationHelper.isGpsEnabled()) {
+                update { copy(locating = false, locationError = "Le GPS du téléphone est désactivé (ou en mode « économie de batterie ») : activez la localisation en mode « haute précision », puis réessayez.") }
+                return@launch
+            }
+            val fix = locationHelper.bestFix(onProgress = { p -> update { copy(locationProgress = p.message) } })
+                ?: locationHelper.recentLastKnown()
             if (fix == null) {
-                update { copy(locating = false, locationError = "Position indisponible — activez le GPS et réessayez.") }
+                update { copy(locating = false, locationProgress = null, locationError = "Aucun satellite trouvé — sans internet, placez-vous à l'extérieur, loin des bâtiments, et réessayez (le premier relevé peut prendre quelques minutes).") }
             } else {
                 update {
                     copy(
                         locating = false,
+                        locationProgress = null,
                         locationError = null,
                         latitude = fix.latitude,
                         longitude = fix.longitude,
@@ -152,6 +159,9 @@ class ReperageFormViewModel : ViewModel() {
             }
         }
     }
+
+    /** « Arrêter » : garde la meilleure position déjà reçue (ou signale qu'il n'y en a pas). */
+    fun stopLocation() = locationHelper.stop()
 
     fun save(onDone: () -> Unit) {
         val state = _uiState.value
