@@ -46,8 +46,17 @@ docker compose -f docker-compose.prod.yml -f docker-compose.override.yml up -d -
 - Si l'adresse IP du serveur change, remplacer `172.16.0.214` dans le `Caddyfile` : demander une
   adresse fixe au service informatique.
 
+## Sauvegarde de la base
+
+`backup.sh` (ce dossier, copié dans `~/carto-onip`) tourne chaque nuit à 2 h (heure de Kinshasa)
+depuis la crontab de `devops` ; il garde les 14 dernières sauvegardes dans `~/carto-onip/backups/`
+et écrit son journal dans `backups/backup.log`.
+
+- **Copier régulièrement `~/carto-onip/backups/` hors du serveur** (clé USB, autre machine).
+- Restaurer (base vide : arrêter le backend, supprimer puis recréer la base avant) :
+  `gunzip -c backups/carto_onip_rdc-AAAAMMJJ-HHMMSS.sql.gz | docker exec -i carto-onip-prod-postgres psql -U facm01 -d carto_onip_rdc`
+
 ## À faire
 
 - [ ] Fermer le port 8080 en HTTP quand tous les téléphones ont l'app 1.1 : remplacer
       `"${BACKEND_PORT:-8080}:8080"` par `"127.0.0.1:8080:8080"` dans le compose du serveur.
-- [ ] Sauvegarde quotidienne de la base (`deploy/backup.sh`, adapté au dossier `~/carto-onip`).
