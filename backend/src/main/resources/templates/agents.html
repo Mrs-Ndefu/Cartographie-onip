@@ -163,7 +163,7 @@
                 <th:block th:if="${a.role.name() == 'SUPERVISEUR'}">
                   <span class="agent-muted" th:text="${a.supervisedZoneLabels.isEmpty()} ? '—' : ${#strings.listJoin(a.supervisedZoneLabels, ' · ')}">—</span>
                   <a th:if="${actorRole.isAdminTier()}" th:href="@{/dashboard/agents/{id}/zones(id=${a.id})}"
-                     class="btn btn-sm btn-outline-primary d-inline-block mt-1">Zones encadrées</a>
+                     class="agent-assign-link">Zones encadrées</a>
                 </th:block>
                 <!-- Chef d'équipe / agent : zone, puis communes et quartiers confiés (vides = toute la
                      zone), affectés par le superviseur (ou l'ADMIN) ; le chef d'équipe les confie
@@ -173,7 +173,7 @@
                   <span th:if="${a.zoneLabel != null and !a.assignedQuartiers.isEmpty()}" class="agent-email d-block"
                         th:text="${a.assignedQuartiers.size()} + ' quartier(s) : ' + ${#strings.listJoin(a.assignedQuartiers, ', ')}">quartiers</span>
                   <a th:if="${territoryEditable.contains(a.id)}" th:href="@{/dashboard/agents/{id}/territoire(id=${a.id})}"
-                     class="btn btn-sm btn-outline-primary d-inline-block mt-1">Affecter</a>
+                     class="agent-assign-link">✎ Affecter</a>
                 </th:block>
               </td>
               <td>
