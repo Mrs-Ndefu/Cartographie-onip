@@ -99,6 +99,13 @@ class SupervisorPagesRenderTest {
         String dashboard = mvc.perform(get("/dashboard").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(dashboard).doesNotContain("historique/superviseurs");
+        // Seul accès : le lien « Voir les performances » du profil de l'admin.
+        assertThat(mvc.perform(get("/dashboard/profile").with(user("admin@test.local").roles("ADMIN")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("historique/superviseurs", "Voir les performances");
+        assertThat(mvc.perform(get("/dashboard/profile").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("historique/superviseurs");
 
         String out = System.getProperty("render.out");
         if (out != null) {
