@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
@@ -168,6 +169,18 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                         if (blockedNoZone) scope.launch { snackbarHostState.showSnackbar(blockedMessage) }
                         else onNavigate(Routes.REPERAGE)
                     },
+                )
+            }
+            // Chef d'équipe : ses agents, leurs quartiers, blocage (cf. TeamScreen).
+            if (role == "CHEF_EQUIPE") {
+                HomeActionCard(
+                    title = "Mon équipe",
+                    subtitle = "Confier des quartiers à vos agents, bloquer un agent",
+                    count = 0,
+                    countLabel = "",
+                    icon = Icons.Filled.Groups,
+                    accent = PendingOrange,
+                    onClick = { onNavigate(Routes.TEAM) },
                 )
             }
         }

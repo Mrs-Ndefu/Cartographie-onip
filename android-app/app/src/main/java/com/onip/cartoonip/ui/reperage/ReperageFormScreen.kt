@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -77,9 +78,15 @@ fun ReperageFormScreen(
     onBack: () -> Unit,
     editId: String? = null,
     zoneSiteId: String? = null,
+    // Chef d'équipe : fiche d'un site ajouté (absent de la liste de sa zone), même questionnaire.
+    freeSite: Boolean = false,
     viewModel: ReperageFormViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isFreeSite by viewModel.freeSite.collectAsState()
+    LaunchedEffect(freeSite) {
+        if (freeSite) viewModel.setFreeSite(true)
+    }
     val context = LocalContext.current
     var showSaveConfirm by remember { mutableStateOf(false) }
 
@@ -163,6 +170,16 @@ fun ReperageFormScreen(
 
             SectionCard("Q7. Identité du site / bureau") {
                 if (viewModel.restrictToZoneSites) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Site ajouté (absent de la liste de la zone)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(checked = isFreeSite, onCheckedChange = viewModel::setFreeSite)
+                    }
+                }
+                if (viewModel.restrictToZoneSites && !isFreeSite) {
                     val zoneSites by viewModel.zoneSites.collectAsState()
                     ZoneSiteIdentification(
                         state = uiState,

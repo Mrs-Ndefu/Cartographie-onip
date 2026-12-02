@@ -1,5 +1,6 @@
 package com.onip.cartoonip.data.network
 
+import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.ChangePasswordRequest
 import com.onip.cartoonip.data.model.HouseholdSyncRequest
@@ -7,6 +8,7 @@ import com.onip.cartoonip.data.model.LoginRequest
 import com.onip.cartoonip.data.model.LoginResponse
 import com.onip.cartoonip.data.model.SiteSyncRequest
 import com.onip.cartoonip.data.model.SyncResponse
+import com.onip.cartoonip.data.model.TerritoryRequest
 import com.onip.cartoonip.data.model.ZoneSiteOption
 import okhttp3.MultipartBody
 import retrofit2.Retrofit
@@ -55,9 +57,22 @@ interface SiteApi {
     suspend fun sync(@Body request: SiteSyncRequest): SyncResponse
 }
 
+// Équipe du chef d'équipe connecté : ses agents, leurs quartiers, blocage.
+interface TeamApi {
+    @GET("api/team")
+    suspend fun list(): List<AgentDto>
+
+    @PUT("api/team/{id}/territory")
+    suspend fun territory(@Path("id") id: String, @Body request: TerritoryRequest): AgentDto
+
+    @PUT("api/team/{id}/active")
+    suspend fun active(@Path("id") id: String, @Body request: ActiveRequest): AgentDto
+}
+
 class ApiServices(retrofit: Retrofit) {
     val auth: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     val households: HouseholdApi by lazy { retrofit.create(HouseholdApi::class.java) }
     val agent: AgentApi by lazy { retrofit.create(AgentApi::class.java) }
     val sites: SiteApi by lazy { retrofit.create(SiteApi::class.java) }
+    val team: TeamApi by lazy { retrofit.create(TeamApi::class.java) }
 }

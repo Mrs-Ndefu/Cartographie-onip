@@ -63,7 +63,7 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
           <a th:if="${selectedZone != null}" th:href="@{/dashboard/zones}" class="link-btn">← Zones</a>
-          <a th:if="${selectedZone != null}" th:href="@{/dashboard/zones/sites}" class="link-btn">Tous les sites</a>
+          <a th:if="${selectedZone != null and !supervisorView}" th:href="@{/dashboard/zones/sites}" class="link-btn">Tous les sites</a>
           <!-- Création d'un site à la main (ADMIN), en plus de l'import Excel. -->
           <a th:if="${canManage and selectedZone == null}" th:href="@{/dashboard/zones/sites/new}" class="btn btn-sm btn-primary">+ Nouveau site</a>
           <form th:if="${canManage and selectedZone == null and unassignedCount > 0 and !zones.isEmpty()}"
@@ -87,8 +87,8 @@
         <label class="agents-field">
           <span>Zone</span>
           <select name="zone" class="form-select form-select-sm js-autosubmit">
-            <option value="" th:selected="${zone == ''}" th:text="'Toutes les zones (' + ${totalCount} + ')'">Toutes les zones</option>
-            <option value="none" th:selected="${zone == 'none'}" th:text="'Non affectés (' + ${unassignedCount} + ')'">Non affectés</option>
+            <option th:unless="${supervisorView}" value="" th:selected="${zone == ''}" th:text="'Toutes les zones (' + ${totalCount} + ')'">Toutes les zones</option>
+            <option th:unless="${supervisorView}" value="none" th:selected="${zone == 'none'}" th:text="'Non affectés (' + ${unassignedCount} + ')'">Non affectés</option>
             <option th:each="z : ${zones}" th:value="${z.id}" th:selected="${zone == z.id.toString()}"
                     th:text="${z.label} + ' (' + ${siteCounts[z.id] ?: 0} + ')'">Zone A1</option>
           </select>

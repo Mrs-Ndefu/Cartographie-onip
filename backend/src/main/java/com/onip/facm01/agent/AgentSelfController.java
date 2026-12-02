@@ -7,6 +7,8 @@ import com.onip.facm01.security.JwtAuthFilter;
 import com.onip.facm01.zone.ZoneSiteService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -39,9 +41,15 @@ public class AgentSelfController {
         this.zoneSiteService = zoneSiteService;
     }
 
+    // Compte bloqué (par son chef d'équipe ou un ADMIN) : 401, l'app ferme alors la session
+    // (les fiches restent sur l'appareil) et la reconnexion est refusée tant qu'il est bloqué.
     @GetMapping
-    public AgentDto me(HttpServletRequest request) {
-        return AgentDto.from(currentAgent(request));
+    public ResponseEntity<AgentDto> me(HttpServletRequest request) {
+        Agent agent = currentAgent(request);
+        if (!agent.isActive()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(AgentDto.from(agent));
     }
 
     // Sites importés de la zone de l'agent connecté (page Zones > Sites du tableau de bord) :

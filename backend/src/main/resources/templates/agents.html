@@ -159,17 +159,22 @@
               </td>
               <td><span class="agent-role-badge" th:text="${a.role.label()}">Rôle</span></td>
               <td>
-                <form th:if="${a.role.canHaveZone() and a.role.canBeManagedBy(actorRole)}"
-                      th:action="@{/dashboard/agents/{id}/zone(id=${a.id})}" method="post" class="agents-inline-form">
-                  <select name="zoneId" class="form-select form-select-sm" aria-label="Zone">
-                    <option value="">— Aucune zone —</option>
-                    <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}"
-                            th:selected="${a.zoneId != null and z.id == a.zoneId}">Zone</option>
-                  </select>
-                  <button type="submit" class="btn btn-sm btn-outline-primary">OK</button>
-                </form>
-                <span th:unless="${a.role.canHaveZone() and a.role.canBeManagedBy(actorRole)}"
-                      class="agent-muted" th:text="${a.zoneLabel ?: '—'}">—</span>
+                <!-- Superviseur : zones qu'il encadre, attribuées par l'ADMIN. -->
+                <th:block th:if="${a.role.name() == 'SUPERVISEUR'}">
+                  <span class="agent-muted" th:text="${a.supervisedZoneLabels.isEmpty()} ? '—' : ${#strings.listJoin(a.supervisedZoneLabels, ' · ')}">—</span>
+                  <a th:if="${actorRole.isAdminTier()}" th:href="@{/dashboard/agents/{id}/zones(id=${a.id})}"
+                     class="btn btn-sm btn-outline-primary d-inline-block mt-1">Zones encadrées</a>
+                </th:block>
+                <!-- Chef d'équipe / agent : zone, puis communes et quartiers confiés (vides = toute la
+                     zone), affectés par le superviseur (ou l'ADMIN) ; le chef d'équipe les confie
+                     à ses agents depuis l'app mobile. -->
+                <th:block th:unless="${a.role.name() == 'SUPERVISEUR'}">
+                  <span class="agent-muted" th:text="${a.zoneLabel ?: '—'}">—</span>
+                  <span th:if="${a.zoneLabel != null and !a.assignedQuartiers.isEmpty()}" class="agent-email d-block"
+                        th:text="${a.assignedQuartiers.size()} + ' quartier(s) : ' + ${#strings.listJoin(a.assignedQuartiers, ', ')}">quartiers</span>
+                  <a th:if="${territoryEditable.contains(a.id)}" th:href="@{/dashboard/agents/{id}/territoire(id=${a.id})}"
+                     class="btn btn-sm btn-outline-primary d-inline-block mt-1">Affecter</a>
+                </th:block>
               </td>
               <td>
                 <!-- Un AGENT est affecté à un CHEF_EQUIPE, un CHEF_EQUIPE à un SUPERVISEUR (cf.

@@ -1,6 +1,8 @@
 package com.onip.facm01.zone;
 
+import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.household.DrcProvinces;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -153,6 +155,7 @@ public class ZoneService {
     public void delete(UUID id) {
         Zone zone = get(id);
         agentRepository.findByZone_Id(id).forEach(agent -> agent.setZone(null));
+        detachFromSupervisors(id);
         // Ses sites importés redeviennent « non affectés ».
         zoneSiteService.detachZone(id);
         zoneRepository.delete(zone);
@@ -164,9 +167,28 @@ public class ZoneService {
     public int deleteAll() {
         List<Zone> zones = zoneRepository.findAll();
         zones.forEach(zone -> agentRepository.findByZone_Id(zone.getId()).forEach(agent -> agent.setZone(null)));
+        zones.forEach(zone -> detachFromSupervisors(zone.getId()));
         zones.forEach(zone -> zoneSiteService.detachZone(zone.getId()));
         zoneRepository.deleteAll(zones);
         return zones.size();
+    }
+
+    // Retire la zone des superviseurs qui l'encadrent (table agent_supervised_zones).
+    private void detachFromSupervisors(UUID zoneId) {
+        agentRepository.findBySupervisedZones_Id(zoneId).forEach(supervisor -> {
+            supervisor.setSupervisedZones(supervisor.getSupervisedZones().stream()
+                    .filter(z -> !z.getId().equals(zoneId)).toList());
+            agentRepository.save(supervisor);
+        });
+        agentRepository.flush();
+    }
+
+    // Zones visibles par un compte : celles qu'il encadre pour un SUPERVISEUR, toutes sinon.
+    public List<Zone> listVisibleTo(Agent viewer) {
+        if (viewer.getRole() == AgentRole.SUPERVISEUR) {
+            return viewer.getSupervisedZones().stream().sorted(Comparator.comparingInt(ZoneService::sortKey)).toList();
+        }
+        return list();
     }
 
     public long agentCount(UUID zoneId) {

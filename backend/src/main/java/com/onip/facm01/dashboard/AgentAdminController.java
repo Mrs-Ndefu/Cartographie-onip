@@ -8,6 +8,7 @@ import com.onip.facm01.agent.PasswordGenerator;
 import com.onip.facm01.agent.StaffImportService;
 import com.onip.facm01.agent.StaffMemberRepository;
 import com.onip.facm01.agent.dto.AgentDto;
+import com.onip.facm01.household.DrcLocations;
 import com.onip.facm01.zone.Zone;
 import com.onip.facm01.zone.ZoneService;
 import org.springframework.data.domain.Page;
@@ -24,9 +25,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/dashboard/agents")
@@ -67,11 +73,17 @@ public class AgentAdminController {
         // withGeneratedPassword (pas from) : cette liste est la seule page où un ADMIN doit
         // pouvoir consulter le dernier mot de passe généré automatiquement pour un AUTRE compte
         // (cf. "Gérer" dans agents.html) — cf. le commentaire sur AgentDto.generatedPassword.
-        Page<AgentDto> agentPage = (switch (actorRole) {
+        Page<Agent> rawPage = switch (actorRole) {
             case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), searchTerm, pageRequest);
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
             default -> agentService.listAgents(searchTerm, pageRequest);
-        }).map(AgentDto::withGeneratedPassword);
+        };
+        Page<AgentDto> agentPage = rawPage.map(AgentDto::withGeneratedPassword);
+        // Comptes dont ce visiteur peut affecter zone / communes / quartiers (bouton "Affecter").
+        model.addAttribute("territoryEditable", rawPage.getContent().stream()
+                .filter(a -> canEditTerritory(actor, a))
+                .map(Agent::getId)
+                .collect(Collectors.toSet()));
         model.addAttribute("agents", agentPage.getContent());
         model.addAttribute("page", agentPage);
         model.addAttribute("search", search);
@@ -79,7 +91,7 @@ public class AgentAdminController {
         model.addAttribute("actorRole", actorRole);
         model.addAttribute("actorId", actor.getId());
         model.addAttribute("roles", actorRole.assignableRoles());
-        model.addAttribute("zones", zoneService.list());
+        model.addAttribute("zones", zoneService.listVisibleTo(actor));
         model.addAttribute("supervisors", agentService.listSupervisors().stream().map(AgentDto::from).toList());
         // Un superviseur n'affecte un agent qu'à SES propres chefs d'équipe ; un ADMIN-tier (seul
         // habilité par ailleurs à réaffecter un CHEF_EQUIPE à un autre superviseur) voit tous les
@@ -225,7 +237,8 @@ public class AgentAdminController {
         return "redirect:/dashboard/agents";
     }
 
-    // zoneId vide = retirer l'affectation.
+    // zoneId vide = retirer l'affectation (zone seule ; les communes/quartiers se choisissent sur
+    // la page "Affecter"). Le chef d'équipe affecte ses agents depuis l'app mobile uniquement.
     @PostMapping("/{id}/zone")
     public String assignZone(
             @PathVariable UUID id,
@@ -233,10 +246,13 @@ public class AgentAdminController {
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
         try {
+            Agent actor = actor(authentication);
             Agent target = agentService.getAgent(id);
-            requireCanManage(authentication, target);
             Zone zone = zoneId == null ? null : zoneService.get(zoneId);
-            agentService.assignZone(id, zone);
+            if (!canEditTerritory(actor, target)) {
+                throw new IllegalArgumentException("Vous ne pouvez pas affecter ce compte à une zone.");
+            }
+            agentService.assignTerritory(id, zone, List.of(), List.of(), actor);
             redirectAttributes.addFlashAttribute("success", zone == null
                     ? "Affectation retirée pour " + target.getUsername()
                     : target.getUsername() + " affecté à la " + zone.getLabel());
@@ -244,6 +260,136 @@ public class AgentAdminController {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/dashboard/agents";
+    }
+
+    // Page "Affecter" : zone (parmi celles du visiteur), puis communes et quartiers de cette zone.
+    @GetMapping("/{id}/territoire")
+    public String territoryForm(
+            @PathVariable UUID id,
+            @RequestParam(required = false) UUID zoneId,
+            Authentication authentication,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        Agent actor = actor(authentication);
+        Agent target = agentService.getAgent(id);
+        if (!canEditTerritory(actor, target)) {
+            redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas affecter ce compte.");
+            return "redirect:/dashboard/agents";
+        }
+        List<Zone> zones = zoneService.listVisibleTo(actor);
+        // Zone affichée : celle choisie dans la liste, sinon la zone actuelle (si visible).
+        UUID shownId = zoneId != null ? zoneId : (target.getZone() == null ? null : target.getZone().getId());
+        Zone shown = zones.stream().filter(z -> z.getId().equals(shownId)).findFirst().orElse(null);
+        boolean sameZone = shown != null && target.getZone() != null && shown.getId().equals(target.getZone().getId());
+        model.addAttribute("target", AgentDto.from(target));
+        model.addAttribute("zones", zones);
+        model.addAttribute("zone", shown);
+        model.addAttribute("quartierGroups", shown == null ? Map.of() : quartiersByCommune(shown));
+        model.addAttribute("selectedCommunes", sameZone ? target.getAssignedCommunes() : List.of());
+        model.addAttribute("selectedQuartiers", sameZone ? target.getAssignedQuartiers() : List.of());
+        model.addAttribute("currentAgent", AgentDto.from(actor));
+        return "agent-territory";
+    }
+
+    @PostMapping("/{id}/territoire")
+    public String saveTerritory(
+            @PathVariable UUID id,
+            @RequestParam(required = false) UUID zoneId,
+            @RequestParam(required = false) List<String> communes,
+            @RequestParam(required = false) List<String> quartiers,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        try {
+            Agent actor = actor(authentication);
+            Agent target = agentService.getAgent(id);
+            if (!canEditTerritory(actor, target)) {
+                throw new IllegalArgumentException("Vous ne pouvez pas affecter ce compte.");
+            }
+            Zone zone = zoneId == null ? null : zoneService.get(zoneId);
+            Agent saved = agentService.assignTerritory(id, zone, communes, quartiers, actor);
+            redirectAttributes.addFlashAttribute("success", zone == null
+                    ? "Affectation retirée pour " + target.getUsername()
+                    : target.getUsername() + " : " + zone.getName()
+                    + (saved.getAssignedQuartiers().isEmpty() ? " (toute la zone)"
+                    : ", " + saved.getAssignedQuartiers().size() + " quartier(s)"));
+            return "redirect:/dashboard/agents";
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/dashboard/agents/" + id + "/territoire" + (zoneId == null ? "" : "?zoneId=" + zoneId);
+        }
+    }
+
+    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN uniquement.
+    @GetMapping("/{id}/zones")
+    public String supervisedZonesForm(@PathVariable UUID id, Authentication authentication, Model model,
+                                      RedirectAttributes redirectAttributes) {
+        Agent actor = actor(authentication);
+        Agent target = agentService.getAgent(id);
+        if (!actor.getRole().isAdminTier() || target.getRole() != AgentRole.SUPERVISEUR) {
+            redirectAttributes.addFlashAttribute("error", "Seul un administrateur attribue les zones d'un superviseur.");
+            return "redirect:/dashboard/agents";
+        }
+        model.addAttribute("target", AgentDto.from(target));
+        model.addAttribute("zones", zoneService.list());
+        model.addAttribute("currentAgent", AgentDto.from(actor));
+        return "supervisor-zones";
+    }
+
+    @PostMapping("/{id}/zones")
+    public String saveSupervisedZones(
+            @PathVariable UUID id,
+            @RequestParam(required = false) List<UUID> zoneIds,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        try {
+            Agent actor = actor(authentication);
+            if (!actor.getRole().isAdminTier()) {
+                throw new IllegalArgumentException("Seul un administrateur attribue les zones d'un superviseur.");
+            }
+            List<Zone> zones = zoneIds == null ? List.of() : zoneIds.stream().map(zoneService::get).toList();
+            Agent saved = agentService.setSupervisedZones(id, zones);
+            redirectAttributes.addFlashAttribute("success",
+                    saved.getUsername() + " encadre " + zones.size() + " zone(s).");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/agents";
+    }
+
+    // ADMIN / SUPER_ADMIN : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
+    // d'équipe et leurs agents). Le CHEF_EQUIPE passe par l'app mobile.
+    private static boolean canEditTerritory(Agent actor, Agent target) {
+        if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
+            return false;
+        }
+        return switch (actor.getRole()) {
+            case ADMIN, SUPER_ADMIN -> true;
+            case SUPERVISEUR -> AgentService.isInTeamOf(target, actor);
+            default -> false;
+        };
+    }
+
+    // Quartiers de la zone regroupés par commune (référentiel), puis "Autres quartiers".
+    private static Map<String, List<String>> quartiersByCommune(Zone zone) {
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        Set<String> placed = new HashSet<>();
+        var ville = DrcLocations.VILLES.stream()
+                .filter(v -> v.name().equalsIgnoreCase(zone.getVille())).findFirst().orElse(null);
+        for (String commune : zone.getCommunes()) {
+            List<String> ref = ville == null || ville.quartiers() == null ? List.of()
+                    : ville.quartiers().entrySet().stream()
+                            .filter(e -> e.getKey().equalsIgnoreCase(commune))
+                            .flatMap(e -> e.getValue().stream())
+                            .map(q -> q.toUpperCase(Locale.ROOT)).toList();
+            List<String> inZone = zone.getQuartiers().stream().filter(ref::contains).toList();
+            placed.addAll(inZone);
+            groups.put(commune, inZone);
+        }
+        List<String> others = zone.getQuartiers().stream().filter(q -> !placed.contains(q)).toList();
+        if (!others.isEmpty()) {
+            groups.put("Autres quartiers", others);
+        }
+        return groups;
     }
 
     // Affectation d'un compte à son encadrant (agent→chef d'équipe, chef d'équipe→superviseur),

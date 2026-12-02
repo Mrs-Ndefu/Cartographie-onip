@@ -38,7 +38,9 @@ public class ZoneAdminController {
 
     @GetMapping
     public String list(Authentication authentication, Model model) {
-        List<Zone> zones = zoneService.list();
+        // Un superviseur ne voit que les zones qu'il encadre.
+        List<Zone> zones = agentRepository.findByUsername(authentication.getName())
+                .map(zoneService::listVisibleTo).orElse(List.of());
         Map<UUID, Long> agentCounts = zones.stream()
                 .collect(Collectors.toMap(Zone::getId, zone -> zoneService.agentCount(zone.getId())));
         model.addAttribute("zones", zones);

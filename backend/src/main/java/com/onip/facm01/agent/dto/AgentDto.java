@@ -25,9 +25,17 @@ public record AgentDto(
         // saisie terrain à la zone de l'agent (cf. CaptureScreen côté Android).
         String zoneProvince,
         String zoneVille,
+        // Communes / quartiers où travaille l'agent : ceux que son superviseur ou son chef
+        // d'équipe lui a confiés, sinon toute la zone (cf. Agent#getEffectiveQuartiers). La
+        // saisie mobile ne propose que ceux-là.
         List<String> zoneCommunes,
-        // Quartiers de la zone : la saisie mobile ne propose que ceux-là.
         List<String> zoneQuartiers,
+        // Ce qui a été explicitement confié (vide = toute la zone), pour les écrans d'affectation.
+        List<String> assignedCommunes,
+        List<String> assignedQuartiers,
+        // SUPERVISEUR : zones qu'il encadre.
+        List<UUID> supervisedZoneIds,
+        List<String> supervisedZoneLabels,
         UUID superviseurId,
         String superviseurName,
         // Jamais rempli par from(Agent) ci-dessous (toujours null) — seule
@@ -66,8 +74,12 @@ public record AgentDto(
                 agent.getZone() == null ? null : agent.getZone().getPlace(),
                 agent.getZone() == null ? null : agent.getZone().getProvince(),
                 agent.getZone() == null ? null : agent.getZone().getVille(),
-                agent.getZone() == null ? null : agent.getZone().getCommunes(),
-                agent.getZone() == null ? null : agent.getZone().getQuartiers(),
+                agent.getZone() == null ? null : agent.getEffectiveCommunes(),
+                agent.getZone() == null ? null : agent.getEffectiveQuartiers(),
+                agent.getAssignedCommunes(),
+                agent.getAssignedQuartiers(),
+                agent.getSupervisedZones().stream().map(z -> z.getId()).toList(),
+                agent.getSupervisedZones().stream().map(z -> z.getLabel()).toList(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getId(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getFullName(),
                 generatedPassword);

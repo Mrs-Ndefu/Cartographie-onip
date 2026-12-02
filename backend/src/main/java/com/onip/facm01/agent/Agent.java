@@ -1,18 +1,31 @@
 package com.onip.facm01.agent;
 
 import com.onip.facm01.zone.Zone;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
+
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -69,6 +82,30 @@ public class Agent {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "superviseur_id")
     private Agent superviseur;
+
+    // Zones encadrées par un SUPERVISEUR (plusieurs possibles), attribuées par l'ADMIN : il ne voit
+    // qu'elles et y répartit son équipe. Chargées par requêtes séparées (FetchMode.SELECT) pour ne
+    // pas joindre deux fois la liste des communes d'une zone (MultipleBagFetchException).
+    @ManyToMany(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
+    @JoinTable(name = "agent_supervised_zones",
+            joinColumns = @JoinColumn(name = "agent_id"),
+            inverseJoinColumns = @JoinColumn(name = "zone_id"))
+    private Set<Zone> supervisedZones = new LinkedHashSet<>();
+
+    // Communes et quartiers de la zone confiés à un CHEF_EQUIPE ou un AGENT (par son superviseur,
+    // ou par son chef d'équipe depuis l'app) : vides = toute la zone. L'app ne propose qu'eux.
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
+    @CollectionTable(name = "agent_communes", joinColumns = @JoinColumn(name = "agent_id"))
+    @Column(name = "commune", nullable = false)
+    private Set<String> assignedCommunes = new LinkedHashSet<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT)
+    @CollectionTable(name = "agent_quartiers", joinColumns = @JoinColumn(name = "agent_id"))
+    @Column(name = "quartier", nullable = false)
+    private Set<String> assignedQuartiers = new LinkedHashSet<>();
 
     protected Agent() {
     }
@@ -152,14 +189,77 @@ public class Agent {
         return zone;
     }
 
+    // Changer de zone efface les communes/quartiers confiés : ils appartenaient à l'ancienne zone.
     public void setZone(Zone zone) {
+        boolean changed = zone == null ? this.zone != null
+                : this.zone == null || !this.zone.getId().equals(zone.getId());
         this.zone = zone;
+        if (changed) {
+            assignedCommunes.clear();
+            assignedQuartiers.clear();
+        }
+    }
+
+    public List<Zone> getSupervisedZones() {
+        return supervisedZones.stream()
+                .sorted(Comparator.comparing(z -> z.getCode() == null ? "~" : z.getCode()))
+                .toList();
+    }
+
+    public void setSupervisedZones(Collection<Zone> zones) {
+        supervisedZones.clear();
+        supervisedZones.addAll(zones);
+    }
+
+    public boolean supervisesZone(UUID zoneId) {
+        return zoneId != null && supervisedZones.stream().anyMatch(z -> z.getId().equals(zoneId));
+    }
+
+    public List<String> getAssignedCommunes() {
+        return assignedCommunes.stream().sorted().toList();
+    }
+
+    public List<String> getAssignedQuartiers() {
+        return assignedQuartiers.stream().sorted().toList();
+    }
+
+    public void setAssignedTerritory(Collection<String> communes, Collection<String> quartiers) {
+        assignedCommunes.clear();
+        assignedQuartiers.clear();
+        communes.forEach(c -> assignedCommunes.add(c.trim().toUpperCase(Locale.ROOT)));
+        quartiers.forEach(q -> assignedQuartiers.add(q.trim().toUpperCase(Locale.ROOT)));
+    }
+
+    // Communes / quartiers où il travaille : ceux qui lui sont confiés, sinon toute sa zone.
+    public List<String> getEffectiveCommunes() {
+        if (zone == null) {
+            return List.of();
+        }
+        return assignedCommunes.isEmpty() ? zone.getCommunes() : getAssignedCommunes();
+    }
+
+    public List<String> getEffectiveQuartiers() {
+        if (zone == null) {
+            return List.of();
+        }
+        return assignedQuartiers.isEmpty() ? zone.getQuartiers() : getAssignedQuartiers();
     }
 
     // Agent ou chef d'équipe sans zone d'affectation : il ne peut rien enregistrer (ménages,
     // fiches de repérage) tant qu'un ADMIN/superviseur ne lui a pas attribué une zone.
     public static final String NO_ZONE_MESSAGE =
             "Vous n'êtes affecté à aucune zone : l'enregistrement est bloqué. Contactez votre superviseur.";
+
+    public static final String BLOCKED_MESSAGE =
+            "Votre compte est bloqué : l'envoi est refusé. Contactez votre chef d'équipe.";
+
+    // Raison de refuser les fiches envoyées par ce compte (bloqué, ou sans zone), ou null.
+    public String syncRefusal() {
+        if (!active) {
+            return BLOCKED_MESSAGE;
+        }
+        return isFieldAgentWithoutZone() ? NO_ZONE_MESSAGE : null;
+    }
 
     public boolean isFieldAgentWithoutZone() {
         return (role == AgentRole.AGENT || role == AgentRole.CHEF_EQUIPE) && zone == null;

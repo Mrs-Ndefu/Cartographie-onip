@@ -59,7 +59,11 @@ class LoginViewModel : ViewModel() {
                 _uiState.value = _uiState.value.copy(isLoading = false)
                 onSuccess()
             } catch (e: HttpException) {
-                val message = if (e.code() == 401) "Identifiant ou mot de passe incorrect." else "Erreur serveur (${e.code()})."
+                val message = when (e.code()) {
+                    401 -> "Identifiant ou mot de passe incorrect."
+                    403 -> "Votre compte est bloqué. Contactez votre chef d'équipe."
+                    else -> "Erreur serveur (${e.code()})."
+                }
                 _uiState.value = _uiState.value.copy(isLoading = false, error = message)
             } catch (e: IOException) {
                 _uiState.value = _uiState.value.copy(

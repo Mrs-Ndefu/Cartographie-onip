@@ -711,7 +711,23 @@ fun ZoneBanner(zone: AgentZone?, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = OnipBlue,
                 )
-                if (zone.place.isNotBlank()) {
+                // Communes et quartiers confiés (par le superviseur ou le chef d'équipe) — ou ceux de
+                // toute la zone si rien n'a été confié en particulier.
+                if (zone.communes.isNotEmpty()) {
+                    Text(
+                        "Commune(s) : " + zone.communes.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (zone.quartiers.isNotEmpty()) {
+                    Text(
+                        "Quartier(s) : " + zone.quartiers.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (zone.place.isNotBlank()) {
                     Text(zone.place, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {

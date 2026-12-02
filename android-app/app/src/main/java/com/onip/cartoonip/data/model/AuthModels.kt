@@ -23,9 +23,18 @@ data class AgentDto(
     val zoneProvince: String? = null,
     val zoneVille: String? = null,
     val zoneCommunes: List<String>? = null,
-    // Quartiers de la zone : la saisie (adressage) ne propose que ceux-là.
+    // Communes / quartiers où travaille l'agent (confiés par son superviseur ou son chef
+    // d'équipe, sinon toute la zone) : la saisie ne propose que ceux-là.
     val zoneQuartiers: List<String>? = null,
+    // Ce qui a été explicitement confié (vide = toute la zone) — écran « Mon équipe ».
+    val assignedCommunes: List<String>? = null,
+    val assignedQuartiers: List<String>? = null,
 )
+
+/** Communes / quartiers confiés par le chef d'équipe à un de ses agents (vides = toute la zone). */
+data class TerritoryRequest(val communes: List<String>, val quartiers: List<String>)
+
+data class ActiveRequest(val active: Boolean)
 
 /** Zone d'affectation de l'agent connecté : affichée sur l'écran de saisie et le profil, et sert
  *  aussi à restreindre les listes province/ville/commune à cette zone (cf. CaptureScreen). */

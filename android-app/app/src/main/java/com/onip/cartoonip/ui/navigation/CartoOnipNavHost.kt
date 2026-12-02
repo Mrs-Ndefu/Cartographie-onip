@@ -19,6 +19,7 @@ import com.onip.cartoonip.ui.overview.OverviewScreen
 import com.onip.cartoonip.ui.profile.ProfileScreen
 import com.onip.cartoonip.ui.reperage.ReperageFormScreen
 import com.onip.cartoonip.ui.reperage.ReperageScreen
+import com.onip.cartoonip.ui.team.TeamScreen
 
 @Composable
 fun CartoOnipNavHost(navController: NavHostController = rememberNavController()) {
@@ -72,7 +73,8 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
             ReperageFormScreen(onBack = { navController.popBackStack() }, zoneSiteId = zoneSiteId)
         }
         composable(Routes.REPERAGE_FORM) {
-            ReperageFormScreen(onBack = { navController.popBackStack() })
+            // Nouvelle fiche sans site choisi : pour le chef d'équipe, un site non prévu.
+            ReperageFormScreen(onBack = { navController.popBackStack() }, freeSite = true)
         }
         composable(
             route = Routes.REPERAGE_FORM_EDIT,
@@ -96,6 +98,9 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
         }
         composable(Routes.OVERVIEW) {
             OverviewScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Routes.TEAM) {
+            TeamScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.PROFILE) {
             ProfileScreen(

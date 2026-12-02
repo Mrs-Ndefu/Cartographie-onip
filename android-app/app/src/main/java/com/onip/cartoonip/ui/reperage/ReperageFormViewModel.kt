@@ -67,6 +67,23 @@ class ReperageFormViewModel : ViewModel() {
     val restrictToZoneSites: Boolean = AppContainer.agentRole.value == "CHEF_EQUIPE"
     val zoneSites: StateFlow<List<ZoneSiteOption>> = AppContainer.zoneSites
 
+    // Chef d'équipe : site ajouté (absent de la liste de sa zone) — identification saisie
+    // librement, puis le même questionnaire qu'un site de la liste.
+    private val _freeSite = MutableStateFlow(false)
+    val freeSite: StateFlow<Boolean> = _freeSite.asStateFlow()
+
+    fun setFreeSite(free: Boolean) {
+        _freeSite.value = free
+        // Province et ville de la zone préremplies, comme pour un site de la liste.
+        val zone = AppContainer.agentZone.value
+        if (free && zone != null) update {
+            copy(
+                province = province.ifBlank { zone.province?.uppercase().orEmpty() },
+                ville = ville.ifBlank { zone.ville?.uppercase().orEmpty() },
+            )
+        }
+    }
+
     // Communes de la zone : seul choix proposé pour la commune quand la fiche est restreinte.
     val zoneCommunes: List<String> = AppContainer.agentZone.value?.communes.orEmpty()
 
@@ -110,6 +127,11 @@ class ReperageFormViewModel : ViewModel() {
             serieTelephoneGps = site.serieTelephoneGps,
             answers = site.questionnaire.orEmpty() + SiteQuestionnaire.boundAnswers(site),
         )
+        // Fiche d'un site absent de la liste de la zone : on la rouvre en saisie libre.
+        if (restrictToZoneSites && site.nomSite.isNotBlank()
+            && AppContainer.zoneSites.value.none { it.nomSite.equals(site.nomSite, ignoreCase = true) }) {
+            _freeSite.value = true
+        }
     }
 
     // Changer de province/ville vide les champs qui en dépendent (listes en cascade).

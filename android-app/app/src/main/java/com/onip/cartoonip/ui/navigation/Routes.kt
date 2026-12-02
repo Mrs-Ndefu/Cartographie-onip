@@ -12,6 +12,7 @@ object Routes {
     const val JOURNAL = "journal"
     const val OVERVIEW = "overview"
     const val PROFILE = "profile"
+    const val TEAM = "team"
 
     fun captureEdit(id: String) = "capture/$id"
     fun reperageFormEdit(id: String) = "reperage/form/$id"

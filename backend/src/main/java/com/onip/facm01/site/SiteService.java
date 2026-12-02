@@ -43,10 +43,11 @@ public class SiteService {
                     .toList();
             return new SyncResponse(List.of(), rejected);
         }
-        if (agent != null && agent.isFieldAgentWithoutZone()) {
-            // Refus sans perte : l'app garde les fiches et les renverra une fois la zone attribuée.
+        String refusal = agent == null ? null : agent.syncRefusal();
+        if (refusal != null) {
+            // Compte bloqué ou sans zone : refus sans perte, l'app garde les fiches et les renverra.
             return new SyncResponse(List.of(), items.stream()
-                    .map(item -> new SyncRejection(item.id(), Agent.NO_ZONE_MESSAGE))
+                    .map(item -> new SyncRejection(item.id(), refusal))
                     .toList());
         }
 

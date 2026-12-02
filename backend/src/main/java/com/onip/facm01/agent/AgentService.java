@@ -9,11 +9,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class AgentService {
@@ -249,8 +251,111 @@ public class AgentService {
         if (zone != null && !agent.getRole().canHaveZone()) {
             throw new IllegalArgumentException("Seuls les agents et les superviseurs peuvent être affectés à une zone");
         }
+        if (agent.getRole() == AgentRole.SUPERVISEUR) {
+            throw new IllegalArgumentException("Les zones d'un superviseur se choisissent depuis « Zones encadrées ».");
+        }
         agent.setZone(zone);
         return agentRepository.save(agent);
+    }
+
+    // Zones encadrées par un superviseur (ADMIN-tier uniquement, vérifié par l'appelant).
+    @Transactional
+    public Agent setSupervisedZones(UUID id, List<Zone> zones) {
+        Agent agent = getAgent(id);
+        if (agent.getRole() != AgentRole.SUPERVISEUR) {
+            throw new IllegalArgumentException("Seul un superviseur encadre des zones.");
+        }
+        agent.setSupervisedZones(zones);
+        return agentRepository.save(agent);
+    }
+
+    // Membre de l'équipe d'un superviseur : un de ses chefs d'équipe, ou un agent d'un de ses chefs.
+    public static boolean isInTeamOf(Agent target, Agent supervisor) {
+        Agent chef = target.getSuperviseur();
+        if (chef == null) {
+            return false;
+        }
+        if (target.getRole() == AgentRole.CHEF_EQUIPE) {
+            return chef.getId().equals(supervisor.getId());
+        }
+        return target.getRole() == AgentRole.AGENT
+                && chef.getSuperviseur() != null && chef.getSuperviseur().getId().equals(supervisor.getId());
+    }
+
+    /**
+     * Affecte une zone et, dans cette zone, des communes et quartiers (vides = toute la zone) à un
+     * CHEF_EQUIPE ou un AGENT :
+     * - ADMIN / SUPER_ADMIN : n'importe quelle zone ;
+     * - SUPERVISEUR : un membre de son équipe, dans une des zones qu'il encadre ;
+     * - CHEF_EQUIPE (depuis l'app) : un de ses agents, dans sa propre zone et parmi les communes /
+     *   quartiers qui lui sont confiés.
+     */
+    @Transactional
+    public Agent assignTerritory(UUID targetId, Zone zone, List<String> communes, List<String> quartiers, Agent actor) {
+        Agent target = getAgent(targetId);
+        List<String> communeList = communes == null ? List.of() : communes.stream().filter(c -> c != null && !c.isBlank()).toList();
+        List<String> quartierList = quartiers == null ? List.of() : quartiers.stream().filter(q -> q != null && !q.isBlank()).toList();
+        if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
+            throw new IllegalArgumentException("Seuls les chefs d'équipe et les agents reçoivent des quartiers.");
+        }
+        switch (actor.getRole()) {
+            case ADMIN, SUPER_ADMIN -> { }
+            case SUPERVISEUR -> {
+                if (!isInTeamOf(target, actor)) {
+                    throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");
+                }
+                if (zone != null && !actor.supervisesZone(zone.getId())) {
+                    throw new IllegalArgumentException("Cette zone ne vous est pas attribuée.");
+                }
+            }
+            case CHEF_EQUIPE -> {
+                if (target.getRole() != AgentRole.AGENT || target.getSuperviseur() == null
+                        || !target.getSuperviseur().getId().equals(actor.getId())) {
+                    throw new IllegalArgumentException("Cet agent ne fait pas partie de votre équipe.");
+                }
+                if (actor.getZone() == null) {
+                    throw new IllegalArgumentException("Vous n'êtes affecté à aucune zone.");
+                }
+                zone = actor.getZone();
+                requireSubset(communeList, actor.getEffectiveCommunes(), "commune");
+                requireSubset(quartierList, actor.getEffectiveQuartiers(), "quartier");
+            }
+            default -> throw new IllegalArgumentException("Vous n'avez pas les droits pour affecter une zone.");
+        }
+        if (zone == null && (!communeList.isEmpty() || !quartierList.isEmpty())) {
+            throw new IllegalArgumentException("Choisissez d'abord une zone.");
+        }
+        if (zone != null) {
+            requireSubset(communeList, zone.getCommunes(), "commune");
+            requireSubset(quartierList, zone.getQuartiers(), "quartier");
+        }
+        target.setZone(zone);
+        target.setAssignedTerritory(communeList, quartierList);
+        return agentRepository.save(target);
+    }
+
+    private static void requireSubset(List<String> chosen, List<String> allowed, String what) {
+        Set<String> keys = allowed.stream().map(AgentService::placeKey).collect(Collectors.toSet());
+        chosen.stream().filter(c -> !keys.contains(placeKey(c))).findFirst().ifPresent(c -> {
+            throw new IllegalArgumentException("Le " + what + " « " + c + " » n'est pas dans votre périmètre.");
+        });
+    }
+
+    private static String placeKey(String value) {
+        return Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT);
+    }
+
+    // Blocage / déblocage d'un agent par son chef d'équipe (depuis l'app).
+    @Transactional
+    public Agent setActiveByChef(UUID agentId, boolean active, Agent chef) {
+        Agent target = getAgent(agentId);
+        if (chef.getRole() != AgentRole.CHEF_EQUIPE || target.getRole() != AgentRole.AGENT
+                || target.getSuperviseur() == null || !target.getSuperviseur().getId().equals(chef.getId())) {
+            throw new IllegalArgumentException("Cet agent ne fait pas partie de votre équipe.");
+        }
+        target.setActive(active);
+        return agentRepository.save(target);
     }
 
     public Agent resetPassword(UUID id, String newPassword) {

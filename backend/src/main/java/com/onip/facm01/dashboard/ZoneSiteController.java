@@ -1,5 +1,7 @@
 package com.onip.facm01.dashboard;
 
+import com.onip.facm01.agent.Agent;
+import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.zone.Zone;
@@ -55,10 +57,31 @@ public class ZoneSiteController {
             @RequestParam(defaultValue = "0") int page,
             Authentication authentication,
             Model model) {
+        Agent viewer = agentRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Compte introuvable"));
+        // Superviseur : uniquement les sites de ses zones, une zone à la fois (par défaut la première).
+        boolean supervisor = viewer.getRole() == AgentRole.SUPERVISEUR;
+        List<Zone> visibleZones = zoneService.listVisibleTo(viewer);
+        if (supervisor) {
+            boolean own = false;
+            try {
+                own = zone != null && viewer.supervisesZone(UUID.fromString(zone));
+            } catch (IllegalArgumentException ignored) {
+                // identifiant invalide : zone par défaut
+            }
+            if (!own) {
+                zone = visibleZones.isEmpty() ? "none-of-mine" : visibleZones.get(0).getId().toString();
+            }
+        }
         String zoneFilter = "all";
         UUID zoneId = null;
         if ("none".equals(zone)) {
             zoneFilter = "none";
+        } else if ("none-of-mine".equals(zone)) {
+            // Superviseur sans zone : aucun site (zone inexistante).
+            zoneFilter = "zone";
+            zoneId = new UUID(0, 0);
+            zone = "";
         } else if (zone != null && !zone.isBlank()) {
             try {
                 zoneId = UUID.fromString(zone);
@@ -69,7 +92,8 @@ public class ZoneSiteController {
         }
         Page<ZoneSite> sites = zoneSiteService.search(zoneFilter, zoneId, search, commune, quartier,
                 PageRequest.of(Math.max(page, 0), PAGE_SIZE));
-        List<Zone> zones = zoneService.list();
+        List<Zone> zones = visibleZones;
+        model.addAttribute("supervisorView", supervisor);
         model.addAttribute("sites", sites.getContent());
         model.addAttribute("visitStatus", zoneSiteService.visitStatus(sites.getContent()));
         model.addAttribute("page", sites);
@@ -88,8 +112,7 @@ public class ZoneSiteController {
         model.addAttribute("quartier", quartier == null ? "" : quartier);
         model.addAttribute("communes", zoneSiteService.distinctCommunes());
         model.addAttribute("quartiers", zoneSiteService.distinctQuartiers(commune));
-        agentRepository.findByUsername(authentication.getName())
-                .ifPresent(agent -> model.addAttribute("currentAgent", AgentDto.from(agent)));
+        model.addAttribute("currentAgent", AgentDto.from(viewer));
         return "zone-sites";
     }
 

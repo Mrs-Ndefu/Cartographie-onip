@@ -10,8 +10,10 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,11 +26,14 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final AgentRepository agentRepository;
     private final JwtService jwtService;
+    private final PasswordEncoder passwordEncoder;
 
-    public AuthController(AuthenticationManager authenticationManager, AgentRepository agentRepository, JwtService jwtService) {
+    public AuthController(AuthenticationManager authenticationManager, AgentRepository agentRepository,
+                          JwtService jwtService, PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
         this.agentRepository = agentRepository;
         this.jwtService = jwtService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @PostMapping("/login")
@@ -36,6 +41,13 @@ public class AuthController {
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+        } catch (DisabledException e) {
+            // Compte bloqué : 403 (l'app affiche "compte bloqué"), mais seulement si le mot de passe
+            // est le bon — sinon on ne révèle rien de plus qu'un mauvais identifiant.
+            boolean rightPassword = agentRepository.findByUsername(request.username())
+                    .map(a -> passwordEncoder.matches(request.password(), a.getPasswordHash()))
+                    .orElse(false);
+            return ResponseEntity.status(rightPassword ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED).build();
         } catch (AuthenticationException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

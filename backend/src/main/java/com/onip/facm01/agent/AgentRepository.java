@@ -22,6 +22,9 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
 
     List<Agent> findByZone_Id(UUID zoneId);
 
+    // Superviseurs encadrant cette zone (cf. Agent.supervisedZones).
+    List<Agent> findBySupervisedZones_Id(UUID zoneId);
+
     long countByZone_Id(UUID zoneId);
 
     Page<Agent> findBySuperviseur_Id(UUID superviseurId, Pageable pageable);
