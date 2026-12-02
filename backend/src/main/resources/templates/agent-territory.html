@@ -30,70 +30,200 @@
     <div th:if="${error}" class="alert alert-danger py-2 alert-persistent" th:text="${error}">-</div>
   </section>
 
-  <section class="table-section agents-page">
-    <div class="table-card">
-      <div class="table-card-header">
+  <section class="table-section assign-page">
+    <!-- En-tête : la personne et son affectation actuelle. -->
+    <div class="assign-head">
+      <div class="assign-person">
+        <span class="agent-initial" th:text="${#strings.toUpperCase(#strings.substring(#strings.trim(target.fullName), 0, 1))}">A</span>
         <div>
           <h2 th:text="${target.fullName}">Nom</h2>
-          <span class="table-card-count" th:text="${target.role.label()} + ' — ' + ${target.username}">Agent</span>
+          <div class="assign-sub">
+            <span class="agent-role-badge" th:text="${target.role.label()}">Rôle</span>
+            <span th:text="${target.username}">email</span>
+          </div>
         </div>
       </div>
-      <!-- 1. Zone : changer de zone recharge la page avec ses communes et quartiers. -->
-      <form method="get" class="agents-inline-form mb-3">
-        <label class="agents-field">
-          <span>Zone</span>
-          <select name="zoneId" class="form-select form-select-sm js-autosubmit">
-            <option value="" th:selected="${zone == null}">— Choisir une zone —</option>
-            <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}"
-                    th:selected="${zone != null and z.id == zone.id}">Zone</option>
-          </select>
-        </label>
-        <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Afficher</button></noscript>
-      </form>
-      <p th:if="${zones.isEmpty()}" class="text-secondary">Aucune zone ne vous est attribuée : demandez à l'administrateur.</p>
+      <div class="assign-current">
+        <span class="assign-current-label">Affectation actuelle</span>
+        <strong th:if="${target.zoneCode == null}">Aucune zone</strong>
+        <strong th:if="${target.zoneCode != null}"
+                th:text="'Zone ' + ${target.zoneCode} + (${target.assignedQuartiers.isEmpty()} ? ' — toute la zone' : ' — ' + ${target.assignedQuartiers.size()} + ' quartier(s)')">Zone</strong>
+      </div>
+    </div>
 
-      <!-- 2. Communes et quartiers confiés dans cette zone : rien de coché = toute la zone. -->
-      <form th:if="${zone != null}" th:action="@{/dashboard/agents/{id}/territoire(id=${target.id})}" method="post">
-        <input type="hidden" name="zoneId" th:value="${zone.id}">
-        <div class="agents-field">
-          <span>Communes confiées</span>
-          <div class="zones-quartier-grid">
-            <label th:each="c : ${zone.communes}" class="zones-quartier-option">
-              <input type="checkbox" name="communes" th:value="${c}" th:checked="${selectedCommunes.contains(c)}">
-              <span th:text="${c}">Commune</span>
-            </label>
-          </div>
+    <div class="assign-layout">
+      <div class="assign-main">
+        <!-- Étape 1 : la zone (changer recharge la page). -->
+        <div class="assign-card">
+          <div class="assign-step"><span>1</span> Zone</div>
+          <form method="get" class="assign-zone-form">
+            <select name="zoneId" class="form-select js-autosubmit" aria-label="Zone">
+              <option value="" th:selected="${zone == null}">— Choisir une zone —</option>
+              <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}"
+                      th:selected="${zone != null and z.id == zone.id}">Zone</option>
+            </select>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Afficher</button></noscript>
+          </form>
+          <p th:if="${zones.isEmpty()}" class="assign-empty">Aucune zone ne vous est attribuée : demandez à l'administrateur.</p>
         </div>
-        <div class="agents-field mt-3">
-          <span>Quartiers confiés</span>
-          <p th:if="${zone.quartiers.isEmpty()}" class="text-secondary small">Cette zone n'a pas encore de quartiers (à compléter par l'administrateur).</p>
-          <div th:each="g : ${quartierGroups}" class="zones-quartier-group" th:if="${!g.value.isEmpty()}">
-            <div class="zones-quartier-group-title" th:text="${g.key} + ' (' + ${g.value.size()} + ')'">Commune</div>
-            <div class="zones-quartier-grid">
-              <label th:each="q : ${g.value}" class="zones-quartier-option">
-                <input type="checkbox" name="quartiers" th:value="${q}" th:checked="${selectedQuartiers.contains(q)}">
-                <span th:text="${q}">Quartier</span>
+
+        <!-- Étape 2 : communes et quartiers confiés. Rien de coché = toute la zone. -->
+        <form th:if="${zone != null}" th:action="@{/dashboard/agents/{id}/territoire(id=${target.id})}" method="post"
+              class="assign-card js-assign">
+          <input type="hidden" name="zoneId" th:value="${zone.id}">
+          <div class="assign-step"><span>2</span> Communes et quartiers</div>
+          <div class="assign-toolbar">
+            <input type="search" class="form-control form-control-sm js-assign-search" placeholder="Rechercher un quartier…">
+            <button type="button" class="btn btn-sm btn-outline-secondary js-assign-all">Tout cocher</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-assign-none">Tout décocher</button>
+          </div>
+          <p th:if="${zone.quartiers.isEmpty()}" class="assign-empty">
+            Cette zone n'a pas encore de quartiers : seules les communes peuvent être confiées (l'administrateur les complète depuis la page Zones).
+          </p>
+
+          <div class="assign-communes">
+            <div th:each="c : ${zone.communes}" class="assign-commune js-commune">
+              <label class="assign-commune-head">
+                <input type="checkbox" name="communes" th:value="${c}" class="js-commune-box"
+                       th:checked="${selectedCommunes.contains(c)}">
+                <span class="assign-commune-name" th:text="${c}">Commune</span>
+                <span class="assign-commune-count js-commune-count"></span>
               </label>
+              <div class="assign-chips">
+                <label th:each="q : ${quartierGroups.get(c) ?: {}}" class="assign-chip js-chip" th:data-name="${q}">
+                  <input type="checkbox" name="quartiers" th:value="${q}" class="js-q" th:checked="${selectedQuartiers.contains(q)}">
+                  <span th:text="${q}">Quartier</span>
+                  <small th:if="${quartierOwners.containsKey(q)}" class="assign-owner"
+                         th:title="'Déjà confié à ' + ${#strings.listJoin(quartierOwners.get(q), ', ')}"
+                         th:text="${#strings.listJoin(quartierOwners.get(q), ', ')}">Agent</small>
+                </label>
+                <span th:if="${#lists.isEmpty(quartierGroups.get(c))}" class="assign-empty-inline">Aucun quartier connu dans cette commune.</span>
+              </div>
+            </div>
+            <!-- Quartiers de la zone hors du référentiel des communes. -->
+            <div th:if="${quartierGroups.containsKey('Autres quartiers')}" class="assign-commune js-commune">
+              <div class="assign-commune-head"><span class="assign-commune-name">Autres quartiers</span>
+                <span class="assign-commune-count js-commune-count"></span></div>
+              <div class="assign-chips">
+                <label th:each="q : ${quartierGroups.get('Autres quartiers')}" class="assign-chip js-chip" th:data-name="${q}">
+                  <input type="checkbox" name="quartiers" th:value="${q}" class="js-q" th:checked="${selectedQuartiers.contains(q)}">
+                  <span th:text="${q}">Quartier</span>
+                  <small th:if="${quartierOwners.containsKey(q)}" class="assign-owner"
+                         th:text="${#strings.listJoin(quartierOwners.get(q), ', ')}">Agent</small>
+                </label>
+              </div>
             </div>
           </div>
-        </div>
-        <p class="text-secondary small mt-2">Rien de coché : la personne travaille dans toute la zone. Son application ne lui propose que les communes et quartiers confiés.</p>
-        <div class="zone-site-edit-actions">
-          <a th:href="@{/dashboard/agents}" class="btn btn-sm btn-outline-secondary">Annuler</a>
-          <button type="submit" class="btn btn-sm btn-primary">Enregistrer l'affectation</button>
-        </div>
-      </form>
-      <form th:if="${target.zoneId != null}" th:action="@{/dashboard/agents/{id}/territoire(id=${target.id})}" method="post" class="mt-3">
-        <button type="submit" class="btn btn-sm btn-outline-danger">Retirer de sa zone</button>
-      </form>
+
+          <div class="assign-footer">
+            <div class="assign-summary js-assign-summary">Rien de coché : toute la zone.</div>
+            <div class="assign-actions">
+              <a th:href="@{/dashboard/agents}" class="btn btn-sm btn-outline-secondary">Annuler</a>
+              <button type="submit" class="btn btn-sm btn-primary">Enregistrer l'affectation</button>
+            </div>
+          </div>
+        </form>
+
+        <form th:if="${target.zoneId != null}" th:action="@{/dashboard/agents/{id}/territoire(id=${target.id})}" method="post"
+              class="assign-remove" onsubmit="return confirm('Retirer cette personne de sa zone ? Elle ne pourra plus rien enregistrer.');">
+          <button type="submit" class="btn btn-link btn-sm text-danger">Retirer de sa zone</button>
+        </form>
+      </div>
+
+      <!-- Répartition : qui travaille déjà où dans cette zone. -->
+      <aside th:if="${zone != null}" class="assign-card assign-team">
+        <div class="assign-step">Équipe dans cette zone</div>
+        <p th:if="${teamInZone.isEmpty()}" class="assign-empty">Personne d'autre de votre équipe dans cette zone.</p>
+        <ul th:unless="${teamInZone.isEmpty()}" class="assign-team-list">
+          <li th:each="m : ${teamInZone}" th:classappend="${!m.active} ? 'is-inactive'">
+            <div class="assign-team-name">
+              <span th:text="${m.fullName}">Nom</span>
+              <span class="agent-role-badge" th:text="${m.role.label()}">Rôle</span>
+            </div>
+            <div class="assign-team-place"
+                 th:text="${m.assignedQuartiers.isEmpty()} ? 'Toute la zone' : ${#strings.listJoin(m.assignedQuartiers, ', ')}">Quartiers</div>
+          </li>
+        </ul>
+      </aside>
     </div>
   </section>
+
   <script th:src="@{/js/app.js}"></script>
   <script>
     // Changer de zone recharge la page avec ses communes et quartiers.
     document.querySelectorAll('select.js-autosubmit').forEach(function (select) {
       select.addEventListener('change', function () { select.form.submit(); });
     });
+
+    // Communes ↔ quartiers : cocher une commune coche tous ses quartiers ; une commune est
+    // envoyée dès qu'un de ses quartiers est coché (case à moitié cochée si une partie seulement).
+    (function () {
+      var form = document.querySelector('.js-assign');
+      if (!form) return;
+      var communes = Array.prototype.slice.call(form.querySelectorAll('.js-commune'));
+      var summary = form.querySelector('.js-assign-summary');
+
+      function refresh() {
+        var nQ = 0, nC = 0;
+        communes.forEach(function (block) {
+          var box = block.querySelector('.js-commune-box');
+          var qs = block.querySelectorAll('.js-q');
+          var on = block.querySelectorAll('.js-q:checked').length;
+          nQ += on;
+          if (box) {
+            if (qs.length) {
+              box.checked = on > 0;
+              box.indeterminate = on > 0 && on < qs.length;
+            }
+            if (box.checked) nC += 1;
+          }
+          block.classList.toggle('is-active', on > 0 || (box && box.checked));
+          var count = block.querySelector('.js-commune-count');
+          if (count) count.textContent = qs.length ? on + ' / ' + qs.length : '';
+          block.querySelectorAll('.js-chip').forEach(function (chip) {
+            chip.classList.toggle('is-on', chip.querySelector('.js-q').checked);
+          });
+        });
+        summary.textContent = nQ === 0 && nC === 0
+          ? 'Rien de coché : la personne travaille dans toute la zone.'
+          : nQ + ' quartier(s) dans ' + nC + ' commune(s) — son application ne proposera que ceux-là.';
+      }
+
+      communes.forEach(function (block) {
+        var box = block.querySelector('.js-commune-box');
+        if (box) box.addEventListener('change', function () {
+          block.querySelectorAll('.js-q').forEach(function (q) { q.checked = box.checked; });
+          refresh();
+        });
+        block.querySelectorAll('.js-q').forEach(function (q) { q.addEventListener('change', refresh); });
+      });
+
+      function setAll(value) {
+        form.querySelectorAll('.js-q, .js-commune-box').forEach(function (b) { b.checked = value; });
+        refresh();
+      }
+      form.querySelector('.js-assign-all').addEventListener('click', function () { setAll(true); });
+      form.querySelector('.js-assign-none').addEventListener('click', function () { setAll(false); });
+
+      // Recherche : n'affiche que les quartiers (et communes) correspondants.
+      var search = form.querySelector('.js-assign-search');
+      function norm(v) { return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+      search.addEventListener('input', function () {
+        var term = norm(search.value.trim());
+        communes.forEach(function (block) {
+          var any = false;
+          block.querySelectorAll('.js-chip').forEach(function (chip) {
+            var hit = !term || norm(chip.dataset.name).indexOf(term) >= 0;
+            chip.hidden = !hit;
+            any = any || hit;
+          });
+          var name = block.querySelector('.assign-commune-name');
+          block.hidden = !!term && !any && !(name && norm(name.textContent).indexOf(term) >= 0);
+        });
+      });
+
+      refresh();
+    })();
   </script>
 </body>
 </html>

@@ -2554,3 +2554,240 @@ a.zone-sites-count:hover {
     flex: 1 1 100%;
   }
 }
+
+/* ---------- Page « Affecter » (zone, communes et quartiers d'un membre de l'équipe) ---------- */
+.assign-page {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.assign-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 22px;
+  margin-bottom: 16px;
+}
+.assign-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.assign-person h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.assign-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+.assign-current {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  background: var(--brand-light);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  color: var(--brand-dark);
+}
+.assign-current-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+.assign-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .assign-layout { grid-template-columns: 1fr; }
+  .assign-current { align-items: flex-start; }
+}
+.assign-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 22px;
+  margin-bottom: 16px;
+}
+.assign-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.assign-step span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.assign-zone-form .form-select {
+  max-width: 520px;
+}
+.assign-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.assign-toolbar input[type="search"] {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+.assign-communes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.assign-commune {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.assign-commune.is-active {
+  border-color: var(--brand);
+  background: #f7fbff;
+}
+.assign-commune-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.assign-commune-name {
+  font-weight: 700;
+  flex: 1;
+}
+.assign-commune-count {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+.assign-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assign-chip {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  user-select: none;
+  background: var(--surface);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.assign-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.assign-chip:hover {
+  border-color: var(--brand);
+}
+.assign-chip:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.assign-chip.is-on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.assign-owner {
+  font-size: 0.68rem;
+  color: var(--warning);
+  line-height: 1.1;
+}
+.assign-chip.is-on .assign-owner {
+  color: #ffe2a8;
+}
+.assign-owner::before {
+  content: "déjà : ";
+}
+.assign-empty,
+.assign-empty-inline {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+.assign-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px -22px -18px;
+  padding: 12px 22px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.assign-summary {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+.assign-actions {
+  display: flex;
+  gap: 8px;
+}
+.assign-remove {
+  margin-top: -6px;
+}
+.assign-team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.assign-team-list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.assign-team-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.assign-team-list li.is-inactive {
+  opacity: 0.55;
+}
+.assign-team-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.assign-team-place {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}

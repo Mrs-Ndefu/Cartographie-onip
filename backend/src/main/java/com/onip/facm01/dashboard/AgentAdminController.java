@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -287,6 +289,21 @@ public class AgentAdminController {
         model.addAttribute("quartierGroups", shown == null ? Map.of() : quartiersByCommune(shown));
         model.addAttribute("selectedCommunes", sameZone ? target.getAssignedCommunes() : List.of());
         model.addAttribute("selectedQuartiers", sameZone ? target.getAssignedQuartiers() : List.of());
+        // Autres membres de l'équipe dans cette zone (pour répartir le travail sans doublon) :
+        // tous les comptes de la zone pour un ADMIN, son équipe pour un superviseur.
+        List<Agent> others = shown == null ? List.of() : agentRepository.findByZone_Id(shown.getId()).stream()
+                .filter(a -> !a.getId().equals(target.getId()))
+                .filter(a -> a.getRole() == AgentRole.AGENT || a.getRole() == AgentRole.CHEF_EQUIPE)
+                .filter(a -> actor.getRole() != AgentRole.SUPERVISEUR || AgentService.isInTeamOf(a, actor))
+                .sorted(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        Map<String, List<String>> owners = new LinkedHashMap<>();
+        // "Déjà confié à" : doublons entre personnes du même rôle (deux agents sur un quartier) —
+        // le chef d'équipe couvre normalement les quartiers de ses agents.
+        others.stream().filter(a -> a.getRole() == target.getRole()).forEach(a -> a.getAssignedQuartiers()
+                .forEach(q -> owners.computeIfAbsent(q, k -> new ArrayList<>()).add(a.getFullName())));
+        model.addAttribute("teamInZone", others.stream().map(AgentDto::from).toList());
+        model.addAttribute("quartierOwners", owners);
         model.addAttribute("currentAgent", AgentDto.from(actor));
         return "agent-territory";
     }
