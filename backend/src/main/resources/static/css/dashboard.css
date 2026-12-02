@@ -3027,16 +3027,22 @@ a.zone-sites-count:hover {
   text-decoration: underline;
 }
 
-.hist-role-badge {
+.hist-role {
   display: inline-block;
-  margin-left: 0.4rem;
-  padding: 0.1rem 0.45rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
-  font-size: 0.64rem;
+  border: 1px solid var(--border);
+  background: #f2f4f7;
+  color: var(--ink-muted);
+  font-size: 0.7rem;
   font-weight: 600;
-  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.hist-role-chef {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
 }
 
 .hist-rate {
@@ -3082,17 +3088,62 @@ a.zone-sites-count:hover {
   font-weight: 600;
 }
 
-.hist-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-  cursor: pointer;
+.hist-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
 }
 
-.hist-reset {
-  font-size: 0.8rem;
+.hist-section-head .hist-section-title {
+  margin: 0.25rem 0 0;
+}
+
+.hist-legend {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.hist-grade {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hist-legend .hist-grade {
+  font-size: 0.66rem;
+  padding: 0.05rem 0.4rem;
+}
+
+.hist-grade-excellent {
+  background: #e8f5ee;
+  border-color: #cbe8d7;
+  color: #157a40;
+}
+
+.hist-grade-bon {
+  background: #eaf3fb;
+  border-color: #c9d9ec;
+  color: #0b4a84;
+}
+
+.hist-grade-moyen {
+  background: #fdf3e1;
+  border-color: #f5dfb4;
+  color: #9a6406;
+}
+
+.hist-grade-mediocre {
+  background: #fdeceb;
+  border-color: #f6cfcc;
+  color: #b42d2d;
 }
 
 @media (max-width: 640px) {

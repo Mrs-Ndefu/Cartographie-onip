@@ -76,7 +76,9 @@ class SupervisorPagesRenderTest {
         String history = mvc.perform(get("/dashboard/historique").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(history).contains("Équipe de Zola Chef", "Chef d'équipe", "Amani Agent", "Bisimwa Agent");
+        assertThat(history).contains("Équipe de Zola Chef", "hist-role hist-role-chef", "Amani Agent", "Bisimwa Agent",
+                "Excellent", "Médiocre");
+        assertThat(history).doesNotContain("Enregistrements de mes équipes");
         // Chef d'équipe d'abord, puis l'agent le plus productif.
         int chefRow = history.indexOf(">Zola Chef<");
         assertThat(chefRow).isPositive().isLessThan(history.indexOf(">Amani Agent<"));

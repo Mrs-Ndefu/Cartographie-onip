@@ -12,8 +12,8 @@
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </head>
 <body>
-  <!-- Historique du SUPERVISEUR : foyers enregistrés par ses agents, avec la zone affectée à
-       chaque agent et un signalement des enregistrements faits hors de cette zone. -->
+  <!-- Historique du SUPERVISEUR : performances de ses équipes (chef d'équipe en tête, puis ses
+       agents), avec une appréciation Excellent / Bon / Moyen / Médiocre. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Adressage de Foyers — Historique de mes équipes</h1>
@@ -60,9 +60,18 @@
   </section>
 
   <!-- Performances par équipe : le chef d'équipe en tête, puis ses agents (du plus au moins
-       productif). Un nom ouvre ses enregistrements dans la liste plus bas. -->
+       productif), chacun avec son appréciation. -->
   <section class="table-section">
-    <h2 class="hist-section-title">Performances de mes équipes</h2>
+    <div class="hist-section-head">
+      <h2 class="hist-section-title">Performances de mes équipes</h2>
+      <p class="hist-legend">
+        Appréciation = % de foyers complets, moins la part enregistrée hors zone :
+        <span class="hist-grade hist-grade-excellent">Excellent</span> 85 et plus ·
+        <span class="hist-grade hist-grade-bon">Bon</span> 70 à 84 ·
+        <span class="hist-grade hist-grade-moyen">Moyen</span> 50 à 69 ·
+        <span class="hist-grade hist-grade-mediocre">Médiocre</span> moins de 50
+      </p>
+    </div>
     <p th:if="${teams.isEmpty()}" class="hist-empty">Aucun chef d'équipe ni agent ne vous est encore affecté.</p>
     <div th:each="t : ${teams}" class="table-card hist-team">
       <div class="hist-team-header">
@@ -87,6 +96,7 @@
           <thead>
             <tr>
               <th>Membre</th>
+              <th>Rôle</th>
               <th class="num">Foyers</th>
               <th>Complets</th>
               <th class="num">À compléter</th>
@@ -94,16 +104,18 @@
               <th class="num">Sites</th>
               <th class="num">7 derniers jours</th>
               <th>Dernière activité</th>
+              <th>Appréciation</th>
             </tr>
           </thead>
           <tbody>
             <tr th:each="m : ${t.members()}" th:classappend="${m.chef()} ? 'hist-row-chef'">
               <td>
-                <a class="hist-member" th:href="@{/dashboard/historique(agentId=${m.agent().id})} + '#enregistrements'"
-                   th:title="'Voir les enregistrements de ' + ${m.agent().fullName}"
-                   th:text="${m.agent().fullName}">Nom</a>
-                <span th:if="${m.chef()}" class="hist-role-badge">Chef d'équipe</span>
+                <span class="hist-member" th:text="${m.agent().fullName}">Nom</span>
                 <span th:if="${!m.agent().active}" class="status-badge status-desactive">Désactivé</span>
+              </td>
+              <td>
+                <span class="hist-role" th:classappend="${m.chef()} ? 'hist-role-chef'"
+                      th:text="${m.agent().role.label()}">Agent</span>
               </td>
               <td class="num strong" th:text="${m.foyers()}">0</td>
               <td>
@@ -126,11 +138,12 @@
                       th:text="${#temporals.format(m.derniereActivite(), 'dd/MM/yyyy HH:mm')}">-</span>
                 <span th:if="${m.derniereActivite() == null}" class="agent-muted">Aucune activité</span>
               </td>
+              <td th:replace="~{::grade(${m})}"></td>
             </tr>
           </tbody>
           <tfoot>
             <tr>
-              <th>Total de l'équipe</th>
+              <th colspan="2">Total de l'équipe</th>
               <td class="num" th:text="${t.total().foyers()}">0</td>
               <td th:text="${t.total().tauxComplet()} + ' %'">0 %</td>
               <td class="num" th:text="${t.total().aCompleter()}">0</td>
@@ -138,6 +151,7 @@
               <td class="num" th:text="${t.total().sites()}">0</td>
               <td class="num" th:text="${t.total().septJours()}">0</td>
               <td th:text="${t.total().derniereActivite() != null ? #temporals.format(t.total().derniereActivite(), 'dd/MM/yyyy') : '—'}">—</td>
+              <td th:replace="~{::grade(${t.total()})}"></td>
             </tr>
           </tfoot>
         </table>
@@ -145,96 +159,14 @@
     </div>
   </section>
 
-  <section class="table-section" id="enregistrements">
-    <div class="table-card">
-      <div class="table-card-header">
-        <div>
-          <h2 th:text="${agentName != null ? 'Enregistrements de ' + agentName : 'Enregistrements de mes équipes'}">Enregistrements</h2>
-          <span class="table-card-count" th:text="${totalRows} + ' enregistrement(s)'">0</span>
-        </div>
-        <form th:action="@{/dashboard/historique}" method="get" class="d-flex flex-wrap gap-2 align-items-center">
-          <select name="agentId" class="filter-select" onchange="this.form.submit()" aria-label="Membre">
-            <option value="">Tous les membres</option>
-            <optgroup th:each="t : ${teams}"
-                      th:attr="label=${t.chef() != null ? 'Équipe de ' + t.chef().fullName : 'Sans chef d''équipe'}">
-              <option th:each="m : ${t.members()}" th:value="${m.agent().id}"
-                      th:text="${m.agent().fullName + (m.chef() ? ' (chef d''équipe)' : '')}"
-                      th:selected="${agentId != null and m.agent().id == agentId}">Membre</option>
-            </optgroup>
-          </select>
-          <label class="hist-toggle">
-            <input type="checkbox" name="horsZone" value="true" th:checked="${horsZone}" onchange="this.form.submit()">
-            Hors zone uniquement
-          </label>
-          <a th:if="${agentId != null or horsZone}" th:href="@{/dashboard/historique} + '#enregistrements'" class="link-btn hist-reset">Tout afficher</a>
-        </form>
-      </div>
-      <div class="table-scroll">
-        <table class="households-table">
-          <thead>
-            <tr>
-              <th>Enregistré le</th>
-              <th>Code Foyer</th>
-              <th>Chef</th>
-              <th>Adresse (province / ville / commune)</th>
-              <th>Enregistré par</th>
-              <th>Zone de l'auteur</th>
-              <th>Zone</th>
-              <th class="col-actions">Détail</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr th:each="r : ${rows}" th:classappend="${r.zoneStatus().name() == 'OUT_OF_ZONE'} ? 'row-out-of-zone'">
-              <td class="cell-date" th:text="${#temporals.format(r.household().createdAt(), 'dd/MM/yyyy HH:mm')}">-</td>
-              <td class="cell-code" th:text="${r.household().codeMenage()}">-</td>
-              <td th:text="${r.household().chef() != null ? #strings.trim(#strings.defaultString(r.household().chef().prenom(),'') + ' ' + #strings.defaultString(r.household().chef().nom(),'')) : '-'}">-</td>
-              <td th:text="${r.household().address() != null
-                    ? #strings.defaultString(r.household().address().province(), '?') + ' / '
-                      + #strings.defaultString(r.household().address().ville(), '?') + ' / '
-                      + #strings.defaultString(r.household().address().commune(), '?')
-                    : '-'}">-</td>
-              <td th:text="${r.agent().fullName}">-</td>
-              <td th:text="${r.zoneLabel() ?: '—'}">-</td>
-              <td>
-                <span th:if="${r.zoneStatus().name() == 'IN_ZONE'}" class="status-badge status-complet">Dans la zone</span>
-                <span th:if="${r.zoneStatus().name() == 'OUT_OF_ZONE'}" class="status-badge status-incomplet">⚠ Hors zone</span>
-                <span th:if="${r.zoneStatus().name() == 'NO_ZONE'}" class="status-badge status-neutral">Agent sans zone</span>
-              </td>
-              <td class="col-actions">
-                <a th:href="@{/dashboard/households/{id}(id=${r.household().id()})}" class="btn btn-sm btn-outline-secondary btn-icon"
-                   title="Détail" aria-label="Détail">
-                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M1.5 10S4.5 4 10 4s8.5 6 8.5 6-3 6-8.5 6S1.5 10 1.5 10Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                    <circle cx="10" cy="10" r="2.3" stroke="currentColor" stroke-width="1.4"/>
-                  </svg>
-                </a>
-              </td>
-            </tr>
-            <tr th:if="${rows.isEmpty()}">
-              <td colspan="8" class="table-empty"
-                  th:text="${agents.isEmpty()} ? 'Aucun membre ne vous est encore affecté.' : 'Aucun enregistrement pour ce filtre.'">
-                Aucun enregistrement.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <nav th:if="${totalPages > 1}" aria-label="Pagination de l'historique" class="table-card-footer">
-        <ul class="pagination pagination-sm mb-1">
-          <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage - 1}, agentId=${agentId}, horsZone=${horsZone})} + '#enregistrements'">Précédent</a>
-          </li>
-          <li class="page-item" th:each="i : ${#numbers.sequence(0, totalPages - 1)}" th:classappend="${i == currentPage} ? 'active'">
-            <a class="page-link" th:href="@{/dashboard/historique(page=${i}, agentId=${agentId}, horsZone=${horsZone})}" th:text="${i + 1}">1</a>
-          </li>
-          <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage + 1}, agentId=${agentId}, horsZone=${horsZone})} + '#enregistrements'">Suivant</a>
-          </li>
-        </ul>
-      </nav>
-    </div>
-  </section>
+  <!-- Cellule « Appréciation » (membre ou total d'équipe). -->
+  <table th:remove="all"><tr><td th:fragment="grade(p)">
+    <span th:if="${p.appreciation() != null}" class="hist-grade"
+          th:classappend="${'hist-grade-' + (p.appreciation() == 'Médiocre' ? 'mediocre' : #strings.toLowerCase(p.appreciation()))}"
+          th:title="'Note : ' + ${p.score()} + ' / 100'"
+          th:text="${p.appreciation()}">Bon</span>
+    <span th:if="${p.appreciation() == null}" class="agent-muted">—</span>
+  </td></tr></table>
 
   <script th:src="@{/js/app.js}"></script>
 </body>

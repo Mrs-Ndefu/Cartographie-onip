@@ -25,8 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 
 // Historique du SUPERVISEUR : les performances de chacune de ses équipes (le chef d'équipe d'abord,
-// puis ses agents) et les ménages qu'elles ont enregistrés, avec, pour chacun, s'il a été
-// enregistré dans la zone de son auteur ou en dehors.
+// puis ses agents), avec une appréciation (Excellent / Bon / Moyen / Médiocre) ; chaque ménage
+// compte comme enregistré dans la zone de son auteur ou en dehors.
 // Hiérarchie (cf. AgentRole.CHEF_EQUIPE) : superviseur -> chefs d'équipe -> agents, via
 // Agent.superviseur aux deux niveaux. Un agent encore rattaché directement au superviseur (ancien
 // lien) est rangé dans un groupe « Agents sans chef d'équipe ».
@@ -35,10 +35,7 @@ public class SupervisorHistoryService {
 
     public enum ZoneStatus { IN_ZONE, OUT_OF_ZONE, NO_ZONE }
 
-    public record HistoryRow(HouseholdDto household, Agent agent, ZoneStatus zoneStatus) {
-        public String zoneLabel() {
-            return agent.getZone() == null ? null : agent.getZone().getLabel();
-        }
+    private record HistoryRow(HouseholdDto household, Agent agent, ZoneStatus zoneStatus) {
     }
 
     /** Performances d'un membre (ou total d'une équipe quand agent == null). */
@@ -47,6 +44,23 @@ public class SupervisorHistoryService {
         // Part des foyers complets, en % entier (0 sans foyer).
         public int tauxComplet() {
             return foyers == 0 ? 0 : Math.round(complets * 100f / foyers);
+        }
+
+        // Note de qualité : % de foyers complets, moins la part de foyers enregistrés hors de la
+        // zone (0 à 100). Null sans foyer (rien à apprécier).
+        public Integer score() {
+            if (foyers == 0) return null;
+            return Math.max(0, Math.round((complets - horsZone) * 100f / foyers));
+        }
+
+        // Appréciation : Excellent (85 et plus), Bon (70 à 84), Moyen (50 à 69), Médiocre (moins de 50).
+        public String appreciation() {
+            Integer s = score();
+            if (s == null) return null;
+            if (s >= 85) return "Excellent";
+            if (s >= 70) return "Bon";
+            if (s >= 50) return "Moyen";
+            return "Médiocre";
         }
 
         public boolean actifRecemment() {
@@ -61,8 +75,8 @@ public class SupervisorHistoryService {
         }
     }
 
-    public record History(List<Agent> agents, List<Team> teams, List<HistoryRow> rows,
-                          Performance total, long inZone, long outOfZone, long noZone) {
+    public record History(List<Agent> agents, List<Team> teams, Performance total,
+                          long inZone, long outOfZone, long noZone) {
     }
 
     private final AgentRepository agentRepository;
@@ -76,11 +90,9 @@ public class SupervisorHistoryService {
         this.siteRepository = siteRepository;
     }
 
-    // Les compteurs et performances portent sur tous les enregistrements des équipes du
-    // superviseur ; les lignes sont filtrées par agent et/ou "hors zone uniquement", les plus
-    // récentes en premier.
+    // Performances calculées sur tous les enregistrements (non retirés) des équipes du superviseur.
     @Transactional(readOnly = true)
-    public History history(Agent superviseur, UUID agentFilter, boolean outOfZoneOnly) {
+    public History history(Agent superviseur) {
         // Équipes : chaque chef d'équipe suivi de ses agents ; les agents rattachés directement
         // au superviseur forment un dernier groupe sans chef.
         Map<Agent, List<Agent>> teamsByChef = new LinkedHashMap<>();
@@ -106,7 +118,7 @@ public class SupervisorHistoryService {
         Map<UUID, Agent> byId = new HashMap<>();
         agents.forEach(a -> byId.put(a.getId(), a));
         if (byId.isEmpty()) {
-            return new History(agents, List.of(), List.of(), empty(), 0, 0, 0);
+            return new History(agents, List.of(), empty(), 0, 0, 0);
         }
 
         List<HistoryRow> all = householdRepository.findByAgent_IdInAndArchivedFalseOrderByCreatedAtDesc(byId.keySet())
@@ -162,11 +174,7 @@ public class SupervisorHistoryService {
         long outOfZone = all.stream().filter(r -> r.zoneStatus() == ZoneStatus.OUT_OF_ZONE).count();
         long noZone = all.size() - inZone - outOfZone;
 
-        List<HistoryRow> rows = all.stream()
-                .filter(r -> agentFilter == null || r.agent().getId().equals(agentFilter))
-                .filter(r -> !outOfZoneOnly || r.zoneStatus() == ZoneStatus.OUT_OF_ZONE)
-                .toList();
-        return new History(agents, teams, rows, sum(teams.stream().map(Team::total).toList()),
+        return new History(agents, teams, sum(teams.stream().map(Team::total).toList()),
                 inZone, outOfZone, noZone);
     }
 
