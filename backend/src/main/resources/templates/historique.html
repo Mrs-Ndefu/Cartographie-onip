@@ -73,7 +73,12 @@
       </p>
     </div>
     <p th:if="${teams.isEmpty()}" class="hist-empty">Aucun chef d'équipe ni agent ne vous est encore affecté.</p>
-    <div th:each="t : ${teams}" class="table-card hist-team">
+    <th:block th:each="t : ${teams}"><div th:replace="~{historique :: teamCard(${t})}"></div></th:block>
+  </section>
+
+  <!-- Carte d'une équipe (aussi utilisée par historique-admin.html). -->
+  <div th:remove="all">
+    <div th:fragment="teamCard(t)" class="table-card hist-team">
       <div class="hist-team-header">
         <div class="hist-team-title">
           <span class="hist-team-avatar" aria-hidden="true"
@@ -138,7 +143,7 @@
                       th:text="${#temporals.format(m.derniereActivite(), 'dd/MM/yyyy HH:mm')}">-</span>
                 <span th:if="${m.derniereActivite() == null}" class="agent-muted">Aucune activité</span>
               </td>
-              <td th:replace="~{::grade(${m})}"></td>
+              <td th:replace="~{historique :: grade(${m})}"></td>
             </tr>
           </tbody>
           <tfoot>
@@ -151,13 +156,13 @@
               <td class="num" th:text="${t.total().sites()}">0</td>
               <td class="num" th:text="${t.total().septJours()}">0</td>
               <td th:text="${t.total().derniereActivite() != null ? #temporals.format(t.total().derniereActivite(), 'dd/MM/yyyy') : '—'}">—</td>
-              <td th:replace="~{::grade(${t.total()})}"></td>
+              <td th:replace="~{historique :: grade(${t.total()})}"></td>
             </tr>
           </tfoot>
         </table>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- Cellule « Appréciation » (membre ou total d'équipe). -->
   <table th:remove="all"><tr><td th:fragment="grade(p)">

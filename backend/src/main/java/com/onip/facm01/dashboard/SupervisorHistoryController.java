@@ -37,4 +37,17 @@ public class SupervisorHistoryController {
         model.addAttribute("noZone", history.noZone());
         return "historique";
     }
+
+    // Historique de l'ADMIN : performances de chaque superviseur et de ses équipes. Page
+    // volontairement cachée — aucun lien dans le tableau de bord, accès par l'adresse
+    // /dashboard/historique/superviseurs uniquement (ADMIN / SUPER_ADMIN, cf. SecurityConfig).
+    @GetMapping("/dashboard/historique/superviseurs")
+    public String adminHistory(Authentication authentication, Model model) {
+        Agent admin = agentRepository.findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalArgumentException("Compte introuvable"));
+        SupervisorHistoryService.AdminHistory history = historyService.adminHistory();
+        model.addAttribute("currentAgent", AgentDto.from(admin));
+        model.addAttribute("history", history);
+        return "historique-admin";
+    }
 }

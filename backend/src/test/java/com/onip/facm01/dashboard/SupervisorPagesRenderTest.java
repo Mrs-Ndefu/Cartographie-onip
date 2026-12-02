@@ -89,10 +89,22 @@ class SupervisorPagesRenderTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(zones).contains("Kinshasa — Kinshasa", "Haut-Katanga — Lubumbashi", "Zone T2", "2 quartier(s)");
 
+        // Historique de l'ADMIN : page cachée (aucun lien dans le tableau de bord), refusée au superviseur.
+        String admin = mvc.perform(get("/dashboard/historique/superviseurs").with(user("admin@test.local").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(admin).contains("Superviseur Rendu", "Équipe de Zola Chef", "Amani Agent", "Moyen");
+        mvc.perform(get("/dashboard/historique/superviseurs").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isForbidden());
+        String dashboard = mvc.perform(get("/dashboard").with(user("admin@test.local").roles("ADMIN")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(dashboard).doesNotContain("historique/superviseurs");
+
         String out = System.getProperty("render.out");
         if (out != null) {
             Files.writeString(Path.of(out, "historique.html"), history);
             Files.writeString(Path.of(out, "zones.html"), zones);
+            Files.writeString(Path.of(out, "historique-admin.html"), admin);
         }
     }
 

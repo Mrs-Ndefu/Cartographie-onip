@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performances des superviseurs — Adressage de Foyers</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+  <!-- Historique de l'ADMIN (page cachée, sans lien dans le tableau de bord) : performances de
+       chaque superviseur et de ses équipes, chef d'équipe en tête, avec l'appréciation. -->
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1>Adressage de Foyers — Performances des superviseurs</h1>
+    <nav class="topbar-nav">
+      <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
+             th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent != null and currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${currentAgent != null ? #strings.substring(currentAgent.fullName,0,1) : '?'}">?</span>
+      </a>
+    </nav>
+  </header>
+
+  <section class="hist-summary" aria-label="Synthèse générale">
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${history.supervisors().size()}">0</span>
+      <span class="hist-kpi-label">Superviseur(s)</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${history.teamCount()}">0</span>
+      <span class="hist-kpi-label">Équipe(s)</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${history.agentCount()}">0</span>
+      <span class="hist-kpi-label">Agents</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${history.total().foyers()}">0</span>
+      <span class="hist-kpi-label">Foyers enregistrés</span>
+    </div>
+    <div class="hist-kpi hist-kpi-good">
+      <span class="hist-kpi-value" th:text="${history.total().tauxComplet()} + ' %'">0 %</span>
+      <span class="hist-kpi-label" th:text="${history.total().complets()} + ' foyer(s) complet(s)'">Complets</span>
+    </div>
+    <div class="hist-kpi" th:classappend="${history.outOfZone() > 0} ? 'hist-kpi-warn'">
+      <span class="hist-kpi-value" th:text="${history.outOfZone()}">0</span>
+      <span class="hist-kpi-label">Hors zone</span>
+    </div>
+  </section>
+
+  <section class="table-section">
+    <div class="hist-section-head">
+      <h2 class="hist-section-title">Classement des superviseurs</h2>
+      <p class="hist-legend">
+        Appréciation = % de foyers complets, moins la part enregistrée hors zone :
+        <span class="hist-grade hist-grade-excellent">Excellent</span> 85 et plus ·
+        <span class="hist-grade hist-grade-bon">Bon</span> 70 à 84 ·
+        <span class="hist-grade hist-grade-moyen">Moyen</span> 50 à 69 ·
+        <span class="hist-grade hist-grade-mediocre">Médiocre</span> moins de 50
+      </p>
+    </div>
+    <p th:if="${history.supervisors().isEmpty()}" class="hist-empty">Aucun superviseur actif.</p>
+    <div class="table-card hist-team" th:if="${!history.supervisors().isEmpty()}">
+      <div class="table-scroll">
+        <table class="hist-perf-table">
+          <thead>
+            <tr>
+              <th>Superviseur</th>
+              <th class="num">Équipes</th>
+              <th class="num">Agents</th>
+              <th class="num">Foyers</th>
+              <th>Complets</th>
+              <th class="num">Hors zone</th>
+              <th class="num">Sites</th>
+              <th class="num">7 derniers jours</th>
+              <th>Dernière activité</th>
+              <th>Appréciation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="b : ${history.supervisors()}">
+              <td>
+                <a class="hist-member" th:href="'#sup-' + ${b.superviseur().id}" th:text="${b.superviseur().fullName}">Nom</a>
+              </td>
+              <td class="num" th:text="${b.history().teams().?[chef() != null].size()}">0</td>
+              <td class="num" th:text="${#aggregates.sum(b.history().teams().![agentCount()]) ?: 0}">0</td>
+              <td class="num strong" th:text="${b.total().foyers()}">0</td>
+              <td>
+                <div class="hist-rate" th:if="${b.total().foyers() > 0}">
+                  <span class="hist-rate-bar"><span th:style="'width:' + ${b.total().tauxComplet()} + '%'"></span></span>
+                  <span class="hist-rate-value" th:text="${b.total().tauxComplet()} + ' %'">0 %</span>
+                </div>
+                <span th:if="${b.total().foyers() == 0}" class="agent-muted">—</span>
+              </td>
+              <td class="num">
+                <span th:if="${b.total().horsZone() > 0}" class="hist-warn-count" th:text="${b.total().horsZone()}">0</span>
+                <span th:if="${b.total().horsZone() == 0}" class="agent-muted">0</span>
+              </td>
+              <td class="num" th:text="${b.total().sites()}">0</td>
+              <td class="num" th:text="${b.total().septJours()}">0</td>
+              <td>
+                <span th:if="${b.total().derniereActivite() != null}" class="hist-activity"
+                      th:classappend="${b.total().actifRecemment()} ? 'is-recent'"
+                      th:text="${#temporals.format(b.total().derniereActivite(), 'dd/MM/yyyy HH:mm')}">-</span>
+                <span th:if="${b.total().derniereActivite() == null}" class="agent-muted">Aucune activité</span>
+              </td>
+              <td th:replace="~{historique :: grade(${b.total()})}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Détail : chaque superviseur, puis ses équipes (chef d'équipe en tête). -->
+  <section class="table-section hist-sup" th:each="b : ${history.supervisors()}" th:id="'sup-' + ${b.superviseur().id}">
+    <div class="hist-sup-head">
+      <span class="hist-team-avatar hist-sup-avatar" aria-hidden="true"
+            th:text="${#strings.substring(b.superviseur().fullName,0,1)}">S</span>
+      <div class="hist-sup-title">
+        <h2 th:text="${b.superviseur().fullName}">Superviseur</h2>
+        <span class="hist-team-meta"
+              th:text="${b.superviseur().supervisedZones.isEmpty() ? 'Aucune zone encadrée' : 'Zones encadrées : ' + #strings.listJoin(b.superviseur().supervisedZones.![code ?: label], ', ')}">Zones</span>
+      </div>
+      <div class="hist-team-chips">
+        <span class="hist-chip"><strong th:text="${b.total().foyers()}">0</strong> foyers</span>
+        <span class="hist-chip"><strong th:text="${b.total().tauxComplet()} + ' %'">0 %</strong> complets</span>
+        <span class="hist-chip"><strong th:text="${b.total().septJours()}">0</strong> sur 7 jours</span>
+        <span th:if="${b.total().appreciation() != null}" class="hist-grade"
+              th:classappend="${'hist-grade-' + (b.total().appreciation() == 'Médiocre' ? 'mediocre' : #strings.toLowerCase(b.total().appreciation()))}"
+              th:title="'Note : ' + ${b.total().score()} + ' / 100'"
+              th:text="${b.total().appreciation()}">Bon</span>
+      </div>
+    </div>
+    <p th:if="${b.history().teams().isEmpty()}" class="hist-empty">Aucune équipe affectée à ce superviseur.</p>
+    <th:block th:each="t : ${b.history().teams()}"><div th:replace="~{historique :: teamCard(${t})}"></div></th:block>
+  </section>
+
+  <section class="table-section hist-sup" th:if="${!history.unassigned().teams().isEmpty()}">
+    <div class="hist-sup-head">
+      <span class="hist-team-avatar hist-sup-avatar" aria-hidden="true">?</span>
+      <div class="hist-sup-title">
+        <h2>Équipes sans superviseur</h2>
+        <span class="hist-team-meta">Chefs d'équipe qui ne sont rattachés à aucun superviseur.</span>
+      </div>
+    </div>
+    <th:block th:each="t : ${history.unassigned().teams()}"><div th:replace="~{historique :: teamCard(${t})}"></div></th:block>
+  </section>
+
+  <script th:src="@{/js/app.js}"></script>
+</body>
+</html>

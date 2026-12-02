@@ -93,11 +93,49 @@ public class SupervisorHistoryService {
     // Performances calculées sur tous les enregistrements (non retirés) des équipes du superviseur.
     @Transactional(readOnly = true)
     public History history(Agent superviseur) {
+        return build(agentRepository.findBySuperviseur_Id(superviseur.getId()));
+    }
+
+    /** Un superviseur et les performances de ses équipes (page cachée de l'ADMIN). */
+    public record SupervisorBlock(Agent superviseur, History history) {
+        public Performance total() {
+            return history.total();
+        }
+    }
+
+    /** Historique de l'ADMIN : tous les superviseurs actifs, puis les équipes sans superviseur. */
+    public record AdminHistory(List<SupervisorBlock> supervisors, History unassigned, Performance total,
+                               long outOfZone, int teamCount, int agentCount) {
+    }
+
+    @Transactional(readOnly = true)
+    public AdminHistory adminHistory() {
+        List<SupervisorBlock> blocks = new ArrayList<>();
+        for (Agent sup : agentRepository.findByRoleAndActiveTrueOrderByFullNameAsc(AgentRole.SUPERVISEUR)) {
+            blocks.add(new SupervisorBlock(sup, history(sup)));
+        }
+        // Classement : meilleure note d'abord, puis le plus de foyers ; sans foyer en dernier.
+        blocks.sort(Comparator.<SupervisorBlock>comparingInt(b -> b.total().score() == null ? -1 : b.total().score())
+                .thenComparingInt(b -> b.total().foyers())
+                .reversed());
+        // Chefs d'équipe (avec leurs agents) qui ne sont encore rattachés à aucun superviseur.
+        History unassigned = build(agentRepository.findBySuperviseurIsNullAndRoleAndActiveTrueOrderByFullNameAsc(AgentRole.CHEF_EQUIPE));
+        List<History> all = new ArrayList<>(blocks.stream().map(SupervisorBlock::history).toList());
+        all.add(unassigned);
+        long outOfZone = all.stream().mapToLong(History::outOfZone).sum();
+        int teams = (int) all.stream().flatMap(h -> h.teams().stream()).filter(t -> t.chef() != null).count();
+        int agents = all.stream().flatMap(h -> h.teams().stream()).mapToInt(Team::agentCount).sum();
+        return new AdminHistory(blocks, unassigned, sum(all.stream().map(History::total).toList()),
+                outOfZone, teams, agents);
+    }
+
+    // Performances des comptes donnés (chefs d'équipe et/ou agents) et de leurs agents.
+    private History build(List<Agent> directAccounts) {
         // Équipes : chaque chef d'équipe suivi de ses agents ; les agents rattachés directement
-        // au superviseur forment un dernier groupe sans chef.
+        // (sans chef d'équipe) forment un dernier groupe.
         Map<Agent, List<Agent>> teamsByChef = new LinkedHashMap<>();
         List<Agent> withoutChef = new ArrayList<>();
-        List<Agent> direct = agentRepository.findBySuperviseur_Id(superviseur.getId()).stream()
+        List<Agent> direct = directAccounts.stream()
                 .sorted(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         for (Agent a : direct) {
