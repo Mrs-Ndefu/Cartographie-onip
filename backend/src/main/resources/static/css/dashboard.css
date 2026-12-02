@@ -2559,6 +2559,7 @@ a.zone-sites-count:hover {
 .assign-page {
   max-width: 1200px;
   margin: 0 auto;
+  font-size: 0.8rem;
 }
 .assign-head {
   display: flex;
@@ -2579,7 +2580,7 @@ a.zone-sites-count:hover {
   gap: 14px;
 }
 .assign-person h2 {
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   font-weight: 700;
   margin: 0 0 4px;
 }
@@ -2589,7 +2590,7 @@ a.zone-sites-count:hover {
   align-items: center;
   gap: 8px;
   color: var(--ink-muted);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
 }
 .assign-current {
   display: flex;
@@ -2600,8 +2601,11 @@ a.zone-sites-count:hover {
   padding: 8px 14px;
   color: var(--brand-dark);
 }
+.assign-current strong {
+  font-size: 0.85rem;
+}
 .assign-current-label {
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-muted);
@@ -2629,21 +2633,23 @@ a.zone-sites-count:hover {
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  margin-bottom: 12px;
+  font-size: 0.85rem;
+  margin-bottom: 10px;
 }
 .assign-step span {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--brand);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.7rem;
 }
 .assign-zone-form .form-select {
-  max-width: 520px;
+  max-width: 480px;
+  font-size: 0.78rem;
 }
 .assign-toolbar {
   display: flex;
@@ -2679,10 +2685,11 @@ a.zone-sites-count:hover {
 }
 .assign-commune-name {
   font-weight: 700;
+  font-size: 0.8rem;
   flex: 1;
 }
 .assign-commune-count {
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   color: var(--ink-muted);
 }
 .assign-chips {
@@ -2696,8 +2703,8 @@ a.zone-sites-count:hover {
   flex-direction: column;
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 0.82rem;
+  padding: 3px 10px;
+  font-size: 0.72rem;
   cursor: pointer;
   user-select: none;
   background: var(--surface);
@@ -2721,7 +2728,7 @@ a.zone-sites-count:hover {
   color: #fff;
 }
 .assign-owner {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   color: var(--warning);
   line-height: 1.1;
 }
@@ -2734,7 +2741,7 @@ a.zone-sites-count:hover {
 .assign-empty,
 .assign-empty-inline {
   color: var(--ink-muted);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   margin: 0;
 }
 .assign-footer {
@@ -2752,7 +2759,7 @@ a.zone-sites-count:hover {
   border-radius: 0 0 var(--radius) var(--radius);
 }
 .assign-summary {
-  font-size: 0.88rem;
+  font-size: 0.75rem;
   color: var(--ink-muted);
 }
 .assign-actions {
@@ -2784,10 +2791,18 @@ a.zone-sites-count:hover {
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.78rem;
 }
 .assign-team-place {
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   color: var(--ink-muted);
   margin-top: 2px;
+}
+.assign-page .btn,
+.assign-page .form-control,
+.assign-page .form-select {
+  font-size: 0.75rem;
+}
+.assign-page .btn {
+  padding: 4px 10px;
 }

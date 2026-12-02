@@ -57,7 +57,7 @@
         <div class="assign-card">
           <div class="assign-step"><span>1</span> Zone</div>
           <form method="get" class="assign-zone-form">
-            <select name="zoneId" class="form-select js-autosubmit" aria-label="Zone">
+            <select name="zoneId" class="form-select form-select-sm js-autosubmit" aria-label="Zone">
               <option value="" th:selected="${zone == null}">— Choisir une zone —</option>
               <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}"
                       th:selected="${zone != null and z.id == zone.id}">Zone</option>
