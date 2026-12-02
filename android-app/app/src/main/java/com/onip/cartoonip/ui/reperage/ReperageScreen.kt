@@ -39,7 +39,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -120,16 +119,13 @@ fun ReperageScreen(
             )
         },
         floatingActionButton = {
-            // Chef d'équipe : une fiche se commence en touchant un site de la liste, ou par ce
-            // bouton « Ajouter » pour un site absent de la liste de la zone (même questionnaire).
-            if (viewModel.showZoneSites) {
-                ExtendedFloatingActionButton(
-                    onClick = onNew,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Ajouter") },
+            // Chef d'équipe : une fiche se commence en touchant un site de la liste, ou par « + »
+            // pour un site absent de la liste de la zone (même questionnaire).
+            FloatingActionButton(onClick = onNew) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = if (viewModel.showZoneSites) "Ajouter un site absent de la liste" else "Nouvelle fiche",
                 )
-            } else {
-                FloatingActionButton(onClick = onNew) { Icon(Icons.Filled.Add, contentDescription = "Nouvelle fiche") }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
