@@ -2,24 +2,34 @@ package com.onip.facm01.dashboard;
 
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.household.DrcProvinces;
 import com.onip.facm01.household.Household;
 import com.onip.facm01.household.HouseholdRepository;
+import com.onip.facm01.household.HouseholdStatus;
 import com.onip.facm01.household.dto.HouseholdDto;
+import com.onip.facm01.site.SiteRepository;
 import com.onip.facm01.zone.Zone;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-// Historique du SUPERVISEUR : les ménages enregistrés par les agents qui lui sont affectés, avec,
-// pour chacun, s'il a été enregistré dans la zone de l'agent ou en dehors.
+// Historique du SUPERVISEUR : les performances de chacune de ses équipes (le chef d'équipe d'abord,
+// puis ses agents) et les ménages qu'elles ont enregistrés, avec, pour chacun, s'il a été
+// enregistré dans la zone de son auteur ou en dehors.
+// Hiérarchie (cf. AgentRole.CHEF_EQUIPE) : superviseur -> chefs d'équipe -> agents, via
+// Agent.superviseur aux deux niveaux. Un agent encore rattaché directement au superviseur (ancien
+// lien) est rangé dans un groupe « Agents sans chef d'équipe ».
 @Service
 public class SupervisorHistoryService {
 
@@ -31,27 +41,72 @@ public class SupervisorHistoryService {
         }
     }
 
-    public record History(List<Agent> agents, List<HistoryRow> rows, long inZone, long outOfZone, long noZone) {
+    /** Performances d'un membre (ou total d'une équipe quand agent == null). */
+    public record Performance(Agent agent, boolean chef, int foyers, int complets, int aCompleter,
+                              int horsZone, int sites, int septJours, Instant derniereActivite) {
+        // Part des foyers complets, en % entier (0 sans foyer).
+        public int tauxComplet() {
+            return foyers == 0 ? 0 : Math.round(complets * 100f / foyers);
+        }
+
+        public boolean actifRecemment() {
+            return derniereActivite != null && derniereActivite.isAfter(Instant.now().minus(Duration.ofDays(7)));
+        }
+    }
+
+    /** Une équipe : chef (null pour les agents sans chef d'équipe), membres chef en tête, total. */
+    public record Team(Agent chef, List<Performance> members, Performance total) {
+        public int agentCount() {
+            return (int) members.stream().filter(m -> !m.chef()).count();
+        }
+    }
+
+    public record History(List<Agent> agents, List<Team> teams, List<HistoryRow> rows,
+                          Performance total, long inZone, long outOfZone, long noZone) {
     }
 
     private final AgentRepository agentRepository;
     private final HouseholdRepository householdRepository;
+    private final SiteRepository siteRepository;
 
-    public SupervisorHistoryService(AgentRepository agentRepository, HouseholdRepository householdRepository) {
+    public SupervisorHistoryService(AgentRepository agentRepository, HouseholdRepository householdRepository,
+                                    SiteRepository siteRepository) {
         this.agentRepository = agentRepository;
         this.householdRepository = householdRepository;
+        this.siteRepository = siteRepository;
     }
 
-    // Les compteurs portent sur tous les enregistrements des agents du superviseur ; les lignes
-    // sont filtrées par agent et/ou "hors zone uniquement", les plus récentes en premier.
+    // Les compteurs et performances portent sur tous les enregistrements des équipes du
+    // superviseur ; les lignes sont filtrées par agent et/ou "hors zone uniquement", les plus
+    // récentes en premier.
     @Transactional(readOnly = true)
     public History history(Agent superviseur, UUID agentFilter, boolean outOfZoneOnly) {
-        List<Agent> agents = agentRepository.findBySuperviseur_Id(superviseur.getId()).stream()
-                .sorted(Comparator.comparing(Agent::getFullName))
+        // Équipes : chaque chef d'équipe suivi de ses agents ; les agents rattachés directement
+        // au superviseur forment un dernier groupe sans chef.
+        Map<Agent, List<Agent>> teamsByChef = new LinkedHashMap<>();
+        List<Agent> withoutChef = new ArrayList<>();
+        List<Agent> direct = agentRepository.findBySuperviseur_Id(superviseur.getId()).stream()
+                .sorted(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        Map<UUID, Agent> byId = agents.stream().collect(Collectors.toMap(Agent::getId, Function.identity()));
+        for (Agent a : direct) {
+            if (a.getRole() == AgentRole.CHEF_EQUIPE) {
+                teamsByChef.put(a, agentRepository.findBySuperviseur_Id(a.getId()).stream()
+                        .sorted(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
+                        .toList());
+            } else {
+                withoutChef.add(a);
+            }
+        }
+        List<Agent> agents = new ArrayList<>();
+        teamsByChef.forEach((chef, members) -> {
+            agents.add(chef);
+            agents.addAll(members);
+        });
+        agents.addAll(withoutChef);
+        Map<UUID, Agent> byId = new HashMap<>();
+        agents.forEach(a -> byId.put(a.getId(), a));
         if (byId.isEmpty()) {
-            return new History(agents, List.of(), 0, 0, 0);
+            return new History(agents, List.of(), List.of(), empty(), 0, 0, 0);
         }
 
         List<HistoryRow> all = householdRepository.findByAgent_IdInAndArchivedFalseOrderByCreatedAtDesc(byId.keySet())
@@ -62,6 +117,47 @@ public class SupervisorHistoryService {
                 })
                 .toList();
 
+        // Performances par agent.
+        Map<UUID, int[]> counts = new HashMap<>(); // foyers, complets, horsZone, septJours
+        Map<UUID, Instant> lastActivity = new HashMap<>();
+        Instant weekAgo = Instant.now().minus(Duration.ofDays(7));
+        for (HistoryRow r : all) {
+            UUID id = r.agent().getId();
+            int[] c = counts.computeIfAbsent(id, k -> new int[4]);
+            c[0]++;
+            if (r.household().status() == HouseholdStatus.COMPLET) c[1]++;
+            if (r.zoneStatus() == ZoneStatus.OUT_OF_ZONE) c[2]++;
+            Instant created = r.household().createdAt();
+            if (created != null) {
+                if (created.isAfter(weekAgo)) c[3]++;
+                lastActivity.merge(id, created, (x, y) -> x.isAfter(y) ? x : y);
+            }
+        }
+        Map<UUID, Integer> sites = new HashMap<>();
+        for (Object[] r : siteRepository.countActiveByAgent(byId.keySet())) {
+            UUID id = (UUID) r[0];
+            sites.put(id, ((Number) r[1]).intValue());
+            if (r[2] instanceof Instant last) lastActivity.merge(id, last, (x, y) -> x.isAfter(y) ? x : y);
+        }
+
+        List<Team> teams = new ArrayList<>();
+        teamsByChef.forEach((chef, members) -> {
+            List<Performance> perf = new ArrayList<>();
+            perf.add(performance(chef, true, counts, sites, lastActivity));
+            members.stream()
+                    .map(a -> performance(a, false, counts, sites, lastActivity))
+                    .sorted(Comparator.comparingInt(Performance::foyers).reversed())
+                    .forEach(perf::add);
+            teams.add(new Team(chef, perf, sum(perf)));
+        });
+        if (!withoutChef.isEmpty()) {
+            List<Performance> perf = withoutChef.stream()
+                    .map(a -> performance(a, false, counts, sites, lastActivity))
+                    .sorted(Comparator.comparingInt(Performance::foyers).reversed())
+                    .toList();
+            teams.add(new Team(null, perf, sum(perf)));
+        }
+
         long inZone = all.stream().filter(r -> r.zoneStatus() == ZoneStatus.IN_ZONE).count();
         long outOfZone = all.stream().filter(r -> r.zoneStatus() == ZoneStatus.OUT_OF_ZONE).count();
         long noZone = all.size() - inZone - outOfZone;
@@ -70,7 +166,35 @@ public class SupervisorHistoryService {
                 .filter(r -> agentFilter == null || r.agent().getId().equals(agentFilter))
                 .filter(r -> !outOfZoneOnly || r.zoneStatus() == ZoneStatus.OUT_OF_ZONE)
                 .toList();
-        return new History(agents, rows, inZone, outOfZone, noZone);
+        return new History(agents, teams, rows, sum(teams.stream().map(Team::total).toList()),
+                inZone, outOfZone, noZone);
+    }
+
+    private static Performance performance(Agent agent, boolean chef, Map<UUID, int[]> counts,
+                                           Map<UUID, Integer> sites, Map<UUID, Instant> lastActivity) {
+        int[] c = counts.getOrDefault(agent.getId(), new int[4]);
+        return new Performance(agent, chef, c[0], c[1], c[0] - c[1], c[2],
+                sites.getOrDefault(agent.getId(), 0), c[3], lastActivity.get(agent.getId()));
+    }
+
+    private static Performance sum(List<Performance> list) {
+        int foyers = 0, complets = 0, horsZone = 0, sites = 0, septJours = 0;
+        Instant last = null;
+        for (Performance p : list) {
+            foyers += p.foyers();
+            complets += p.complets();
+            horsZone += p.horsZone();
+            sites += p.sites();
+            septJours += p.septJours();
+            if (p.derniereActivite() != null && (last == null || p.derniereActivite().isAfter(last))) {
+                last = p.derniereActivite();
+            }
+        }
+        return new Performance(null, false, foyers, complets, foyers - complets, horsZone, sites, septJours, last);
+    }
+
+    private static Performance empty() {
+        return new Performance(null, false, 0, 0, 0, 0, 0, 0, null);
     }
 
     // Dans la zone : même province, même ville, et commune parmi celles de la zone (sans tenir

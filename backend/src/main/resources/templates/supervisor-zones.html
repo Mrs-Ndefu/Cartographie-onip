@@ -30,29 +30,116 @@
     <div th:if="${error}" class="alert alert-danger py-2 alert-persistent" th:text="${error}">-</div>
   </section>
 
+  <!-- Zones encadrées par un superviseur : zones rangées par province / ville, sous forme de
+       cartes à cocher (code, communes, quartiers, autres superviseurs de la zone), avec une
+       recherche et un compteur de la sélection. -->
   <section class="table-section agents-page">
-    <div class="table-card">
-      <div class="table-card-header">
-        <div>
-          <h2 th:text="${target.fullName}">Nom</h2>
-          <span class="table-card-count">Superviseur : il ne voit que ces zones et y répartit son équipe.</span>
+    <form th:action="@{/dashboard/agents/{id}/zones(id=${target.id})}" method="post" class="table-card sz-card" id="sz-form">
+      <div class="sz-header">
+        <div class="sz-person">
+          <span class="hist-team-avatar" aria-hidden="true" th:text="${#strings.substring(target.fullName,0,1)}">?</span>
+          <div>
+            <h2 th:text="${target.fullName}">Nom</h2>
+            <span class="sz-sub">Superviseur — il ne voit que les zones cochées et y répartit ses équipes.</span>
+          </div>
+        </div>
+        <div class="sz-tools" th:if="${!zones.isEmpty()}">
+          <input type="search" id="sz-search" class="table-search-input sz-search"
+                 placeholder="Rechercher une zone, une commune…" aria-label="Rechercher une zone">
+          <span class="sz-count" id="sz-count" aria-live="polite">0 zone sélectionnée</span>
         </div>
       </div>
-      <form th:action="@{/dashboard/agents/{id}/zones(id=${target.id})}" method="post">
-        <p th:if="${zones.isEmpty()}" class="text-secondary">Aucune zone n'a encore été créée.</p>
-        <div class="zones-quartier-grid">
-          <label th:each="z : ${zones}" class="zones-quartier-option">
-            <input type="checkbox" name="zoneIds" th:value="${z.id}" th:checked="${target.supervisedZoneIds.contains(z.id)}">
-            <span th:text="${z.label}">Zone</span>
-          </label>
-        </div>
-        <div class="zone-site-edit-actions mt-3">
-          <a th:href="@{/dashboard/agents}" class="btn btn-sm btn-outline-secondary">Annuler</a>
-          <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
-        </div>
-      </form>
-    </div>
+
+      <p th:if="${zones.isEmpty()}" class="sz-empty">Aucune zone n'a encore été créée.</p>
+
+      <div class="sz-body">
+        <fieldset th:each="g : ${zoneGroups}" class="sz-group">
+          <legend class="sz-group-head">
+            <span class="sz-group-title" th:text="${g.key}">Province — Ville</span>
+            <span class="sz-group-count" th:text="${g.value.size()} + ' zone(s)'">0</span>
+            <button type="button" class="sz-group-toggle" data-sz-toggle>Tout cocher</button>
+          </legend>
+          <div class="sz-grid">
+            <label th:each="z : ${g.value}" class="sz-zone"
+                   th:attr="data-search=${#strings.toLowerCase(z.label + ' ' + #strings.listJoin(z.quartiers, ' '))}">
+              <input type="checkbox" name="zoneIds" th:value="${z.id}" th:checked="${target.supervisedZoneIds.contains(z.id)}">
+              <span class="sz-zone-body">
+                <span class="sz-zone-top">
+                  <span class="sz-zone-code" th:text="${z.code != null ? 'Zone ' + z.code : 'Zone sans code'}">Zone</span>
+                  <span class="sz-check" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                </span>
+                <span class="sz-zone-communes" th:text="${#strings.listJoin(z.communes, ', ')}">Communes</span>
+                <span class="sz-zone-meta">
+                  <span th:text="${z.quartiers.isEmpty() ? 'Toute la commune' : z.quartiers.size() + ' quartier(s)'}">Quartiers</span>
+                  <span th:if="${!otherSupervisors[z.id].isEmpty()}" class="sz-zone-others"
+                        th:title="'Déjà encadrée par ' + ${#strings.listJoin(otherSupervisors[z.id], ', ')}"
+                        th:text="'Aussi : ' + ${#strings.listJoin(otherSupervisors[z.id], ', ')}">Aussi</span>
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+        <p class="sz-empty" id="sz-no-result" hidden>Aucune zone ne correspond à la recherche.</p>
+      </div>
+
+      <div class="sz-footer">
+        <a th:href="@{/dashboard/agents}" class="btn btn-sm btn-outline-secondary">Annuler</a>
+        <button type="submit" class="btn btn-sm btn-primary">Enregistrer</button>
+      </div>
+    </form>
   </section>
+  <script>
+    (function () {
+      var form = document.getElementById('sz-form');
+      if (!form) return;
+      var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="zoneIds"]'));
+      var countEl = document.getElementById('sz-count');
+      var search = document.getElementById('sz-search');
+      var noResult = document.getElementById('sz-no-result');
+
+      function refresh() {
+        var n = boxes.filter(function (b) { return b.checked; }).length;
+        if (countEl) countEl.textContent = n + (n > 1 ? ' zones sélectionnées' : ' zone sélectionnée');
+        form.querySelectorAll('.sz-group').forEach(function (g) {
+          var own = Array.prototype.slice.call(g.querySelectorAll('.sz-zone:not([hidden]) input'));
+          var btn = g.querySelector('[data-sz-toggle]');
+          var all = own.length > 0 && own.every(function (b) { return b.checked; });
+          btn.textContent = all ? 'Tout décocher' : 'Tout cocher';
+          btn.hidden = own.length === 0;
+        });
+      }
+      boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+      form.querySelectorAll('[data-sz-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var own = Array.prototype.slice.call(btn.closest('.sz-group').querySelectorAll('.sz-zone:not([hidden]) input'));
+          var check = !own.every(function (b) { return b.checked; });
+          own.forEach(function (b) { b.checked = check; });
+          refresh();
+        });
+      });
+      if (search) {
+        search.addEventListener('input', function () {
+          var q = search.value.trim().toLowerCase();
+          var shown = 0;
+          form.querySelectorAll('.sz-group').forEach(function (g) {
+            var visible = 0;
+            g.querySelectorAll('.sz-zone').forEach(function (z) {
+              var ok = !q || (z.getAttribute('data-search') || '').indexOf(q) !== -1;
+              z.hidden = !ok;
+              if (ok) visible++;
+            });
+            g.hidden = visible === 0;
+            shown += visible;
+          });
+          noResult.hidden = shown !== 0;
+          refresh();
+        });
+      }
+      refresh();
+    })();
+  </script>
   <script th:src="@{/js/app.js}"></script>
 </body>
 </html>

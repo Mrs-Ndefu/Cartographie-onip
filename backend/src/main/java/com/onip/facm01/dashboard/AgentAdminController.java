@@ -346,8 +346,23 @@ public class AgentAdminController {
             redirectAttributes.addFlashAttribute("error", "Seul un administrateur attribue les zones d'un superviseur.");
             return "redirect:/dashboard/agents";
         }
+        List<Zone> zones = zoneService.list();
+        // Zones rangées par province / ville, et, pour chaque zone, les autres superviseurs qui
+        // l'encadrent déjà (une zone peut en avoir plusieurs : on le signale sans l'interdire).
+        Map<String, List<Zone>> zoneGroups = new LinkedHashMap<>();
+        Map<UUID, List<String>> otherSupervisors = new LinkedHashMap<>();
+        for (Zone z : zones) {
+            zoneGroups.computeIfAbsent(z.getProvince() + " — " + z.getVille(), k -> new ArrayList<>()).add(z);
+            otherSupervisors.put(z.getId(), agentRepository.findBySupervisedZones_Id(z.getId()).stream()
+                    .filter(a -> !a.getId().equals(target.getId()))
+                    .map(Agent::getFullName)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList());
+        }
         model.addAttribute("target", AgentDto.from(target));
-        model.addAttribute("zones", zoneService.list());
+        model.addAttribute("zones", zones);
+        model.addAttribute("zoneGroups", zoneGroups);
+        model.addAttribute("otherSupervisors", otherSupervisors);
         model.addAttribute("currentAgent", AgentDto.from(actor));
         return "supervisor-zones";
     }

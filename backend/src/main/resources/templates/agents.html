@@ -202,7 +202,7 @@
                               th:text="${c.fullName + ' (' + c.username + ')' + (c.zoneCode != null ? ' — ' + c.zoneCode : '')}">Chef libre</option>
                     </optgroup>
                   </select>
-                  <button type="submit" class="btn btn-sm btn-outline-primary">OK</button>
+                  <button type="submit" class="agents-ok-btn" title="Valider le responsable">OK</button>
                 </form>
                 <form th:if="${a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignSupervisors()}"
                       th:action="@{/dashboard/agents/{id}/superviseur(id=${a.id})}" method="post" class="agents-inline-form">
@@ -211,7 +211,7 @@
                     <option th:each="s : ${supervisors}" th:value="${s.id}" th:text="${s.fullName + ' (' + s.username + ')'}"
                             th:selected="${a.superviseurId != null and s.id == a.superviseurId}">Superviseur</option>
                   </select>
-                  <button type="submit" class="btn btn-sm btn-outline-primary">OK</button>
+                  <button type="submit" class="agents-ok-btn" title="Valider le responsable">OK</button>
                 </form>
                 <span th:unless="${(a.role.name() == 'AGENT' and (actorRole.canAssignSupervisors() or actorRole.name() == 'SUPERVISEUR')) or (a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignSupervisors())}"
                       class="agent-muted" th:text="${a.superviseurName ?: '—'}">—</span>

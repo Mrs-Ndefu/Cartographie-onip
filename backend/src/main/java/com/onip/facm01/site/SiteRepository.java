@@ -110,4 +110,13 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
     // Empêche de supprimer définitivement un compte agent qui a déjà des fiches de repérage (même
     // principe que HouseholdRepository.existsByAgent_Id).
     boolean existsByAgent_Id(UUID agentId);
+
+    // Historique du superviseur (SupervisorHistoryService) : [agentId, nombre de fiches actives,
+    // date de la dernière fiche] par agent.
+    @Query("""
+            SELECT s.agent.id, COUNT(s), MAX(s.createdAt) FROM Site s
+            WHERE s.archived = false AND s.agent.id IN :agentIds
+            GROUP BY s.agent.id
+            """)
+    List<Object[]> countActiveByAgent(@Param("agentIds") java.util.Collection<UUID> agentIds);
 }

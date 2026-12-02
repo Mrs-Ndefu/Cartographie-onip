@@ -47,6 +47,11 @@ public class SupervisorHistoryController {
 
         model.addAttribute("currentAgent", AgentDto.from(superviseur));
         model.addAttribute("agents", history.agents().stream().map(AgentDto::from).toList());
+        model.addAttribute("teams", history.teams());
+        model.addAttribute("total", history.total());
+        model.addAttribute("chefCount", history.teams().stream().filter(t -> t.chef() != null).count());
+        model.addAttribute("agentName", agentId == null ? null : history.agents().stream()
+                .filter(a -> a.getId().equals(agentId)).map(Agent::getFullName).findFirst().orElse(null));
         model.addAttribute("rows", rows);
         model.addAttribute("totalRows", history.rows().size());
         model.addAttribute("inZone", history.inZone());

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Historique de mes agents — Adressage de Foyers</title>
+  <title>Historique de mes équipes — Adressage de Foyers</title>
   <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
        chaque agent et un signalement des enregistrements faits hors de cette zone. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
-    <h1>Adressage de Foyers — Historique de mes agents</h1>
+    <h1>Adressage de Foyers — Historique de mes équipes</h1>
     <nav class="topbar-nav">
       <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <a th:href="@{/dashboard/agents}" class="link-btn">Gérer les agents</a>
@@ -31,37 +31,142 @@
     </nav>
   </header>
 
-  <section class="overview-row">
-    <div class="stat-grid">
-      <div class="stat-card complet">
-        <span class="stat-value" th:text="${inZone}">0</span>
-        <span class="stat-label">Dans la zone</span>
+  <!-- Synthèse de toutes les équipes du superviseur. -->
+  <section class="hist-summary" aria-label="Synthèse de mes équipes">
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${chefCount}">0</span>
+      <span class="hist-kpi-label">Équipe(s)</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${agents.size() - chefCount}">0</span>
+      <span class="hist-kpi-label">Agents</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${total.foyers()}">0</span>
+      <span class="hist-kpi-label">Foyers enregistrés</span>
+    </div>
+    <div class="hist-kpi hist-kpi-good">
+      <span class="hist-kpi-value" th:text="${total.tauxComplet()} + ' %'">0 %</span>
+      <span class="hist-kpi-label" th:text="${total.complets()} + ' foyer(s) complet(s)'">Complets</span>
+    </div>
+    <div class="hist-kpi" th:classappend="${outOfZone > 0} ? 'hist-kpi-warn'">
+      <span class="hist-kpi-value" th:text="${outOfZone}">0</span>
+      <span class="hist-kpi-label">Hors zone</span>
+    </div>
+    <div class="hist-kpi">
+      <span class="hist-kpi-value" th:text="${total.sites()}">0</span>
+      <span class="hist-kpi-label">Sites repérés</span>
+    </div>
+  </section>
+
+  <!-- Performances par équipe : le chef d'équipe en tête, puis ses agents (du plus au moins
+       productif). Un nom ouvre ses enregistrements dans la liste plus bas. -->
+  <section class="table-section">
+    <h2 class="hist-section-title">Performances de mes équipes</h2>
+    <p th:if="${teams.isEmpty()}" class="hist-empty">Aucun chef d'équipe ni agent ne vous est encore affecté.</p>
+    <div th:each="t : ${teams}" class="table-card hist-team">
+      <div class="hist-team-header">
+        <div class="hist-team-title">
+          <span class="hist-team-avatar" aria-hidden="true"
+                th:text="${t.chef() != null ? #strings.substring(t.chef().fullName,0,1) : '?'}">?</span>
+          <div>
+            <h3 th:text="${t.chef() != null ? 'Équipe de ' + t.chef().fullName : 'Agents sans chef d''équipe'}">Équipe</h3>
+            <span class="hist-team-meta"
+                  th:text="${(t.chef() != null and t.chef().zone != null ? t.chef().zone.label + ' · ' : '') + t.agentCount() + ' agent(s)'}">Zone</span>
+          </div>
+        </div>
+        <div class="hist-team-chips">
+          <span class="hist-chip"><strong th:text="${t.total().foyers()}">0</strong> foyers</span>
+          <span class="hist-chip"><strong th:text="${t.total().tauxComplet()} + ' %'">0 %</strong> complets</span>
+          <span class="hist-chip"><strong th:text="${t.total().septJours()}">0</strong> sur 7 jours</span>
+          <span th:if="${t.total().horsZone() > 0}" class="hist-chip hist-chip-warn"><strong th:text="${t.total().horsZone()}">0</strong> hors zone</span>
+        </div>
       </div>
-      <div class="stat-card">
-        <span class="stat-value" th:text="${noZone}">0</span>
-        <span class="stat-label">Agent sans zone</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-value" th:text="${agents.size()}">0</span>
-        <span class="stat-label">Agents suivis</span>
+      <div class="table-scroll">
+        <table class="hist-perf-table">
+          <thead>
+            <tr>
+              <th>Membre</th>
+              <th class="num">Foyers</th>
+              <th>Complets</th>
+              <th class="num">À compléter</th>
+              <th class="num">Hors zone</th>
+              <th class="num">Sites</th>
+              <th class="num">7 derniers jours</th>
+              <th>Dernière activité</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="m : ${t.members()}" th:classappend="${m.chef()} ? 'hist-row-chef'">
+              <td>
+                <a class="hist-member" th:href="@{/dashboard/historique(agentId=${m.agent().id})} + '#enregistrements'"
+                   th:title="'Voir les enregistrements de ' + ${m.agent().fullName}"
+                   th:text="${m.agent().fullName}">Nom</a>
+                <span th:if="${m.chef()}" class="hist-role-badge">Chef d'équipe</span>
+                <span th:if="${!m.agent().active}" class="status-badge status-desactive">Désactivé</span>
+              </td>
+              <td class="num strong" th:text="${m.foyers()}">0</td>
+              <td>
+                <div class="hist-rate" th:if="${m.foyers() > 0}">
+                  <span class="hist-rate-bar"><span th:style="'width:' + ${m.tauxComplet()} + '%'"></span></span>
+                  <span class="hist-rate-value" th:text="${m.tauxComplet()} + ' %'">0 %</span>
+                </div>
+                <span th:if="${m.foyers() == 0}" class="agent-muted">—</span>
+              </td>
+              <td class="num" th:text="${m.aCompleter()}">0</td>
+              <td class="num">
+                <span th:if="${m.horsZone() > 0}" class="hist-warn-count" th:text="${m.horsZone()}">0</span>
+                <span th:if="${m.horsZone() == 0}" class="agent-muted">0</span>
+              </td>
+              <td class="num" th:text="${m.sites()}">0</td>
+              <td class="num" th:text="${m.septJours()}">0</td>
+              <td>
+                <span th:if="${m.derniereActivite() != null}" class="hist-activity"
+                      th:classappend="${m.actifRecemment()} ? 'is-recent'"
+                      th:text="${#temporals.format(m.derniereActivite(), 'dd/MM/yyyy HH:mm')}">-</span>
+                <span th:if="${m.derniereActivite() == null}" class="agent-muted">Aucune activité</span>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total de l'équipe</th>
+              <td class="num" th:text="${t.total().foyers()}">0</td>
+              <td th:text="${t.total().tauxComplet()} + ' %'">0 %</td>
+              <td class="num" th:text="${t.total().aCompleter()}">0</td>
+              <td class="num" th:text="${t.total().horsZone()}">0</td>
+              <td class="num" th:text="${t.total().sites()}">0</td>
+              <td class="num" th:text="${t.total().septJours()}">0</td>
+              <td th:text="${t.total().derniereActivite() != null ? #temporals.format(t.total().derniereActivite(), 'dd/MM/yyyy') : '—'}">—</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </div>
   </section>
 
-  <section class="table-section">
+  <section class="table-section" id="enregistrements">
     <div class="table-card">
       <div class="table-card-header">
         <div>
-          <h2>Enregistrements de mes agents</h2>
+          <h2 th:text="${agentName != null ? 'Enregistrements de ' + agentName : 'Enregistrements de mes équipes'}">Enregistrements</h2>
           <span class="table-card-count" th:text="${totalRows} + ' enregistrement(s)'">0</span>
         </div>
         <form th:action="@{/dashboard/historique}" method="get" class="d-flex flex-wrap gap-2 align-items-center">
-          <select name="agentId" class="filter-select" onchange="this.form.submit()" aria-label="Agent">
-            <option value="">Tous mes agents</option>
-            <option th:each="a : ${agents}" th:value="${a.id}"
-                    th:text="${a.fullName} + ' (' + ${a.zoneLabel ?: 'sans zone'} + ')'"
-                    th:selected="${agentId != null and a.id == agentId}">Agent</option>
+          <select name="agentId" class="filter-select" onchange="this.form.submit()" aria-label="Membre">
+            <option value="">Tous les membres</option>
+            <optgroup th:each="t : ${teams}"
+                      th:attr="label=${t.chef() != null ? 'Équipe de ' + t.chef().fullName : 'Sans chef d''équipe'}">
+              <option th:each="m : ${t.members()}" th:value="${m.agent().id}"
+                      th:text="${m.agent().fullName + (m.chef() ? ' (chef d''équipe)' : '')}"
+                      th:selected="${agentId != null and m.agent().id == agentId}">Membre</option>
+            </optgroup>
           </select>
+          <label class="hist-toggle">
+            <input type="checkbox" name="horsZone" value="true" th:checked="${horsZone}" onchange="this.form.submit()">
+            Hors zone uniquement
+          </label>
+          <a th:if="${agentId != null or horsZone}" th:href="@{/dashboard/historique} + '#enregistrements'" class="link-btn hist-reset">Tout afficher</a>
         </form>
       </div>
       <div class="table-scroll">
@@ -72,8 +177,8 @@
               <th>Code Foyer</th>
               <th>Chef</th>
               <th>Adresse (province / ville / commune)</th>
-              <th>Agent</th>
-              <th>Zone de l'agent</th>
+              <th>Enregistré par</th>
+              <th>Zone de l'auteur</th>
               <th>Zone</th>
               <th class="col-actions">Détail</th>
             </tr>
@@ -107,7 +212,7 @@
             </tr>
             <tr th:if="${rows.isEmpty()}">
               <td colspan="8" class="table-empty"
-                  th:text="${agents.isEmpty()} ? 'Aucun agent ne vous est encore affecté.' : 'Aucun enregistrement pour ce filtre.'">
+                  th:text="${agents.isEmpty()} ? 'Aucun membre ne vous est encore affecté.' : 'Aucun enregistrement pour ce filtre.'">
                 Aucun enregistrement.
               </td>
             </tr>
@@ -118,13 +223,13 @@
       <nav th:if="${totalPages > 1}" aria-label="Pagination de l'historique" class="table-card-footer">
         <ul class="pagination pagination-sm mb-1">
           <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage - 1}, agentId=${agentId}, horsZone=${horsZone})}">Précédent</a>
+            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage - 1}, agentId=${agentId}, horsZone=${horsZone})} + '#enregistrements'">Précédent</a>
           </li>
           <li class="page-item" th:each="i : ${#numbers.sequence(0, totalPages - 1)}" th:classappend="${i == currentPage} ? 'active'">
             <a class="page-link" th:href="@{/dashboard/historique(page=${i}, agentId=${agentId}, horsZone=${horsZone})}" th:text="${i + 1}">1</a>
           </li>
           <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage + 1}, agentId=${agentId}, horsZone=${horsZone})}">Suivant</a>
+            <a class="page-link" th:href="@{/dashboard/historique(page=${currentPage + 1}, agentId=${agentId}, horsZone=${horsZone})} + '#enregistrements'">Suivant</a>
           </li>
         </ul>
       </nav>
