@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -97,6 +98,7 @@ fun ProfileScreen(onBack: () -> Unit, onLogout: () -> Unit, viewModel: ProfileVi
                     }
                     uiState.loadError?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+                        TextButton(onClick = viewModel::refresh) { Text("Réessayer") }
                     }
                     val agentZone by AppContainer.agentZone.collectAsState()
                     ZoneBanner(agentZone, modifier = Modifier.padding(top = 10.dp))

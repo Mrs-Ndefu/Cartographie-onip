@@ -86,7 +86,8 @@ class ProfileViewModel : ViewModel() {
         refresh()
     }
 
-    private fun refresh() {
+    fun refresh() {
+        _uiState.value = _uiState.value.copy(loadError = null)
         viewModelScope.launch {
             try {
                 val agent = AppContainer.api().agent.me()
@@ -96,8 +97,7 @@ class ProfileViewModel : ViewModel() {
                 Log.w("Profile", "Chargement du profil impossible", e)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    loadError = if (e is IOException) "Serveur injoignable : informations affichées depuis l'appareil."
-                    else "Profil non mis à jour (${e.javaClass.simpleName}).",
+                    loadError = profileErrorMessage(e),
                 )
             }
         }
@@ -217,3 +217,24 @@ class ProfileViewModel : ViewModel() {
         AppContainer.clearZoneSites()
     }
 }
+
+/** Message clair pour un profil non rechargé (les informations restent celles de l'appareil). */
+private fun profileErrorMessage(e: Exception): String {
+    val local = " Informations affichées depuis l'appareil."
+    return when (e) {
+        is IOException -> "Serveur injoignable : vérifiez la connexion.$local"
+        is HttpException -> when (e.code()) {
+            502, 503, 504 -> "Serveur en cours de redémarrage ou indisponible : réessayez dans une minute.$local"
+            401, 403 -> "Session refusée par le serveur : déconnectez-vous puis reconnectez-vous."
+            in 400..499 -> (serverError(e) ?: "Demande refusée par le serveur (erreur ${e.code()}).") + local
+            else -> "Erreur du serveur (${e.code()}) : réessayez plus tard ou prévenez l'administrateur.$local"
+        }
+        else -> "Réponse inattendue du serveur : réessayez plus tard.$local"
+    }
+}
+
+/** Message {"error": "..."} renvoyé par le serveur, s'il y en a un. */
+private fun serverError(e: HttpException): String? = runCatching {
+    e.response()?.errorBody()?.string()
+        ?.let { Regex(""""error"\s*:\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
+}.getOrNull()
