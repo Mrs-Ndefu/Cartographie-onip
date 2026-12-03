@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
 import com.onip.cartoonip.data.PhotoFiles
 import com.onip.cartoonip.data.generateCodeMenage
@@ -137,6 +138,9 @@ class CaptureViewModel : ViewModel() {
     val uiState: StateFlow<CaptureUiState> = _uiState.asStateFlow()
 
     init {
+        // GPS préchauffé dès l'ouverture de la fiche (cf. GpsWarmup) : la puce cherche les
+        // satellites pendant la saisie, la position est souvent prête au moment du relevé.
+        GpsWarmup.acquire(AppContainer.appContext)
         // Recharge la fiche de l'agent : photo de profil (barre du haut, pas persistée) et zone
         // d'affectation (peut avoir changé depuis la dernière ouverture). Hors connexion, on
         // garde la dernière zone connue.
@@ -294,6 +298,7 @@ class CaptureViewModel : ViewModel() {
                 update { copy(gpsLoading = false, gpsError = "Le GPS du téléphone est désactivé (ou en mode « économie de batterie ») : activez la localisation en mode « haute précision », puis réessayez.") }
                 return@launch
             }
+            GpsWarmup.retry(AppContainer.appContext)
             val fix = locationHelper.bestFix(onProgress = { p -> update { copy(gpsProgress = p.message) } })
                 ?: locationHelper.recentLastKnown()
             if (fix == null) {
@@ -316,6 +321,10 @@ class CaptureViewModel : ViewModel() {
 
     /** « Arrêter » : garde la meilleure position déjà reçue (ou signale qu'il n'y en a pas). */
     fun stopLocation() = locationHelper.stop()
+
+    override fun onCleared() {
+        GpsWarmup.release()
+    }
 
     // Emplacement de la photo en cours de prise — un seul bouton "Prendre une photo" réutilisé
     // pour toute la galerie (jusqu'à MAX_HOUSEHOLD_PHOTOS) plutôt qu'un bouton par emplacement ;

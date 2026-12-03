@@ -42,6 +42,89 @@ data class GpsProgress(
 }
 
 /**
+ * Préchauffage du GPS : la puce écoute les satellites dès qu'une fiche (foyer ou site) est
+ * ouverte, pendant que l'agent remplit les champs. Sans internet (pas d'A-GPS), c'est ce temps de
+ * recherche qui coûte 1 à 3 minutes : quand l'agent appuie sur « Relever la position », le GPS
+ * est souvent déjà prêt. Partagé par toutes les fiches (compteur d'utilisateurs) :
+ * - il reste allumé [RELEASE_GRACE_MS] après la fermeture de la dernière fiche, pour que la fiche
+ *   suivante (foyer voisin) reparte d'un GPS chaud ;
+ * - il s'éteint de lui-même après [MAX_WARM_MS], pour ne pas vider la batterie si une fiche reste
+ *   ouverte sans relevé.
+ * Sans autorisation de localisation ou avec le GPS coupé, il ne fait rien (nouvel essai au
+ * prochain [acquire], par exemple juste après que l'agent a accordé l'autorisation).
+ */
+object GpsWarmup {
+    private const val RELEASE_GRACE_MS = 2 * 60_000L
+    private const val MAX_WARM_MS = 10 * 60_000L
+    private const val FRESH_MS = 10_000L
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var users = 0
+    private var running = false
+    private var manager: LocationManager? = null
+
+    @Volatile
+    private var latest: Location? = null
+
+    private val listener = LocationListener { location -> latest = location }
+    private val stopNow = Runnable { stop() }
+
+    /** Une fiche s'ouvre (ou l'agent vient d'accorder l'autorisation) : démarre l'écoute. */
+    fun acquire(context: Context) = handler.post {
+        users++
+        handler.removeCallbacks(stopNow)
+        start(context.applicationContext)
+        handler.postDelayed(stopNow, MAX_WARM_MS)
+    }
+
+    /** Une fiche se ferme : arrêt différé, au cas où une autre s'ouvre juste après. */
+    fun release() = handler.post {
+        users = (users - 1).coerceAtLeast(0)
+        if (users == 0) {
+            handler.removeCallbacks(stopNow)
+            handler.postDelayed(stopNow, RELEASE_GRACE_MS)
+        }
+    }
+
+    /** Nouvel essai de démarrage pour une fiche déjà ouverte (autorisation tout juste accordée,
+     * GPS tout juste activé, ou préchauffage arrêté au bout de [MAX_WARM_MS]). */
+    fun retry(context: Context) = handler.post {
+        if (users > 0 && !running) {
+            start(context.applicationContext)
+            handler.removeCallbacks(stopNow)
+            handler.postDelayed(stopNow, MAX_WARM_MS)
+        }
+    }
+
+    /** Relevé reçu pendant le préchauffage, s'il date de moins de [FRESH_MS]. */
+    fun freshFix(): Location? = latest?.takeIf {
+        SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos <= FRESH_MS * 1_000_000
+    }
+
+    private fun start(context: Context) {
+        if (running) return
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!granted || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) return
+        try {
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, listener, Looper.getMainLooper())
+            manager = lm
+            running = true
+        } catch (e: SecurityException) {
+            // autorisation retirée entre-temps : pas de préchauffage
+        }
+    }
+
+    private fun stop() {
+        manager?.removeUpdates(listener)
+        manager = null
+        running = false
+        latest = null
+    }
+}
+
+/**
  * GPS via l'API Android native (LocationManager) plutôt que Play Services Location — évite une
  * dépendance supplémentaire pour un besoin ponctuel (un relevé à la demande, pas un suivi continu).
  */
@@ -87,8 +170,10 @@ class LocationHelper(private val context: Context) {
             .filter { manager.isProviderEnabled(it) }
         if (providers.isEmpty()) return null
 
-        var best: Location? = null
-        var firstFixAt = 0L
+        // GPS préchauffé (cf. GpsWarmup) : on part de son dernier relevé ; s'il est assez précis,
+        // la position est rendue tout de suite, sinon on affine à partir de lui.
+        var best: Location? = GpsWarmup.freshFix()
+        var firstFixAt = if (best != null) SystemClock.elapsedRealtime() else 0L
         var visible = 0
         var used = 0
         val listener = LocationListener { location ->

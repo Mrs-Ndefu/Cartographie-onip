@@ -3,6 +3,7 @@ package com.onip.cartoonip.ui.reperage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
 import com.onip.cartoonip.data.QSection
 import com.onip.cartoonip.data.SiteQuestionnaire
@@ -88,6 +89,8 @@ class ReperageFormViewModel : ViewModel() {
     val zoneCommunes: List<String> = AppContainer.agentZone.value?.communes.orEmpty()
 
     init {
+        // GPS préchauffé dès l'ouverture de la fiche (cf. GpsWarmup).
+        GpsWarmup.acquire(AppContainer.appContext)
         if (restrictToZoneSites) {
             viewModelScope.launch { AppContainer.refreshZoneSites() }
         }
@@ -162,6 +165,7 @@ class ReperageFormViewModel : ViewModel() {
                 update { copy(locating = false, locationError = "Le GPS du téléphone est désactivé (ou en mode « économie de batterie ») : activez la localisation en mode « haute précision », puis réessayez.") }
                 return@launch
             }
+            GpsWarmup.retry(AppContainer.appContext)
             val fix = locationHelper.bestFix(onProgress = { p -> update { copy(locationProgress = p.message) } })
                 ?: locationHelper.recentLastKnown()
             if (fix == null) {
@@ -184,6 +188,10 @@ class ReperageFormViewModel : ViewModel() {
 
     /** « Arrêter » : garde la meilleure position déjà reçue (ou signale qu'il n'y en a pas). */
     fun stopLocation() = locationHelper.stop()
+
+    override fun onCleared() {
+        GpsWarmup.release()
+    }
 
     fun save(onDone: () -> Unit) {
         val state = _uiState.value
