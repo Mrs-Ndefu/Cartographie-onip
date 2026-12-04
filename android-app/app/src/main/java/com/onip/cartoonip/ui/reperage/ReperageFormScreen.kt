@@ -60,10 +60,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.onip.cartoonip.data.AppContainer
 import com.onip.cartoonip.data.DRC_PROVINCES
 import com.onip.cartoonip.data.DRC_VILLES
 import com.onip.cartoonip.data.SiteQuestionnaire
 import com.onip.cartoonip.data.communesForVille
+import com.onip.cartoonip.data.model.AgentZone
 import com.onip.cartoonip.data.model.ZoneSiteOption
 import com.onip.cartoonip.data.villesForProvince
 import com.onip.cartoonip.ui.common.QuartierField
@@ -169,6 +171,8 @@ fun ReperageFormScreen(
             }
 
             SectionCard("Q7. Identité du site / bureau") {
+                // Zone de l'utilisateur : limite province, ville, communes et quartiers proposés.
+                val agentZone by AppContainer.agentZone.collectAsState()
                 if (viewModel.restrictToZoneSites) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text(
@@ -188,7 +192,8 @@ fun ReperageFormScreen(
                         onSelect = viewModel::onZoneSiteSelected,
                         onCommuneChange = viewModel::onCommuneChange,
                     )
-                    QuartierField(uiState.ville, uiState.commune, uiState.quartierGroupement, viewModel::onQuartierGroupementChange)
+                    QuartierField(uiState.ville, uiState.commune, uiState.quartierGroupement, viewModel::onQuartierGroupementChange,
+                        allowed = agentZone?.quartiers.orEmpty())
                     FormField("f. Avenue / Rue / Village", uiState.villageAvenueRue, viewModel::onVillageAvenueRueChange)
                     FormField("j. Numéro de téléphone (personne de contact)", uiState.numeroTelephone, viewModel::onNumeroTelephoneChange, keyboard = numberKeyboard, capitalize = false)
                     FormField("Série GPS / Smartphone", uiState.serieTelephoneGps, viewModel::onSerieTelephoneGpsChange, capitalize = false)
@@ -201,8 +206,10 @@ fun ReperageFormScreen(
                     onProvinceChange = viewModel::onProvinceChange,
                     onVilleChange = viewModel::onVilleChange,
                     onCommuneChange = viewModel::onCommuneChange,
+                    zone = agentZone,
                 )
-                QuartierField(uiState.ville, uiState.commune, uiState.quartierGroupement, viewModel::onQuartierGroupementChange)
+                QuartierField(uiState.ville, uiState.commune, uiState.quartierGroupement, viewModel::onQuartierGroupementChange,
+                    allowed = agentZone?.quartiers.orEmpty())
                 FormField("f. Avenue / Rue / Village", uiState.villageAvenueRue, viewModel::onVillageAvenueRueChange)
                 FormField("a. Nom officiel du bureau / site", uiState.nomSite, viewModel::onNomSiteChange)
                 FormField("j. Numéro de téléphone (personne de contact)", uiState.numeroTelephone, viewModel::onNumeroTelephoneChange, keyboard = numberKeyboard, capitalize = false)
@@ -368,10 +375,15 @@ private fun SiteGeoFields(
     onProvinceChange: (String) -> Unit,
     onVilleChange: (String) -> Unit,
     onCommuneChange: (String) -> Unit,
+    // Zone de l'utilisateur : province, ville et communes limitées à celle-ci, sans « Autre »
+    // (même règle que la saisie d'un foyer). Sans zone : listes complètes de la RDC.
+    zone: AgentZone? = null,
 ) {
-    val villeNames = remember(province) { villesForProvince(province).map { it.name } }
+    val zoneRestricted = zone != null && !zone.province.isNullOrBlank() && !zone.ville.isNullOrBlank()
+    val provinceOptions = if (zoneRestricted) listOf(zone!!.province!!) else DRC_PROVINCES
+    val villeNames = if (zoneRestricted) listOf(zone!!.ville!!) else remember(province) { villesForProvince(province).map { it.name } }
     var villeOther by remember(province) {
-        mutableStateOf(ville.isNotBlank() && DRC_VILLES.none { it.name.equals(ville, ignoreCase = true) })
+        mutableStateOf(!zoneRestricted && ville.isNotBlank() && DRC_VILLES.none { it.name.equals(ville, ignoreCase = true) })
     }
     var provinceExpanded by remember { mutableStateOf(false) }
     var villeExpanded by remember { mutableStateOf(false) }
@@ -382,7 +394,7 @@ private fun SiteGeoFields(
         modifier = Modifier.padding(bottom = 8.dp),
     ) {
         OutlinedTextField(
-            value = DRC_PROVINCES.firstOrNull { it.equals(province, ignoreCase = true) } ?: province,
+            value = provinceOptions.firstOrNull { it.equals(province, ignoreCase = true) } ?: province,
             onValueChange = {},
             readOnly = true,
             label = { Text("b. Province") },
@@ -390,7 +402,7 @@ private fun SiteGeoFields(
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
         ExposedDropdownMenu(expanded = provinceExpanded, onDismissRequest = { provinceExpanded = false }) {
-            DRC_PROVINCES.forEach { name ->
+            provinceOptions.forEach { name ->
                 DropdownMenuItem(text = { Text(name) }, onClick = {
                     villeOther = false
                     onProvinceChange(name)
@@ -420,11 +432,13 @@ private fun SiteGeoFields(
                     villeExpanded = false
                 })
             }
-            DropdownMenuItem(text = { Text("Autre (saisie libre)") }, onClick = {
-                villeOther = true
-                onVilleChange("")
-                villeExpanded = false
-            })
+            if (!zoneRestricted) {
+                DropdownMenuItem(text = { Text("Autre (saisie libre)") }, onClick = {
+                    villeOther = true
+                    onVilleChange("")
+                    villeExpanded = false
+                })
+            }
         }
     }
     if (villeOther) {
@@ -435,7 +449,7 @@ private fun SiteGeoFields(
         )
     }
 
-    val communeOptions = if (villeOther) emptyList() else communesForVille(ville)
+    val communeOptions = if (zoneRestricted) zone!!.communes else if (villeOther) emptyList() else communesForVille(ville)
     var communeOther by remember(ville) {
         mutableStateOf(commune.isNotBlank() && communeOptions.none { it.equals(commune, ignoreCase = true) })
     }
@@ -469,11 +483,13 @@ private fun SiteGeoFields(
                     communeExpanded = false
                 })
             }
-            DropdownMenuItem(text = { Text("Autre (saisie libre)") }, onClick = {
-                communeOther = true
-                onCommuneChange("")
-                communeExpanded = false
-            })
+            if (!zoneRestricted) {
+                DropdownMenuItem(text = { Text("Autre (saisie libre)") }, onClick = {
+                    communeOther = true
+                    onCommuneChange("")
+                    communeExpanded = false
+                })
+            }
         }
     }
     if (communeOther) {
