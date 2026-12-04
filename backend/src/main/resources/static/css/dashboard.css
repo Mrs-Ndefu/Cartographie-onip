@@ -3504,3 +3504,15 @@ a.zone-sites-count:hover {
   color: var(--brand-dark);
   margin-bottom: 8px;
 }
+.assign-zone-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+.assign-zone-check.is-extra:not(.is-on) {
+  border-style: dashed;
+  color: var(--ink-muted);
+}

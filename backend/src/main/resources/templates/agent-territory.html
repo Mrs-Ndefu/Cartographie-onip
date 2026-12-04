@@ -58,12 +58,27 @@
         <div class="assign-card">
           <div class="assign-step"><span>1</span> <th:block th:text="${multiZone} ? 'Zones (une ou plusieurs)' : 'Zone'">Zone</th:block></div>
           <!-- Chef d'équipe : une ou plusieurs zones (cocher / décocher recharge la page). -->
-          <form th:if="${multiZone}" method="get" class="assign-zone-checks">
+          <form th:if="${multiZone}" method="get" class="assign-zone-form-multi">
             <input type="hidden" name="pick" value="1">
-            <label th:each="z : ${zones}" class="assign-zone-check" th:classappend="${shownZoneIds.contains(z.id)} ? 'is-on'">
-              <input type="checkbox" name="zoneIds" th:value="${z.id}" class="js-autosubmit" th:checked="${shownZoneIds.contains(z.id)}">
-              <span th:text="${z.label}">Zone</span>
-            </label>
+            <div class="assign-zone-sub"
+                 th:text="${target.superviseurName != null} ? 'Zones affectées par ' + ${target.superviseurName} + ' (superviseur)' : 'Zones actuelles'">Zones actuelles</div>
+            <div class="assign-zone-checks">
+              <label th:each="z : ${currentZones}" class="assign-zone-check" th:classappend="${shownZoneIds.contains(z.id)} ? 'is-on'">
+                <input type="checkbox" name="zoneIds" th:value="${z.id}" class="js-autosubmit" th:checked="${shownZoneIds.contains(z.id)}">
+                <span th:text="${z.label}">Zone</span>
+              </label>
+              <span th:if="${currentZones.isEmpty()}" class="assign-empty">Aucune zone pour l'instant.</span>
+            </div>
+            <th:block th:unless="${otherZones.isEmpty()}">
+              <div class="assign-zone-sub mt-3">Ajouter une zone</div>
+              <div class="assign-zone-checks">
+                <label th:each="z : ${otherZones}" class="assign-zone-check is-extra" th:classappend="${shownZoneIds.contains(z.id)} ? 'is-on'">
+                  <input type="checkbox" name="zoneIds" th:value="${z.id}" class="js-autosubmit" th:checked="${shownZoneIds.contains(z.id)}">
+                  <span th:text="(${shownZoneIds.contains(z.id)} ? '' : '+ ') + ${z.label}">Zone</span>
+                </label>
+              </div>
+            </th:block>
+            <p class="assign-empty mt-2">Décocher une zone la retire au chef d'équipe une fois l'affectation enregistrée.</p>
             <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Afficher</button></noscript>
           </form>
           <form th:unless="${multiZone}" method="get" class="assign-zone-form">

@@ -308,6 +308,9 @@ public class AgentAdminController {
         model.addAttribute("zones", zones);
         model.addAttribute("shownZones", shown);
         model.addAttribute("shownZoneIds", shown.stream().map(Zone::getId).toList());
+        // Zones déjà affectées (par son superviseur, ou l'ADMIN) d'un côté, zones à ajouter de l'autre.
+        model.addAttribute("currentZones", zones.stream().filter(z -> currentIds.contains(z.getId())).toList());
+        model.addAttribute("otherZones", zones.stream().filter(z -> !currentIds.contains(z.getId())).toList());
         model.addAttribute("zone", shown.isEmpty() ? null : shown.get(0));
         model.addAttribute("zoneGroups", shown.stream().map(z -> new ZoneGroup(z, quartiersByCommune(z))).toList());
         model.addAttribute("selectedCommunes", keepSelection ? target.getAssignedCommunes() : List.of());
