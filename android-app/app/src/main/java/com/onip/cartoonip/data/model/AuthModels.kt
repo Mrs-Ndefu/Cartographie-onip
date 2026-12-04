@@ -29,10 +29,23 @@ data class AgentDto(
     // Ce qui a été explicitement confié (vide = toute la zone) — écran « Mon équipe ».
     val assignedCommunes: List<String>? = null,
     val assignedQuartiers: List<String>? = null,
+    // Zones de travail : plusieurs pour un chef d'équipe, sinon la zone unique.
+    val zones: List<ZoneInfo>? = null,
+)
+
+/** Une zone de travail : sa province, sa ville et toutes ses communes / quartiers. */
+data class ZoneInfo(
+    val id: String,
+    val code: String? = null,
+    val label: String? = null,
+    val province: String? = null,
+    val ville: String? = null,
+    val communes: List<String> = emptyList(),
+    val quartiers: List<String> = emptyList(),
 )
 
 /** Communes / quartiers confiés par le chef d'équipe à un de ses agents (vides = toute la zone). */
-data class TerritoryRequest(val communes: List<String>, val quartiers: List<String>)
+data class TerritoryRequest(val communes: List<String>, val quartiers: List<String>, val zoneId: String? = null)
 
 data class ActiveRequest(val active: Boolean)
 
@@ -45,6 +58,7 @@ data class TeamOp(
     val type: String,
     val agentId: String,
     val agentName: String,
+    val zoneId: String? = null,
     val communes: List<String> = emptyList(),
     val quartiers: List<String> = emptyList(),
     val active: Boolean = true,
@@ -57,9 +71,32 @@ data class AgentZone(
     val place: String,
     val province: String? = null,
     val ville: String? = null,
+    // Communes / quartiers où il travaille (confiés, sinon ceux de toutes ses zones).
     val communes: List<String> = emptyList(),
     val quartiers: List<String> = emptyList(),
-)
+    // Toutes ses zones (chef d'équipe à plusieurs zones) ; vide = seulement la zone ci-dessus.
+    val zones: List<ZoneInfo> = emptyList(),
+) {
+    /** "01-0001" ou "01-0001, 01-0002". */
+    val codesLabel: String get() = zones.mapNotNull { it.code }.ifEmpty { listOf(code) }.joinToString(", ")
+
+    val isMultiZone: Boolean get() = zones.size > 1
+
+    /** Provinces de ses zones. */
+    fun provinces(): List<String> = zones.mapNotNull { it.province }.distinct().ifEmpty { listOfNotNull(province) }
+
+    /** Villes de ses zones dans cette province. */
+    fun villesIn(province: String): List<String> =
+        zones.filter { it.province.equals(province, ignoreCase = true) }.mapNotNull { it.ville }.distinct()
+            .ifEmpty { listOfNotNull(ville) }
+
+    /** Ses communes situées dans cette ville. */
+    fun communesIn(ville: String): List<String> {
+        val ofVille = zones.filter { it.ville.equals(ville, ignoreCase = true) }.flatMap { it.communes }
+        if (ofVille.isEmpty()) return communes
+        return communes.filter { c -> ofVille.any { it.equals(c, ignoreCase = true) } }
+    }
+}
 
 /** Site importé (tableau de bord : Zones > Sites) appartenant à la zone de l'agent connecté —
  *  renvoyé par GET /api/me/zone-sites. Dans la fiche de repérage du chef d'équipe, choisir un

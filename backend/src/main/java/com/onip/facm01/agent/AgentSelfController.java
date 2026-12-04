@@ -56,7 +56,10 @@ public class AgentSelfController {
     // l'app mobile ne propose que ces noms dans la fiche de repérage du chef d'équipe.
     @GetMapping("/zone-sites")
     public List<ZoneSiteService.ZoneSiteOption> zoneSites(HttpServletRequest request) {
-        return zoneSiteService.optionsForZone(currentAgent(request).getZone());
+        // Toutes les zones d'un chef d'équipe à plusieurs zones.
+        return currentAgent(request).getWorkZones().stream()
+                .flatMap(z -> zoneSiteService.optionsForZone(z).stream())
+                .toList();
     }
 
     @PutMapping("/password")

@@ -1,6 +1,7 @@
 package com.onip.facm01.agent.dto;
 
 import com.onip.facm01.agent.Agent;
+import com.onip.facm01.zone.Zone;
 import com.onip.facm01.agent.AgentRole;
 
 import java.time.Instant;
@@ -36,6 +37,9 @@ public record AgentDto(
         // SUPERVISEUR : zones qu'il encadre.
         List<UUID> supervisedZoneIds,
         List<String> supervisedZoneLabels,
+        // Zones de travail (plusieurs pour un chef d'équipe, sinon la zone unique) : l'app limite
+        // province / ville / communes à celles-ci.
+        List<ZoneInfo> zones,
         UUID superviseurId,
         String superviseurName,
         // Jamais rempli par from(Agent) ci-dessous (toujours null) — seule
@@ -80,8 +84,17 @@ public record AgentDto(
                 agent.getAssignedQuartiers(),
                 agent.getSupervisedZones().stream().map(z -> z.getId()).toList(),
                 agent.getSupervisedZones().stream().map(z -> z.getLabel()).toList(),
+                agent.getWorkZones().stream().map(ZoneInfo::from).toList(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getId(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getFullName(),
                 generatedPassword);
+    }
+
+    public record ZoneInfo(UUID id, String code, String label, String province, String ville,
+                           List<String> communes, List<String> quartiers) {
+        static ZoneInfo from(Zone z) {
+            return new ZoneInfo(z.getId(), z.getCode(), z.getLabel(), z.getProvince(), z.getVille(),
+                    z.getCommunes(), z.getQuartiers());
+        }
     }
 }

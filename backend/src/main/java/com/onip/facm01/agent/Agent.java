@@ -84,7 +84,8 @@ public class Agent {
     private Agent superviseur;
 
     // Zones encadrées par un SUPERVISEUR (plusieurs possibles), attribuées par l'ADMIN : il ne voit
-    // qu'elles et y répartit son équipe. Chargées par requêtes séparées (FetchMode.SELECT) pour ne
+    // qu'elles et y répartit son équipe. Sert aussi aux zones d'un CHEF_EQUIPE (plusieurs possibles,
+    // attribuées par son superviseur), dont la première est aussi sa zone principale (Agent.zone). Chargées par requêtes séparées (FetchMode.SELECT) pour ne
     // pas joindre deux fois la liste des communes d'une zone (MultipleBagFetchException).
     @ManyToMany(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
@@ -200,6 +201,23 @@ public class Agent {
         }
     }
 
+    /** Zones où travaille ce compte : toutes celles d'un chef d'équipe, sinon sa zone unique. */
+    public List<Zone> getWorkZones() {
+        if (role == AgentRole.CHEF_EQUIPE && !supervisedZones.isEmpty()) {
+            return getSupervisedZones();
+        }
+        return zone == null ? List.of() : List.of(zone);
+    }
+
+    public boolean worksInZone(UUID zoneId) {
+        return zoneId != null && getWorkZones().stream().anyMatch(z -> z.getId().equals(zoneId));
+    }
+
+    // Zone principale sans effacer les communes / quartiers confiés (zones d'un chef d'équipe).
+    public void setPrimaryZone(Zone zone) {
+        this.zone = zone;
+    }
+
     public List<Zone> getSupervisedZones() {
         return supervisedZones.stream()
                 .sorted(Comparator.comparing(z -> z.getCode() == null ? "~" : z.getCode()))
@@ -231,18 +249,23 @@ public class Agent {
     }
 
     // Communes / quartiers où il travaille : ceux qui lui sont confiés, sinon toute sa zone.
+    // (Chef d'équipe à plusieurs zones : celles de toutes ses zones.)
     public List<String> getEffectiveCommunes() {
         if (zone == null) {
             return List.of();
         }
-        return assignedCommunes.isEmpty() ? zone.getCommunes() : getAssignedCommunes();
+        return assignedCommunes.isEmpty()
+                ? getWorkZones().stream().flatMap(z -> z.getCommunes().stream()).distinct().toList()
+                : getAssignedCommunes();
     }
 
     public List<String> getEffectiveQuartiers() {
         if (zone == null) {
             return List.of();
         }
-        return assignedQuartiers.isEmpty() ? zone.getQuartiers() : getAssignedQuartiers();
+        return assignedQuartiers.isEmpty()
+                ? getWorkZones().stream().flatMap(z -> z.getQuartiers().stream()).distinct().sorted().toList()
+                : getAssignedQuartiers();
     }
 
     // Agent ou chef d'équipe sans zone d'affectation : il ne peut rien enregistrer (ménages,

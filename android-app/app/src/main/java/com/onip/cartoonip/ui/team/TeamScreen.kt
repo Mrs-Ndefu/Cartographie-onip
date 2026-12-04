@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -125,7 +128,9 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
                     item {
                         Text(
                             if (myZone == null) "Vous n'êtes affecté à aucune zone : impossible de confier des quartiers."
-                            else "Confiez à chaque agent des quartiers de votre périmètre (zone ${myZone?.code}). Rien de coché = tout votre périmètre.",
+                            else "Confiez à chaque agent des quartiers de votre périmètre (" +
+                                (if (myZone?.isMultiZone == true) "zones ${myZone?.codesLabel}" else "zone ${myZone?.code}") +
+                                "). Rien de coché = tout votre périmètre.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -153,9 +158,9 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
                 agent = agent,
                 zone = zone,
                 onDismiss = { editing = null },
-                onSave = { communes, quartiers ->
+                onSave = { zoneId, communes, quartiers ->
                     editing = null
-                    viewModel.saveTerritory(agent, communes, quartiers)
+                    viewModel.saveTerritory(agent, zoneId, communes, quartiers)
                 },
             )
         }
@@ -251,8 +256,16 @@ private fun TerritoryDialog(
     agent: AgentDto,
     zone: AgentZone,
     onDismiss: () -> Unit,
-    onSave: (List<String>, List<String>) -> Unit,
+    onSave: (String?, List<String>, List<String>) -> Unit,
 ) {
+    // Chef d'équipe à plusieurs zones : l'agent n'en a qu'une, choisie ici ; communes et quartiers
+    // proposés = ceux du chef dans cette zone.
+    var zoneId by remember {
+        mutableStateOf(zone.zones.firstOrNull { it.code == agent.zoneCode }?.id ?: zone.zones.firstOrNull()?.id)
+    }
+    val selected = zone.zones.firstOrNull { it.id == zoneId }
+    val zoneCommunes = if (selected == null) zone.communes else zone.communes.filter { c -> selected.communes.any { it.equals(c, true) } }
+    val zoneQuartiers = if (selected == null) zone.quartiers else zone.quartiers.filter { q -> selected.quartiers.any { it.equals(q, true) } }
     val communes = remember { mutableStateListOf<String>().apply { addAll(agent.assignedCommunes.orEmpty().filter { it in zone.communes }) } }
     val quartiers = remember { mutableStateListOf<String>().apply { addAll(agent.assignedQuartiers.orEmpty().filter { it in zone.quartiers }) } }
     AlertDialog(
@@ -260,13 +273,30 @@ private fun TerritoryDialog(
         title = { Text("Quartiers de ${agent.fullName}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Communes", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                zone.communes.forEach { c -> CheckRow(c, c in communes) { if (it) communes.add(c) else communes.remove(c) } }
-                Text("Quartiers", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-                if (zone.quartiers.isEmpty()) {
-                    Text("Votre zone n'a pas encore de quartiers.", style = MaterialTheme.typography.bodySmall)
+                if (zone.isMultiZone) {
+                    Text("Zone de l'agent", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    zone.zones.forEach { z ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (zoneId != z.id) { zoneId = z.id; communes.clear(); quartiers.clear() }
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = zoneId == z.id, onClick = {
+                                if (zoneId != z.id) { zoneId = z.id; communes.clear(); quartiers.clear() }
+                            })
+                            Text("Zone ${z.code}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
-                zone.quartiers.forEach { q -> CheckRow(q, q in quartiers) { if (it) quartiers.add(q) else quartiers.remove(q) } }
+                Text("Communes", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                zoneCommunes.forEach { c -> CheckRow(c, c in communes) { if (it) communes.add(c) else communes.remove(c) } }
+                Text("Quartiers", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+                if (zoneQuartiers.isEmpty()) {
+                    Text("Pas de quartier disponible dans cette zone.", style = MaterialTheme.typography.bodySmall)
+                }
+                zoneQuartiers.forEach { q -> CheckRow(q, q in quartiers) { if (it) quartiers.add(q) else quartiers.remove(q) } }
                 Text(
                     "Rien de coché : l'agent travaille dans tout votre périmètre.",
                     style = MaterialTheme.typography.bodySmall,
@@ -275,7 +305,12 @@ private fun TerritoryDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(communes.toList(), quartiers.toList()) }) { Text("Enregistrer") } },
+        confirmButton = {
+            TextButton(onClick = {
+                // Seulement ce qui appartient à la zone choisie.
+                onSave(zoneId, communes.filter { it in zoneCommunes }, quartiers.filter { it in zoneQuartiers })
+            }) { Text("Enregistrer") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }

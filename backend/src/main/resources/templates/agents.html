@@ -169,7 +169,8 @@
                      zone), affectés par le superviseur (ou l'ADMIN) ; le chef d'équipe les confie
                      à ses agents depuis l'app mobile. -->
                 <th:block th:unless="${a.role.name() == 'SUPERVISEUR'}">
-                  <span class="agent-muted" th:text="${a.zoneLabel ?: '—'}">—</span>
+                  <span class="agent-muted"
+                        th:text="${a.zones.size() > 1} ? 'Zones ' + ${#strings.listJoin(a.zones.![code], ', ')} : (${a.zoneLabel} ?: '—')">—</span>
                   <span th:if="${a.zoneLabel != null and !a.assignedQuartiers.isEmpty()}" class="agent-email d-block"
                         th:text="${a.assignedQuartiers.size()} + ' quartier(s) : ' + ${#strings.listJoin(a.assignedQuartiers, ', ')}">quartiers</span>
                   <a th:if="${territoryEditable.contains(a.id)}" th:href="@{/dashboard/agents/{id}/territoire(id=${a.id})}"

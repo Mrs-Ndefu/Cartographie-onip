@@ -178,6 +178,11 @@ public class ZoneService {
         agentRepository.findBySupervisedZones_Id(zoneId).forEach(supervisor -> {
             supervisor.setSupervisedZones(supervisor.getSupervisedZones().stream()
                     .filter(z -> !z.getId().equals(zoneId)).toList());
+            // Chef d'équipe à plusieurs zones : sa zone principale devient la suivante.
+            if (supervisor.getRole() == AgentRole.CHEF_EQUIPE
+                    && (supervisor.getZone() == null || supervisor.getZone().getId().equals(zoneId))) {
+                supervisor.setPrimaryZone(supervisor.getSupervisedZones().stream().findFirst().orElse(null));
+            }
             agentRepository.save(supervisor);
         });
         agentRepository.flush();

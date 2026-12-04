@@ -293,6 +293,10 @@ public class AgentService {
     @Transactional
     public Agent assignTerritory(UUID targetId, Zone zone, List<String> communes, List<String> quartiers, Agent actor) {
         Agent target = getAgent(targetId);
+        // Un chef d'équipe peut avoir plusieurs zones : même règle, avec une liste.
+        if (target.getRole() == AgentRole.CHEF_EQUIPE) {
+            return assignChefZones(targetId, zone == null ? List.of() : List.of(zone), communes, quartiers, actor);
+        }
         List<String> communeList = communes == null ? List.of() : communes.stream().filter(c -> c != null && !c.isBlank()).toList();
         List<String> quartierList = quartiers == null ? List.of() : quartiers.stream().filter(q -> q != null && !q.isBlank()).toList();
         if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
@@ -316,7 +320,13 @@ public class AgentService {
                 if (actor.getZone() == null) {
                     throw new IllegalArgumentException("Vous n'êtes affecté à aucune zone.");
                 }
-                zone = actor.getZone();
+                // L'agent a une seule zone : celle choisie par le chef parmi les siennes, sinon
+                // celle qui contient les communes / quartiers choisis, sinon sa zone principale.
+                if (zone == null || !actor.worksInZone(zone.getId())) {
+                    zone = actor.getWorkZones().stream()
+                            .filter(z -> containsAll(z.getCommunes(), communeList) && containsAll(z.getQuartiers(), quartierList))
+                            .findFirst().orElse(actor.getZone());
+                }
                 requireSubset(communeList, actor.getEffectiveCommunes(), "commune");
                 requireSubset(quartierList, actor.getEffectiveQuartiers(), "quartier");
             }
@@ -334,10 +344,52 @@ public class AgentService {
         return agentRepository.save(target);
     }
 
+    /**
+     * Zones d'un chef d'équipe (une ou plusieurs ; la première devient sa zone principale) et,
+     * dans ces zones, communes / quartiers confiés (vides = toutes ses zones) :
+     * ADMIN / SUPER_ADMIN, ou son superviseur dans les zones qu'il encadre.
+     */
+    @Transactional
+    public Agent assignChefZones(UUID targetId, List<Zone> zones, List<String> communes, List<String> quartiers, Agent actor) {
+        Agent target = getAgent(targetId);
+        List<String> communeList = communes == null ? List.of() : communes.stream().filter(c -> c != null && !c.isBlank()).toList();
+        List<String> quartierList = quartiers == null ? List.of() : quartiers.stream().filter(q -> q != null && !q.isBlank()).toList();
+        List<Zone> zoneList = zones == null ? List.of() : zones.stream().distinct().toList();
+        if (target.getRole() != AgentRole.CHEF_EQUIPE) {
+            throw new IllegalArgumentException("Seul un chef d'équipe peut avoir plusieurs zones.");
+        }
+        switch (actor.getRole()) {
+            case ADMIN, SUPER_ADMIN -> { }
+            case SUPERVISEUR -> {
+                if (!isInTeamOf(target, actor)) {
+                    throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");
+                }
+                zoneList.stream().filter(z -> !actor.supervisesZone(z.getId())).findFirst().ifPresent(z -> {
+                    throw new IllegalArgumentException("La " + z.getName() + " ne vous est pas attribuée.");
+                });
+            }
+            default -> throw new IllegalArgumentException("Vous n'avez pas les droits pour affecter une zone.");
+        }
+        if (zoneList.isEmpty() && (!communeList.isEmpty() || !quartierList.isEmpty())) {
+            throw new IllegalArgumentException("Choisissez d'abord une zone.");
+        }
+        requireSubset(communeList, zoneList.stream().flatMap(z -> z.getCommunes().stream()).toList(), "commune");
+        requireSubset(quartierList, zoneList.stream().flatMap(z -> z.getQuartiers().stream()).toList(), "quartier");
+        target.setSupervisedZones(zoneList);
+        target.setZone(zoneList.isEmpty() ? null : zoneList.get(0));
+        target.setAssignedTerritory(communeList, quartierList);
+        return agentRepository.save(target);
+    }
+
+    private static boolean containsAll(List<String> allowed, List<String> chosen) {
+        Set<String> keys = allowed.stream().map(AgentService::placeKey).collect(Collectors.toSet());
+        return chosen.stream().allMatch(c -> keys.contains(placeKey(c)));
+    }
+
     private static void requireSubset(List<String> chosen, List<String> allowed, String what) {
         Set<String> keys = allowed.stream().map(AgentService::placeKey).collect(Collectors.toSet());
         chosen.stream().filter(c -> !keys.contains(placeKey(c))).findFirst().ifPresent(c -> {
-            throw new IllegalArgumentException("Le " + what + " « " + c + " » n'est pas dans votre périmètre.");
+            throw new IllegalArgumentException(("commune".equals(what) ? "La commune" : "Le quartier") + " « " + c + " » n'est pas dans votre périmètre.");
         });
     }
 

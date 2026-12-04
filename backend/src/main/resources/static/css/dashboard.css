@@ -3472,3 +3472,35 @@ a.zone-sites-count:hover {
   color: var(--brand);
   font-weight: 700;
 }
+
+/* Page « Affecter » : zones d'un chef d'équipe (une ou plusieurs). */
+.assign-zone-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assign-zone-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+.assign-zone-check.is-on {
+  border-color: var(--brand);
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+.assign-zone-block + .assign-zone-block {
+  margin-top: 16px;
+}
+.assign-zone-title {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--brand-dark);
+  margin-bottom: 8px;
+}

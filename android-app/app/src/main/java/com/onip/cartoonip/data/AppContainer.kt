@@ -6,6 +6,7 @@ import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.TeamOp
 import com.onip.cartoonip.data.model.TerritoryRequest
 import com.onip.cartoonip.data.model.AgentZone
+import com.onip.cartoonip.data.model.ZoneInfo
 import com.onip.cartoonip.data.model.ZoneSiteOption
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -61,8 +62,10 @@ object AppContainer {
         ville: String? = null,
         communes: List<String> = emptyList(),
         quartiers: List<String> = emptyList(),
+        zones: List<ZoneInfo> = emptyList(),
     ) {
-        _agentZone.value = if (code.isNullOrBlank()) null else AgentZone(code, place.orEmpty(), province, ville, communes, quartiers)
+        _agentZone.value = if (code.isNullOrBlank()) null else AgentZone(code, place.orEmpty(), province, ville, communes, quartiers, zones)
+        sessionManager.zonesJson = Gson().toJson(zones)
         sessionManager.zoneCode = code
         sessionManager.zonePlace = place
         sessionManager.zoneProvince = province
@@ -81,6 +84,13 @@ object AppContainer {
         val sites = runCatching { api().agent.zoneSites() }.getOrNull() ?: return
         _zoneSites.value = sites
         sessionManager.zoneSitesJson = Gson().toJson(sites)
+    }
+
+    private fun cachedZones(): List<ZoneInfo> {
+        val json = sessionManager.zonesJson ?: return emptyList()
+        return runCatching {
+            Gson().fromJson<List<ZoneInfo>>(json, object : TypeToken<List<ZoneInfo>>() {}.type)
+        }.getOrNull().orEmpty()
     }
 
     /** Équipe gardée sur l'appareil (chef d'équipe), avec l'heure de sa mise à jour (0 = jamais). */
@@ -132,7 +142,7 @@ object AppContainer {
             val op = remaining.first()
             try {
                 if (op.type == "active") api().team.active(op.agentId, ActiveRequest(op.active))
-                else api().team.territory(op.agentId, TerritoryRequest(op.communes, op.quartiers))
+                else api().team.territory(op.agentId, TerritoryRequest(op.communes, op.quartiers, op.zoneId))
             } catch (e: java.io.IOException) {
                 break
             } catch (e: retrofit2.HttpException) {
@@ -173,7 +183,7 @@ object AppContainer {
         setAgentPhoto(agent.photoDataUrl)
         setAgentZone(
             agent.zoneCode, agent.zonePlace, agent.zoneProvince, agent.zoneVille,
-            agent.zoneCommunes.orEmpty(), agent.zoneQuartiers.orEmpty(),
+            agent.zoneCommunes.orEmpty(), agent.zoneQuartiers.orEmpty(), agent.zones.orEmpty(),
         )
         setAgentRole(agent.role)
     }
@@ -195,6 +205,7 @@ object AppContainer {
                 it, sessionManager.zonePlace.orEmpty(),
                 sessionManager.zoneProvince, sessionManager.zoneVille, sessionManager.zoneCommunes,
                 sessionManager.zoneQuartiers,
+                cachedZones(),
             )
         }
         _agentRole.value = sessionManager.role

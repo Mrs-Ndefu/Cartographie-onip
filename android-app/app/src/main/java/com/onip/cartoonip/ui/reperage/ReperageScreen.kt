@@ -281,7 +281,8 @@ private fun ZoneSitesList(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(
-                if (zone != null) "Zone ${zone.code} — sites à visiter" else "Aucune zone affectée",
+                if (zone == null) "Aucune zone affectée"
+                else if (zone.isMultiZone) "Zones ${zone.codesLabel} — sites à visiter" else "Zone ${zone.code} — sites à visiter",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = OnipBlue,

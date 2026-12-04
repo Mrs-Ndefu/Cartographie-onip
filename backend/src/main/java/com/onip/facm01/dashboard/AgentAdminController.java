@@ -265,10 +265,18 @@ public class AgentAdminController {
     }
 
     // Page "Affecter" : zone (parmi celles du visiteur), puis communes et quartiers de cette zone.
+    // Une zone affichée sur la page « Affecter », avec ses quartiers regroupés par commune.
+    public record ZoneGroup(Zone zone, Map<String, List<String>> groups) {
+    }
+
+    // Page "Affecter" : zone(s) parmi celles du visiteur — plusieurs pour un chef d'équipe —, puis
+    // communes et quartiers de ces zones.
     @GetMapping("/{id}/territoire")
     public String territoryForm(
             @PathVariable UUID id,
             @RequestParam(required = false) UUID zoneId,
+            @RequestParam(required = false) List<UUID> zoneIds,
+            @RequestParam(required = false) String pick,
             Authentication authentication,
             Model model,
             RedirectAttributes redirectAttributes) {
@@ -278,20 +286,40 @@ public class AgentAdminController {
             redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas affecter ce compte.");
             return "redirect:/dashboard/agents";
         }
+        boolean multiZone = target.getRole() == AgentRole.CHEF_EQUIPE;
         List<Zone> zones = zoneService.listVisibleTo(actor);
-        // Zone affichée : celle choisie dans la liste, sinon la zone actuelle (si visible).
-        UUID shownId = zoneId != null ? zoneId : (target.getZone() == null ? null : target.getZone().getId());
-        Zone shown = zones.stream().filter(z -> z.getId().equals(shownId)).findFirst().orElse(null);
-        boolean sameZone = shown != null && target.getZone() != null && shown.getId().equals(target.getZone().getId());
+        // Zones affichées : celles choisies (la liste vient d'être modifiée : pick), sinon les
+        // zones actuelles de la personne (si visibles).
+        List<UUID> wanted;
+        if (pick != null || zoneIds != null || zoneId != null) {
+            wanted = zoneIds != null ? zoneIds : (zoneId != null ? List.of(zoneId) : List.of());
+        } else {
+            wanted = target.getWorkZones().stream().map(Zone::getId).toList();
+        }
+        if (!multiZone && wanted.size() > 1) {
+            wanted = wanted.subList(0, 1);
+        }
+        List<UUID> wantedIds = wanted;
+        List<Zone> shown = zones.stream().filter(z -> wantedIds.contains(z.getId())).toList();
+        Set<UUID> currentIds = target.getWorkZones().stream().map(Zone::getId).collect(Collectors.toSet());
+        boolean keepSelection = shown.stream().anyMatch(z -> currentIds.contains(z.getId()));
         model.addAttribute("target", AgentDto.from(target));
+        model.addAttribute("multiZone", multiZone);
         model.addAttribute("zones", zones);
-        model.addAttribute("zone", shown);
-        model.addAttribute("quartierGroups", shown == null ? Map.of() : quartiersByCommune(shown));
-        model.addAttribute("selectedCommunes", sameZone ? target.getAssignedCommunes() : List.of());
-        model.addAttribute("selectedQuartiers", sameZone ? target.getAssignedQuartiers() : List.of());
-        // Autres membres de l'équipe dans cette zone (pour répartir le travail sans doublon) :
+        model.addAttribute("shownZones", shown);
+        model.addAttribute("shownZoneIds", shown.stream().map(Zone::getId).toList());
+        model.addAttribute("zone", shown.isEmpty() ? null : shown.get(0));
+        model.addAttribute("zoneGroups", shown.stream().map(z -> new ZoneGroup(z, quartiersByCommune(z))).toList());
+        model.addAttribute("selectedCommunes", keepSelection ? target.getAssignedCommunes() : List.of());
+        model.addAttribute("selectedQuartiers", keepSelection ? target.getAssignedQuartiers() : List.of());
+        // Autres membres de l'équipe dans ces zones (pour répartir le travail sans doublon) :
         // tous les comptes de la zone pour un ADMIN, son équipe pour un superviseur.
-        List<Agent> others = shown == null ? List.of() : agentRepository.findByZone_Id(shown.getId()).stream()
+        Map<UUID, Agent> othersById = new LinkedHashMap<>();
+        for (Zone z : shown) {
+            agentRepository.findByZone_Id(z.getId()).forEach(a -> othersById.putIfAbsent(a.getId(), a));
+            agentRepository.findBySupervisedZones_Id(z.getId()).forEach(a -> othersById.putIfAbsent(a.getId(), a));
+        }
+        List<Agent> others = othersById.values().stream()
                 .filter(a -> !a.getId().equals(target.getId()))
                 .filter(a -> a.getRole() == AgentRole.AGENT || a.getRole() == AgentRole.CHEF_EQUIPE)
                 .filter(a -> actor.getRole() != AgentRole.SUPERVISEUR || AgentService.isInTeamOf(a, actor))
@@ -312,27 +340,33 @@ public class AgentAdminController {
     public String saveTerritory(
             @PathVariable UUID id,
             @RequestParam(required = false) UUID zoneId,
+            @RequestParam(required = false) List<UUID> zoneIds,
             @RequestParam(required = false) List<String> communes,
             @RequestParam(required = false) List<String> quartiers,
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
+        List<UUID> ids = zoneIds != null ? zoneIds : (zoneId == null ? List.of() : List.of(zoneId));
         try {
             Agent actor = actor(authentication);
             Agent target = agentService.getAgent(id);
             if (!canEditTerritory(actor, target)) {
                 throw new IllegalArgumentException("Vous ne pouvez pas affecter ce compte.");
             }
-            Zone zone = zoneId == null ? null : zoneService.get(zoneId);
-            Agent saved = agentService.assignTerritory(id, zone, communes, quartiers, actor);
-            redirectAttributes.addFlashAttribute("success", zone == null
+            List<Zone> zones = ids.stream().map(zoneService::get).toList();
+            Agent saved = target.getRole() == AgentRole.CHEF_EQUIPE
+                    ? agentService.assignChefZones(id, zones, communes, quartiers, actor)
+                    : agentService.assignTerritory(id, zones.isEmpty() ? null : zones.get(0), communes, quartiers, actor);
+            String zoneNames = zones.stream().map(Zone::getName).collect(Collectors.joining(", "));
+            redirectAttributes.addFlashAttribute("success", zones.isEmpty()
                     ? "Affectation retirée pour " + target.getUsername()
-                    : target.getUsername() + " : " + zone.getName()
-                    + (saved.getAssignedQuartiers().isEmpty() ? " (toute la zone)"
+                    : target.getUsername() + " : " + zoneNames
+                    + (saved.getAssignedQuartiers().isEmpty() ? (zones.size() > 1 ? " (toutes ces zones)" : " (toute la zone)")
                     : ", " + saved.getAssignedQuartiers().size() + " quartier(s)"));
             return "redirect:/dashboard/agents";
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
-            return "redirect:/dashboard/agents/" + id + "/territoire" + (zoneId == null ? "" : "?zoneId=" + zoneId);
+            String query = ids.stream().map(z -> "zoneIds=" + z).collect(Collectors.joining("&"));
+            return "redirect:/dashboard/agents/" + id + "/territoire" + (query.isEmpty() ? "" : "?pick=1&" + query);
         }
     }
 

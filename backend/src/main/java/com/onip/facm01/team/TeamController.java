@@ -26,7 +26,8 @@ import java.util.UUID;
 @RequestMapping("/api/team")
 public class TeamController {
 
-    public record TerritoryRequest(List<String> communes, List<String> quartiers) {
+    // zoneId : zone de l'agent, parmi celles du chef (facultatif : déduite des quartiers choisis).
+    public record TerritoryRequest(UUID zoneId, List<String> communes, List<String> quartiers) {
     }
 
     public record ActiveRequest(boolean active) {
@@ -53,7 +54,9 @@ public class TeamController {
     @PutMapping("/{id}/territory")
     public AgentDto territory(@PathVariable UUID id, @RequestBody TerritoryRequest body, HttpServletRequest request) {
         Agent chef = currentChef(request);
-        return AgentDto.from(agentService.assignTerritory(id, chef.getZone(), body.communes(), body.quartiers(), chef));
+        var zone = body.zoneId() == null ? null
+                : chef.getWorkZones().stream().filter(z -> z.getId().equals(body.zoneId())).findFirst().orElse(null);
+        return AgentDto.from(agentService.assignTerritory(id, zone, body.communes(), body.quartiers(), chef));
     }
 
     @PutMapping("/{id}/active")

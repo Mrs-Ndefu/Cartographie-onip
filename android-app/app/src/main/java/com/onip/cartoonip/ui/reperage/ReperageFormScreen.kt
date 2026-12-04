@@ -380,8 +380,8 @@ private fun SiteGeoFields(
     zone: AgentZone? = null,
 ) {
     val zoneRestricted = zone != null && !zone.province.isNullOrBlank() && !zone.ville.isNullOrBlank()
-    val provinceOptions = if (zoneRestricted) listOf(zone!!.province!!) else DRC_PROVINCES
-    val villeNames = if (zoneRestricted) listOf(zone!!.ville!!) else remember(province) { villesForProvince(province).map { it.name } }
+    val provinceOptions = if (zoneRestricted) zone!!.provinces() else DRC_PROVINCES
+    val villeNames = if (zoneRestricted) zone!!.villesIn(province) else remember(province) { villesForProvince(province).map { it.name } }
     var villeOther by remember(province) {
         mutableStateOf(!zoneRestricted && ville.isNotBlank() && DRC_VILLES.none { it.name.equals(ville, ignoreCase = true) })
     }
@@ -449,7 +449,7 @@ private fun SiteGeoFields(
         )
     }
 
-    val communeOptions = if (zoneRestricted) zone!!.communes else if (villeOther) emptyList() else communesForVille(ville)
+    val communeOptions = if (zoneRestricted) zone!!.communesIn(ville) else if (villeOther) emptyList() else communesForVille(ville)
     var communeOther by remember(ville) {
         mutableStateOf(commune.isNotBlank() && communeOptions.none { it.equals(commune, ignoreCase = true) })
     }

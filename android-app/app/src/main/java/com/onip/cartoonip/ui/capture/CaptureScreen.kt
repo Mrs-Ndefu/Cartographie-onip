@@ -460,9 +460,10 @@ private fun VilleCommuneFields(
     // de secours, le choix n'est pas censé sortir de la zone). Agent sans zone (compte de test,
     // ou pas encore affecté) : listes complètes de la RDC, comportement d'avant.
     val zoneRestricted = zone != null && !zone.province.isNullOrBlank() && !zone.ville.isNullOrBlank()
-    val provinceOptions = if (zoneRestricted) listOf(zone!!.province!!) else DRC_PROVINCES
+    // (Plusieurs zones possibles pour un chef d'équipe : leurs provinces / villes.)
+    val provinceOptions = if (zoneRestricted) zone!!.provinces() else DRC_PROVINCES
     val allVilleNames = remember { DRC_VILLES.map { it.name } }
-    val villeNames = if (zoneRestricted) listOf(zone!!.ville!!) else remember(province) { villesForProvince(province).map { it.name } }
+    val villeNames = if (zoneRestricted) zone!!.villesIn(province) else remember(province) { villesForProvince(province).map { it.name } }
     var villeOther by remember { mutableStateOf(!zoneRestricted && ville.isNotBlank() && allVilleNames.none { it.equals(ville, ignoreCase = true) }) }
     var provinceExpanded by remember { mutableStateOf(false) }
 
@@ -489,7 +490,7 @@ private fun VilleCommuneFields(
         }
     }
 
-    val communeOptions = if (zoneRestricted) zone!!.communes else if (villeOther) emptyList() else communesForVille(ville)
+    val communeOptions = if (zoneRestricted) zone!!.communesIn(ville) else if (villeOther) emptyList() else communesForVille(ville)
     var communeOther by remember(ville) {
         mutableStateOf(commune.isNotBlank() && communeOptions.none { it.equals(commune, ignoreCase = true) })
     }
@@ -706,7 +707,7 @@ fun ZoneBanner(zone: AgentZone?, modifier: Modifier = Modifier) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             if (zone != null) {
                 Text(
-                    "Vous êtes affecté dans la zone ${zone.code}",
+                    if (zone.isMultiZone) "Vous êtes affecté dans les zones ${zone.codesLabel}" else "Vous êtes affecté dans la zone ${zone.code}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = OnipBlue,

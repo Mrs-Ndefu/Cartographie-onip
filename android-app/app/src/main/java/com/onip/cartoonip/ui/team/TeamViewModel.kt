@@ -78,11 +78,14 @@ class TeamViewModel : ViewModel() {
         }
     }
 
-    fun saveTerritory(agent: AgentDto, communes: List<String>, quartiers: List<String>) = act(
+    fun saveTerritory(agent: AgentDto, zoneId: String?, communes: List<String>, quartiers: List<String>) = act(
         agent,
-        op = TeamOp("territory", agent.id, agent.fullName, communes = communes, quartiers = quartiers),
-        local = { it.copy(assignedCommunes = communes, assignedQuartiers = quartiers) },
-        online = { AppContainer.api().team.territory(agent.id, TerritoryRequest(communes, quartiers)) },
+        op = TeamOp("territory", agent.id, agent.fullName, zoneId = zoneId, communes = communes, quartiers = quartiers),
+        local = { a ->
+            val code = myZone.value?.zones?.firstOrNull { it.id == zoneId }?.code
+            a.copy(zoneCode = code ?: a.zoneCode, assignedCommunes = communes, assignedQuartiers = quartiers)
+        },
+        online = { AppContainer.api().team.territory(agent.id, TerritoryRequest(communes, quartiers, zoneId)) },
         done = if (quartiers.isEmpty() && communes.isEmpty()) "${agent.fullName} : tout votre périmètre."
         else "${agent.fullName} : ${quartiers.size} quartier(s) confié(s).",
     )
