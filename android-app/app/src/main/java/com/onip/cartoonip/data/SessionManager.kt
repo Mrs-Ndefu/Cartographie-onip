@@ -67,6 +67,22 @@ class SessionManager(context: Context) {
         get() = prefs.getString(KEY_ZONE_SITES, null)
         set(value) = prefs.edit().putString(KEY_ZONE_SITES, value).apply()
 
+    // Équipe du chef d'équipe (JSON de List<AgentDto>) et date de sa dernière mise à jour, pour
+    // afficher « Mon équipe » hors connexion (cf. AppContainer.refreshTeamCache).
+    var teamJson: String?
+        get() = prefs.getString(KEY_TEAM, null)
+        set(value) = prefs.edit().putString(KEY_TEAM, value).apply()
+
+    // Changements faits hors connexion par le chef d'équipe (JSON de List<TeamOp>), envoyés dès
+    // que le réseau revient (cf. AppContainer.flushTeamOps).
+    var teamOpsJson: String?
+        get() = prefs.getString(KEY_TEAM_OPS, null)
+        set(value) = prefs.edit().putString(KEY_TEAM_OPS, value).apply()
+
+    var teamUpdatedAt: Long
+        get() = prefs.getLong(KEY_TEAM_UPDATED_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_TEAM_UPDATED_AT, value).apply()
+
     // Dernière zone d'affectation connue, pour l'afficher même sans réseau sur le terrain.
     var zoneCode: String?
         get() = prefs.getString(KEY_ZONE_CODE, null)
@@ -147,7 +163,7 @@ class SessionManager(context: Context) {
             .remove(KEY_USERNAME).remove(KEY_FULL_NAME)
             .remove(KEY_ZONE_CODE).remove(KEY_ZONE_PLACE)
             .remove(KEY_ZONE_PROVINCE).remove(KEY_ZONE_VILLE).remove(KEY_ZONE_COMMUNES).remove(KEY_ZONE_QUARTIERS)
-            .remove(KEY_ROLE).remove(KEY_ZONE_SITES)
+            .remove(KEY_ROLE).remove(KEY_ZONE_SITES).remove(KEY_TEAM).remove(KEY_TEAM_UPDATED_AT).remove(KEY_TEAM_OPS)
             .apply()
         _session.value = null
     }
@@ -172,6 +188,9 @@ class SessionManager(context: Context) {
         private const val KEY_ZONE_QUARTIERS = "zone_quartiers"
         private const val KEY_ROLE = "role"
         private const val KEY_ZONE_SITES = "zone_sites"
+        private const val KEY_TEAM = "team"
+        private const val KEY_TEAM_UPDATED_AT = "team_updated_at"
+        private const val KEY_TEAM_OPS = "team_ops"
         private const val ZONE_COMMUNES_SEPARATOR = "|||"
         private const val KEY_TOKEN = "token"
         private const val KEY_AGENT_ID = "agent_id"

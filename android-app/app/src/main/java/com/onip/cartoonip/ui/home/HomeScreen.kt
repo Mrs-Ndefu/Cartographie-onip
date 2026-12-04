@@ -88,6 +88,8 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
     // la saisie sans reconnexion. Hors connexion, la dernière zone connue est gardée.
     LaunchedEffect(Unit) {
         runCatching { AppContainer.api().agent.me() }.getOrNull()?.let { AppContainer.applyAgent(it) }
+        // Chef d'équipe : équipe gardée sur l'appareil pour « Mon équipe » hors connexion.
+        if (AppContainer.agentRole.value == "CHEF_EQUIPE") AppContainer.refreshTeamCache()
     }
 
     // Filtre Province / Ville / Commune / Quartier : compteurs et envoi limités à ce lieu.

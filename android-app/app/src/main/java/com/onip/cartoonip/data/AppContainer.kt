@@ -1,7 +1,10 @@
 package com.onip.cartoonip.data
 
 import android.content.Context
+import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
+import com.onip.cartoonip.data.model.TeamOp
+import com.onip.cartoonip.data.model.TerritoryRequest
 import com.onip.cartoonip.data.model.AgentZone
 import com.onip.cartoonip.data.model.ZoneSiteOption
 import com.google.gson.Gson
@@ -78,6 +81,68 @@ object AppContainer {
         val sites = runCatching { api().agent.zoneSites() }.getOrNull() ?: return
         _zoneSites.value = sites
         sessionManager.zoneSitesJson = Gson().toJson(sites)
+    }
+
+    /** Équipe gardée sur l'appareil (chef d'équipe), avec l'heure de sa mise à jour (0 = jamais). */
+    fun cachedTeam(): Pair<List<AgentDto>, Long> {
+        val json = sessionManager.teamJson ?: return emptyList<AgentDto>() to 0L
+        val agents = runCatching {
+            Gson().fromJson<List<AgentDto>>(json, object : TypeToken<List<AgentDto>>() {}.type)
+        }.getOrNull().orEmpty()
+        return agents to sessionManager.teamUpdatedAt
+    }
+
+    fun saveTeam(agents: List<AgentDto>) {
+        sessionManager.teamJson = Gson().toJson(agents)
+        sessionManager.teamUpdatedAt = System.currentTimeMillis()
+    }
+
+    /** Recharge l'équipe depuis le serveur (après envoi des changements en attente) et la garde
+     *  sur l'appareil ; sans réseau, garde l'ancienne. */
+    suspend fun refreshTeamCache(): List<AgentDto>? {
+        flushTeamOps()
+        if (pendingTeamOps().isNotEmpty()) return null
+        val agents = runCatching { api().team.list() }.getOrNull() ?: return null
+        saveTeam(agents)
+        return agents
+    }
+
+    fun pendingTeamOps(): List<TeamOp> {
+        val json = sessionManager.teamOpsJson ?: return emptyList()
+        return runCatching {
+            Gson().fromJson<List<TeamOp>>(json, object : TypeToken<List<TeamOp>>() {}.type)
+        }.getOrNull().orEmpty()
+    }
+
+    /** Garde un changement d'équipe à envoyer plus tard (remplace le précédent du même type). */
+    fun queueTeamOp(op: TeamOp) {
+        val ops = pendingTeamOps().filterNot { it.agentId == op.agentId && it.type == op.type } + op
+        sessionManager.teamOpsJson = Gson().toJson(ops)
+    }
+
+    /**
+     * Envoie les changements d'équipe faits hors connexion, dans l'ordre. S'arrête au premier
+     * problème de réseau (le reste attend) ; un changement refusé par le serveur est abandonné et
+     * son message renvoyé.
+     */
+    suspend fun flushTeamOps(): List<String> {
+        val refused = mutableListOf<String>()
+        var remaining = pendingTeamOps()
+        while (remaining.isNotEmpty()) {
+            val op = remaining.first()
+            try {
+                if (op.type == "active") api().team.active(op.agentId, ActiveRequest(op.active))
+                else api().team.territory(op.agentId, TerritoryRequest(op.communes, op.quartiers))
+            } catch (e: java.io.IOException) {
+                break
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() == 401) break
+                refused += "${op.agentName} : changement refusé par le serveur (erreur ${e.code()})."
+            }
+            remaining = remaining.drop(1)
+            sessionManager.teamOpsJson = Gson().toJson(remaining)
+        }
+        return refused
     }
 
     fun clearZoneSites() {

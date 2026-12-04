@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.AgentZone
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val ActiveGreen = Color(0xFF178A17)
 
@@ -86,7 +89,7 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                state.loading && state.agents.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.error != null -> Column(
                     Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,6 +106,22 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (state.offline) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    "Hors connexion : équipe enregistrée sur ce téléphone le ${formatDate(state.cachedAt)}. " +
+                                        "Vos changements sont gardés et envoyés dès que le réseau revient." +
+                                        (if (state.pendingIds.isNotEmpty()) " ${state.pendingIds.size} agent(s) en attente d'envoi." else ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        }
+                    }
                     item {
                         Text(
                             if (myZone == null) "Vous n'êtes affecté à aucune zone : impossible de confier des quartiers."
@@ -115,6 +134,7 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
                         TeamAgentCard(
                             agent = agent,
                             busy = state.busyId == agent.id,
+                            pending = agent.id in state.pendingIds,
                             canAssign = myZone != null,
                             onAssign = { editing = agent },
                             onToggleActive = {
@@ -161,6 +181,7 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
 private fun TeamAgentCard(
     agent: AgentDto,
     busy: Boolean,
+    pending: Boolean,
     canAssign: Boolean,
     onAssign: () -> Unit,
     onToggleActive: () -> Unit,
@@ -199,6 +220,14 @@ private fun TeamAgentCard(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            if (pending) {
+                Text(
+                    "⏳ En attente d'envoi (hors connexion)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onAssign, enabled = canAssign && !busy) { Text("Quartiers") }
                 if (agent.active) {
@@ -261,3 +290,6 @@ private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Uni
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+private fun formatDate(millis: Long): String =
+    SimpleDateFormat("dd/MM/yyyy à HH:mm", Locale.FRANCE).format(Date(millis))

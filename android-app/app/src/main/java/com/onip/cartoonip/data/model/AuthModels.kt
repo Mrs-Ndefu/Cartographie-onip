@@ -36,6 +36,20 @@ data class TerritoryRequest(val communes: List<String>, val quartiers: List<Stri
 
 data class ActiveRequest(val active: Boolean)
 
+/**
+ * Changement d'équipe fait par le chef d'équipe hors connexion, en attente d'envoi : quartiers
+ * confiés (type "territory") ou blocage / déblocage (type "active"). Un seul par agent et par type :
+ * le plus récent remplace le précédent.
+ */
+data class TeamOp(
+    val type: String,
+    val agentId: String,
+    val agentName: String,
+    val communes: List<String> = emptyList(),
+    val quartiers: List<String> = emptyList(),
+    val active: Boolean = true,
+)
+
 /** Zone d'affectation de l'agent connecté : affichée sur l'écran de saisie et le profil, et sert
  *  aussi à restreindre les listes province/ville/commune à cette zone (cf. CaptureScreen). */
 data class AgentZone(
