@@ -109,6 +109,12 @@ public enum AgentRole {
         return this == SUPERVISEUR;
     }
 
+    // Page cachée des performances (superviseurs, chefs d'équipe, agents) : ADMIN, SUPER_ADMIN et
+    // DIRECTION_GENERALE, par la ligne « Voir les performances » de leur profil.
+    public boolean canViewPerformances() {
+        return isAdminTier() || this == DIRECTION_GENERALE;
+    }
+
     public boolean canAccessAgents() {
         return this == SUPER_ADMIN || this == ADMIN || this == SUPERVISEUR;
     }

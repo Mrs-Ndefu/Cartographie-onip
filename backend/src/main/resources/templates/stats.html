@@ -25,6 +25,10 @@
       </div>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
+      <!-- Direction générale : les performances sont visibles dans son menu (pour l'admin, la page
+           reste accessible seulement par son profil). -->
+      <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
+         th:href="@{/dashboard/historique/superviseurs}" class="link-btn">Performances</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
              th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">

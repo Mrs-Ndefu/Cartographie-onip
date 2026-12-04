@@ -106,6 +106,23 @@ class SupervisorPagesRenderTest {
         assertThat(mvc.perform(get("/dashboard/profile").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .doesNotContain("historique/superviseurs");
+        // Direction générale : même ligne dans son profil et même page, retour vers ses statistiques.
+        Agent dg = agentRepository.save(new Agent(UUID.randomUUID(), "dg.render@test.local", "x", "Directrice Générale", AgentRole.DIRECTION_GENERALE));
+        assertThat(mvc.perform(get("/dashboard/profile").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("historique/superviseurs", "Voir les performances");
+        assertThat(mvc.perform(get("/dashboard/historique/superviseurs").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("Superviseur Rendu", "Amani Agent", "← Statistiques");
+        // ... et visible dans son menu (page Statistiques), pas dans celui de l'admin.
+        assertThat(mvc.perform(get("/dashboard/stats").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("historique/superviseurs", ">Performances<");
+        assertThat(mvc.perform(get("/dashboard/stats").with(user("admin@test.local").roles("ADMIN")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("historique/superviseurs");
 
         String out = System.getProperty("render.out");
         if (out != null) {

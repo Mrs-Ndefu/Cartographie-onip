@@ -122,9 +122,10 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers("/dashboard/historique")
                         .hasRole("SUPERVISEUR")
-                        // Historique des superviseurs et de leurs équipes : page cachée de l'ADMIN.
+                        // Historique des superviseurs et de leurs équipes : page cachée de l'ADMIN et de
+                        // la Direction générale (cf. AgentRole.canViewPerformances).
                         .requestMatchers("/dashboard/historique/superviseurs")
-                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "DIRECTION_GENERALE")
                         // Import du personnel et suppression d'un compte : réservés à l'ADMIN/SUPER_ADMIN,
                         // donc listés avant la règle générale sur /dashboard/agents/** (ouverte en plus
                         // au SUPERVISEUR, qui ne doit pouvoir que désactiver ses agents, pas les supprimer).

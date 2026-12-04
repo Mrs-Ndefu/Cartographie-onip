@@ -40,7 +40,8 @@ public class SupervisorHistoryController {
 
     // Historique de l'ADMIN : performances de chaque superviseur et de ses équipes. Page
     // volontairement cachée — aucun lien dans le tableau de bord, accès par l'adresse
-    // /dashboard/historique/superviseurs uniquement (ADMIN / SUPER_ADMIN, cf. SecurityConfig).
+    // /dashboard/historique/superviseurs uniquement (ADMIN / SUPER_ADMIN / DIRECTION_GENERALE,
+    // cf. SecurityConfig).
     @GetMapping("/dashboard/historique/superviseurs")
     public String adminHistory(Authentication authentication, Model model) {
         Agent admin = agentRepository.findByUsername(authentication.getName())

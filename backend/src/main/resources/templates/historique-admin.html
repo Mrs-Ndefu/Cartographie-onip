@@ -18,7 +18,9 @@
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Adressage de Foyers — Performances des superviseurs</h1>
     <nav class="topbar-nav">
-      <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
+      <!-- La Direction générale n'a que la page Statistiques (pas de tableau de bord). -->
+      <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}" th:href="@{/dashboard/stats}" class="link-btn">← Statistiques</a>
+      <a th:unless="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}" th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
              th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
