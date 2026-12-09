@@ -3525,3 +3525,134 @@ a.zone-sites-count:hover {
   color: var(--brand);
   letter-spacing: 0.02em;
 }
+
+/* ---------- Statistiques : répartition géographique ---------- */
+.geo-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  margin: 4px 0 6px;
+}
+.geo-crumbs a {
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 600;
+}
+.geo-crumbs a:hover {
+  text-decoration: underline;
+}
+.geo-crumbs strong {
+  color: var(--ink);
+}
+.geo-sep {
+  color: var(--ink-muted);
+}
+.geo-export {
+  align-self: flex-start;
+  white-space: nowrap;
+}
+.geo-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.geo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.geo-chart-wrap {
+  position: relative;
+  width: 100%;
+}
+.geo-table-card {
+  margin-top: 16px;
+}
+.geo-table th[data-sort] {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.geo-table th[data-sort]::after {
+  content: " ↕";
+  color: #b8c0c9;
+  font-size: 0.75em;
+}
+.geo-table th[data-dir="desc"]::after {
+  content: " ↓";
+  color: var(--brand);
+}
+.geo-table th[data-dir="asc"]::after {
+  content: " ↑";
+  color: var(--brand);
+}
+.geo-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.geo-table td a {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
+}
+.geo-table td a:hover {
+  text-decoration: underline;
+}
+.geo-table tfoot th {
+  background: var(--brand-light);
+  color: var(--ink);
+}
+.geo-table tr.geo-missing td {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+.geo-empty {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 12px 0;
+}
+
+/* Carte dans la page Statistiques : à l'intérieur d'une carte, sans marges latérales. */
+.geo-map-card {
+  margin-top: 16px;
+}
+.geo-map-card .map-section .map-toolbar,
+.geo-map-card .map-section .map-boundary-bar,
+.geo-map-card .map-section .map-boundary-source {
+  margin-left: 0;
+  margin-right: 0;
+}
+.geo-map-card #dashboard-map {
+  margin: 0.5rem 0 0;
+}
+.map-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin: 4px 0 10px;
+}
+.map-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+.map-filters .filter-select,
+.map-filters .filter-date {
+  min-width: 100px;
+  max-width: 170px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.map-filters-reset {
+  align-self: center;
+  font-size: 0.8rem;
+}

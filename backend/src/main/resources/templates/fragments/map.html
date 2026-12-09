@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Carte des foyers et des sites, avec contours (cf. /js/map.js) : tableau de bord et page
+     Statistiques. Attend mapPoints et sitePoints dans le modèle. -->
+  <section th:fragment="map" class="map-section">
+    <div class="map-toolbar">
+      <div class="map-layer-filter" role="radiogroup" aria-label="Couches affichées sur la carte">
+        <button type="button" class="map-layer-btn is-active" data-layer="tout" role="radio" aria-checked="true">
+          Tout
+        </button>
+        <button type="button" class="map-layer-btn" data-layer="adressage" role="radio" aria-checked="false">
+          <span class="map-legend-dot map-legend-dot-adressage"></span>Adressage
+          <span class="map-layer-count" th:text="${#lists.size(mapPoints)}">0</span>
+        </button>
+        <button type="button" class="map-layer-btn" data-layer="reperage" role="radio" aria-checked="false">
+          <span class="map-legend-dot map-legend-dot-reperage"></span>Repérage
+          <span class="map-layer-count" th:text="${#lists.size(sitePoints)}">0</span>
+        </button>
+      </div>
+      <span id="map-zoom-hint" class="map-zoom-hint"></span>
+      <button type="button" id="map-global-view" class="map-global-btn" title="Voir toutes les provinces">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15" stroke="currentColor" stroke-width="1.4"/>
+        </svg>
+        Vue globale
+      </button>
+    </div>
+    <!-- Contours (polygones) pour l'équipe statistique : couche sous les points, colorée selon
+         le nombre de foyers ; clic = chiffres du contour. Cf. BoundaryService. -->
+    <div class="map-boundary-bar">
+      <label class="map-boundary-label" for="map-boundary-level">Contours</label>
+      <select id="map-boundary-level" class="form-select form-select-sm map-boundary-select">
+        <option value="">Aucun</option>
+        <option value="provinces">Provinces</option>
+        <option value="villes">Villes et territoires</option>
+        <option value="communes">Communes (Kinshasa)</option>
+        <option value="quartiers">Quartiers (Kinshasa, partiel)</option>
+        <option value="zones">Zones de travail (contour approximatif)</option>
+      </select>
+      <div id="map-boundary-legend" class="map-boundary-legend" hidden></div>
+      <a id="map-boundary-export" class="map-global-btn" href="#" hidden>Exporter les chiffres (CSV)</a>
+      <span id="map-boundary-status" class="map-boundary-status"></span>
+    </div>
+    <div id="dashboard-map"></div>
+    <p id="map-boundary-source" class="map-boundary-source" hidden></p>
+  </section>
+</body>
+</html>

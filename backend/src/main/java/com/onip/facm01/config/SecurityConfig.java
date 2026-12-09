@@ -95,7 +95,11 @@ public class SecurityConfig {
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login").permitAll()
-                        .requestMatchers("/dashboard/stats")
+                        // Contours de la carte : chiffres agrégés par zone, aussi pour la carte de la
+                        // page Statistiques de la Direction générale.
+                        .requestMatchers(HttpMethod.GET, "/dashboard/boundaries/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .requestMatchers("/dashboard/stats", "/dashboard/stats/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")

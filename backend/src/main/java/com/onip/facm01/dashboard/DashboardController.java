@@ -2,6 +2,7 @@ package com.onip.facm01.dashboard;
 
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.household.DrcLocations;
 import com.onip.facm01.household.HouseholdFilter;
@@ -48,6 +49,7 @@ public class DashboardController {
     private final ZoneService zoneService;
     private final DemographicsService demographicsService;
     private final SiteService siteService;
+    private final GeoStatsService geoStatsService;
 
     public DashboardController(
             HouseholdRepository householdRepository,
@@ -56,8 +58,10 @@ public class DashboardController {
             AgentRepository agentRepository,
             ZoneService zoneService,
             DemographicsService demographicsService,
-            SiteService siteService) {
+            SiteService siteService,
+            GeoStatsService geoStatsService) {
         this.siteService = siteService;
+        this.geoStatsService = geoStatsService;
         this.householdRepository = householdRepository;
         this.householdService = householdService;
         this.dashboardService = dashboardService;
@@ -157,17 +161,73 @@ public class DashboardController {
     public String stats(
             @RequestParam(required = false) String sexe,
             @RequestParam(required = false) String age,
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) String ville,
+            @RequestParam(required = false) String commune,
+            // Filtres propres à la carte (comme sur le tableau de bord).
+            @RequestParam(required = false) String quartier,
+            @RequestParam(required = false) String statut,
+            @RequestParam(required = false) UUID zoneId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
             Authentication authentication,
             Model model) {
         addCurrentAgent(authentication, model);
+        // Répartition géographique : le lieu choisi (RDC, province, ville ou commune) et ses
+        // subdivisions ; la population ci-dessous porte sur le même lieu.
+        GeoStatsService.GeoStats geo = geoStatsService.stats(province, ville, commune);
+        model.addAttribute("geo", geo);
         // Statistiques démographiques, filtrables par sexe et par âge (mineurs / majeurs).
-        model.addAttribute("demo", demographicsService.demographics(sexe, age));
+        model.addAttribute("demo", demographicsService.demographics(sexe, age, geo.province(), geo.ville(), geo.commune()));
+        // Carte des foyers et des sites du lieu choisi (la même que celle du tableau de bord). La
+        // Direction générale n'a pas accès aux fiches : points sans code ni nom du chef de foyer.
+        boolean anonymous = agentRepository.findByUsername(authentication.getName())
+                .map(a -> a.getRole() == AgentRole.DIRECTION_GENERALE).orElse(true);
+        HouseholdFilter mapFilter = filter("", geo.province(), geo.ville(), geo.commune(),
+                quartier == null || quartier.isBlank() ? null : quartier, statut == null ? "" : statut, zoneId, dateFrom, dateTo);
+        List<HouseholdService.MapPoint> points = householdService.mapPoints(mapFilter);
+        if (anonymous) {
+            points = points.stream()
+                    .map(p -> new HouseholdService.MapPoint(p.latitude(), p.longitude(), null, p.province(), "", p.complet()))
+                    .toList();
+        }
+        model.addAttribute("mapPoints", points);
+        model.addAttribute("sitePoints", siteService.mapPoints(geo.province(), geo.ville(), geo.commune()));
+        model.addAttribute("zoomToPoints", geo.province() != null || zoneId != null || (quartier != null && !quartier.isBlank()));
+        model.addAttribute("mapAnonymous", anonymous);
+        // Listes des filtres de la carte (valeurs présentes en base), comme sur le tableau de bord.
+        model.addAttribute("provinces", householdService.distinctProvinces());
+        model.addAttribute("villes", householdService.distinctVilles(geo.province() == null ? "" : geo.province(), ""));
+        model.addAttribute("communes", householdService.distinctCommunes(geo.province() == null ? "" : geo.province(), geo.ville() == null ? "" : geo.ville()));
+        model.addAttribute("quartiers", householdService.distinctQuartiers(geo.province() == null ? "" : geo.province(),
+                geo.ville() == null ? "" : geo.ville(), geo.commune() == null ? "" : geo.commune()));
+        model.addAttribute("zones", zoneService.list());
+        model.addAttribute("quartier", quartier);
+        model.addAttribute("statut", statut);
+        model.addAttribute("zoneId", zoneId);
+        model.addAttribute("dateFrom", dateFrom);
+        model.addAttribute("dateTo", dateTo);
         model.addAttribute("sexe", sexe);
         model.addAttribute("age", age);
         model.addAttribute("majorite", DemographicsService.MAJORITE);
         model.addAttribute("total", householdRepository.count());
         model.addAttribute("population", dashboardService.populationTotal());
         return "stats";
+    }
+
+    // Tableau de la répartition géographique du lieu choisi, en CSV (Excel).
+    @GetMapping("/dashboard/stats/export.csv")
+    public ResponseEntity<byte[]> statsCsv(
+            @RequestParam(required = false) String province,
+            @RequestParam(required = false) String ville,
+            @RequestParam(required = false) String commune) {
+        GeoStatsService.GeoStats geo = geoStatsService.stats(province, ville, commune);
+        String name = "statistiques-" + geo.childLevel().plural.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", "-")
+                + "-" + geo.place().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-") + ".csv";
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"" + name + "\"")
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(geoStatsService.csv(geo).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @GetMapping("/dashboard/households/{id}")

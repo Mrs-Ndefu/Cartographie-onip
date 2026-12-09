@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </head>
 <body>
@@ -49,16 +50,164 @@
     </div>
   </section>
 
+  <!-- Répartition géographique : le lieu choisi (fil d'Ariane) et ses subdivisions — provinces,
+       puis villes, communes et quartiers. Une ligne du tableau ouvre le niveau suivant. -->
+  <section class="demo-section geo-section" id="geo">
+    <div class="demo-header">
+      <div>
+        <h2>Répartition géographique</h2>
+        <nav class="geo-crumbs" aria-label="Lieu">
+          <th:block th:each="c, it : ${geo.crumbs}">
+            <a th:unless="${it.last}" th:href="@{/dashboard/stats(province=${c.province},ville=${c.ville},commune=${c.commune})} + '#geo'" th:text="${c.label}">RDC</a>
+            <strong th:if="${it.last}" th:text="${c.label}">RDC</strong>
+            <span th:unless="${it.last}" class="geo-sep" aria-hidden="true">›</span>
+          </th:block>
+        </nav>
+        <p>Foyers et fiches de repérage non retirés. Cliquez sur une ligne du tableau pour voir le détail du lieu.</p>
+      </div>
+      <a class="link-btn geo-export" th:href="@{/dashboard/stats/export.csv(province=${geo.province},ville=${geo.ville},commune=${geo.commune})}">Exporter le tableau (CSV)</a>
+    </div>
+
+    <div class="demo-tiles geo-tiles">
+      <div class="stat-card"><span class="stat-value" th:text="${#numbers.formatInteger(geo.total.foyers, 1, 'WHITESPACE')}">0</span><span class="stat-label">Foyers</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${#numbers.formatInteger(geo.total.population, 1, 'WHITESPACE')}">0</span><span class="stat-label">Personnes recensées</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${geo.total.sites}">0</span><span class="stat-label">Fiches de repérage</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${geo.couverts()}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
+    </div>
+
+    <div class="geo-grid">
+      <div class="chart-card">
+        <h2 th:text="'Foyers par ' + ${#strings.toLowerCase(geo.childLevel.label)} + (${geo.rows.size() > 15} ? ' — les 15 premiers' : '')">Foyers par commune</h2>
+        <div class="geo-chart-wrap" th:style="'height:' + ${T(java.lang.Math).max(140, T(java.lang.Math).min(15, geo.rows.size()) * 30 + 40)} + 'px'">
+          <canvas id="geo-chart" role="img" th:aria-label="'Nombre de foyers par ' + ${#strings.toLowerCase(geo.childLevel.label)}"></canvas>
+        </div>
+        <p th:if="${geo.rows.isEmpty()}" class="geo-empty">Aucun enregistrement pour ce lieu pour l'instant.</p>
+      </div>
+      <div class="chart-card">
+        <h2 th:text="'Foyers enregistrés par mois — ' + ${geo.place}">Foyers enregistrés par mois</h2>
+        <div class="geo-chart-wrap" style="height:260px"><canvas id="month-chart" role="img" aria-label="Foyers enregistrés par mois sur les 12 derniers mois"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Carte du lieu choisi : foyers (adressage) et sites (repérage), contours administratifs. -->
+    <div class="chart-card geo-map-card" id="carte">
+      <h2 th:text="'Carte — ' + ${geo.place}">Carte</h2>
+      <!-- Filtres de la carte (comme sur le tableau de bord). Province, ville et commune changent le
+           lieu de toute la page ; zone, quartier, statut et période ne filtrent que la carte. -->
+      <form th:action="@{/dashboard/stats} + '#carte'" method="get" class="map-filters js-map-filters">
+        <label><span>Zone</span>
+          <select name="zoneId" class="filter-select">
+            <option value="">Toutes les zones</option>
+            <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}" th:selected="${zoneId != null and z.id == zoneId}">Zone</option>
+          </select></label>
+        <label><span>Province</span>
+          <select name="province" class="filter-select" data-reset="ville commune quartier">
+            <option value="">Toutes</option>
+            <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
+          </select></label>
+        <label><span>Ville</span>
+          <select name="ville" class="filter-select" data-reset="commune quartier">
+            <option value="">Toutes</option>
+            <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
+          </select></label>
+        <label><span>Commune</span>
+          <select name="commune" class="filter-select" data-reset="quartier">
+            <option value="">Toutes</option>
+            <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
+          </select></label>
+        <label><span>Quartier</span>
+          <select name="quartier" class="filter-select">
+            <option value="">Tous</option>
+            <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${quartier != null and #strings.equalsIgnoreCase(q, quartier)}">Quartier</option>
+          </select></label>
+        <label><span>Statut</span>
+          <select name="statut" class="filter-select">
+            <option value="">Tous</option>
+            <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
+            <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
+          </select></label>
+        <label><span>Mis à jour du</span>
+          <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
+        <label><span>au</span>
+          <input type="date" name="dateTo" class="filter-date" th:value="${dateTo}"></label>
+        <a th:if="${geo.province != null or zoneId != null or quartier != null or statut != null or dateFrom != null or dateTo != null}"
+           th:href="@{/dashboard/stats} + '#carte'" class="link-btn map-filters-reset">Effacer les filtres</a>
+      </form>
+      <div th:replace="~{fragments/map :: map}"></div>
+    </div>
+
+    <div class="chart-card geo-table-card">
+      <h2 th:text="${geo.childLevel.plural} + ' — ' + ${geo.place}">Communes</h2>
+      <div class="table-scroll">
+        <table class="households-table geo-table">
+          <thead>
+            <tr>
+              <th data-sort="text" th:text="${geo.childLevel.label}">Commune</th>
+              <th data-sort="num" class="num">Foyers</th>
+              <th data-sort="num" class="num">Population</th>
+              <th data-sort="num" class="num">Hommes</th>
+              <th data-sort="num" class="num">Femmes</th>
+              <th data-sort="num" class="num">Pers. / foyer</th>
+              <th data-sort="num" class="num">Complètes</th>
+              <th data-sort="num" class="num">Repérage</th>
+              <th data-sort="num" class="num">Dernier enreg.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="r : ${geo.rows}" th:classappend="${r.nonRenseigne()} ? 'geo-missing'">
+              <td>
+                <a th:if="${geo.childLevel.name() != 'QUARTIER'}"
+                   th:href="@{/dashboard/stats(province=${geo.childLevel.name() == 'PROVINCE'} ? ${r.name} : ${geo.province},
+                                               ville=${geo.childLevel.name() == 'VILLE'} ? ${r.name} : ${geo.ville},
+                                               commune=${geo.childLevel.name() == 'COMMUNE'} ? ${r.name} : ${geo.commune})} + '#geo'"
+                   th:text="${r.name}">GOMBE</a>
+                <span th:if="${geo.childLevel.name() == 'QUARTIER'}" th:text="${r.name}">QUARTIER</span>
+              </td>
+              <td class="num" th:data-value="${r.foyers}" th:text="${r.foyers}">0</td>
+              <td class="num" th:data-value="${r.population}" th:text="${r.population}">0</td>
+              <td class="num" th:data-value="${r.hommes}" th:text="${r.hommes}">0</td>
+              <td class="num" th:data-value="${r.femmes}" th:text="${r.femmes}">0</td>
+              <td class="num" th:data-value="${r.tailleMoyenne()}" th:text="${r.tailleTexte()}">0</td>
+              <td class="num" th:data-value="${r.pctComplets()}" th:text="${r.foyers == 0} ? '—' : ${r.pctComplets()} + ' %'">0</td>
+              <td class="num" th:data-value="${r.sites}" th:text="${r.sites}">0</td>
+              <td class="num" th:data-value="${r.dernier != null ? r.dernier.toEpochMilli() : 0}" th:text="${r.dernierTexte()}">—</td>
+            </tr>
+            <tr th:if="${geo.rows.isEmpty()}"><td colspan="9" class="geo-empty">Aucun enregistrement pour ce lieu.</td></tr>
+          </tbody>
+          <tfoot th:unless="${geo.rows.isEmpty()}">
+            <tr>
+              <th th:text="'Total — ' + ${geo.place}">Total</th>
+              <th class="num" th:text="${geo.total.foyers}">0</th>
+              <th class="num" th:text="${geo.total.population}">0</th>
+              <th class="num" th:text="${geo.total.hommes}">0</th>
+              <th class="num" th:text="${geo.total.femmes}">0</th>
+              <th class="num" th:text="${geo.total.tailleTexte()}">0</th>
+              <th class="num" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</th>
+              <th class="num" th:text="${geo.total.sites}">0</th>
+              <th class="num" th:text="${geo.total.dernierTexte()}">—</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- Population : sexe, mineurs / majeurs, tranches d'âge (personnes des foyers non retirés). -->
   <section class="demo-section" id="population">
     <div class="demo-header">
       <div>
-        <h2>Population recensée</h2>
+        <h2 th:text="'Population recensée — ' + ${geo.place}">Population recensée</h2>
         <p>Chefs et membres des foyers ; âge calculé d'après la date de naissance (majorité à <span th:text="${majorite}">18</span> ans).
           Les personnes dont le sexe ou la date de naissance n'est pas renseigné ne sont pas comptées.</p>
       </div>
       <!-- Après un changement de filtre, la page rechargée revient sur cette section (#population). -->
       <form th:action="@{/dashboard/stats} + '#population'" method="get" class="demo-filters">
+        <!-- Le lieu choisi plus haut reste appliqué. -->
+        <input type="hidden" name="province" th:if="${geo.province != null}" th:value="${geo.province}">
+        <input type="hidden" name="ville" th:if="${geo.ville != null}" th:value="${geo.ville}">
+        <input type="hidden" name="commune" th:if="${geo.commune != null}" th:value="${geo.commune}">
         <label>
           <span>Sexe</span>
           <select name="sexe" class="filter-select" onchange="this.form.submit()">
@@ -126,6 +275,7 @@
     </div>
   </section>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/chart.js@4/dist/chart.umd.js"></script>
   <script th:inline="javascript">
     /*<![CDATA[*/
@@ -159,6 +309,89 @@
     // Tranches d'âge : barres groupées Hommes / Femmes (couleurs fixes par sexe, validées pour
     // le daltonisme) ; une série n'apparaît que si elle a des personnes, la légende seulement
     // quand il y a au moins deux séries.
+    // Répartition géographique : un seul indicateur (foyers), donc une seule couleur, sans
+    // légende ; barres horizontales triées, les 15 premiers lieux ; tableau complet en dessous.
+    // Carte (cf. /js/map.js).
+    window.CARTO_MAP = {
+      mapPoints: /*[[${mapPoints}]]*/ [],
+      sitePoints: /*[[${sitePoints}]]*/ [],
+      zoomToPoints: /*[[${zoomToPoints}]]*/ false,
+      boundariesUrl: /*[[@{/dashboard/boundaries/}]]*/ '/dashboard/boundaries/',
+      anonymous: /*[[${mapAnonymous}]]*/ true
+    };
+    const geoRows = /*[[${geo.rows}]]*/ [];
+    const geoMonths = /*[[${geo.months}]]*/ [];
+    const BRAND = '#0f5fa8';
+    const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0 }, beginAtZero: true };
+    const shown = geoRows.filter(function (r) { return r.foyers > 0; }).slice(0, 15);
+    if (shown.length) {
+      new Chart(document.getElementById('geo-chart'), {
+        type: 'bar',
+        data: {
+          labels: shown.map(function (r) { return r.name; }),
+          datasets: [{ label: 'Foyers', data: shown.map(function (r) { return r.foyers; }), backgroundColor: BRAND,
+                       borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left', maxBarThickness: 18 }]
+        },
+        options: {
+          indexAxis: 'y', maintainAspectRatio: false,
+          plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: function (c) {
+              var r = shown[c.dataIndex];
+              return [r.foyers + ' foyer(s)', r.population + ' personne(s)', r.sites + ' fiche(s) de repérage'];
+            } } } },
+          scales: { x: AXIS, y: { grid: { display: false }, ticks: { color: '#1c2530' } } }
+        }
+      });
+    }
+    if (geoMonths.length) {
+      new Chart(document.getElementById('month-chart'), {
+        type: 'bar',
+        data: {
+          labels: geoMonths.map(function (m) { return m.label; }),
+          datasets: [{ label: 'Foyers', data: geoMonths.map(function (m) { return m.foyers; }), backgroundColor: BRAND,
+                       borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 26 }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: function (c) { return c.parsed.y + ' foyer(s) enregistré(s)'; } } } },
+          scales: { x: { grid: { display: false }, ticks: { color: '#5b6673' } }, y: AXIS }
+        }
+      });
+    }
+
+    // Filtres de la carte : la page se recharge dès qu'un filtre change ; changer de province
+    // efface ville, commune et quartier (qui en dépendent), etc.
+    document.querySelectorAll('.js-map-filters select, .js-map-filters input').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var form = el.form;
+        (el.dataset.reset || '').split(' ').filter(Boolean).forEach(function (name) {
+          if (form.elements[name]) form.elements[name].value = '';
+        });
+        Array.prototype.forEach.call(form.elements, function (f) { if (f.name && !f.value) f.disabled = true; });
+        form.submit();
+      });
+    });
+
+    // Tableau : tri en cliquant sur un titre de colonne (nombres : du plus grand au plus petit).
+    document.querySelectorAll('.geo-table th[data-sort]').forEach(function (th, col) {
+      th.addEventListener('click', function () {
+        var tbody = th.closest('table').querySelector('tbody');
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr')).filter(function (r) { return r.cells.length > 1; });
+        var num = th.dataset.sort === 'num';
+        var desc = th.dataset.dir !== 'desc';
+        th.closest('tr').querySelectorAll('th').forEach(function (h) { delete h.dataset.dir; });
+        th.dataset.dir = desc ? 'desc' : 'asc';
+        rows.sort(function (a, b) {
+          var x = num ? parseFloat(a.cells[col].dataset.value) : a.cells[col].textContent.trim();
+          var y = num ? parseFloat(b.cells[col].dataset.value) : b.cells[col].textContent.trim();
+          var cmp = num ? x - y : x.localeCompare(y, 'fr');
+          return (num ? -1 : 1) * (desc ? cmp : -cmp);
+        });
+        rows.forEach(function (r) { tbody.appendChild(r); });
+      });
+    });
+
     const demo = /*[[${demo}]]*/ null;
     if (demo) {
       var series = [
@@ -208,6 +441,7 @@
     /*]]>*/
   </script>
   <!-- Comportements communs (bouton « Actualiser » de la barre du haut...). -->
+  <script th:src="@{/js/map.js}"></script>
   <script th:src="@{/js/app.js}"></script>
 </body>
 </html>

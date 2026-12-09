@@ -2,6 +2,7 @@ package com.onip.facm01.dashboard;
 
 import com.onip.facm01.household.HouseholdMemberRepository;
 import com.onip.facm01.household.Sexe;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,17 +46,46 @@ public class DemographicsService {
     }
 
     private final HouseholdMemberRepository householdMemberRepository;
+    private final JdbcTemplate jdbc;
 
-    public DemographicsService(HouseholdMemberRepository householdMemberRepository) {
+    public DemographicsService(HouseholdMemberRepository householdMemberRepository, JdbcTemplate jdbc) {
         this.householdMemberRepository = householdMemberRepository;
+        this.jdbc = jdbc;
+    }
+
+    // Même calcul, limité aux foyers d'un lieu (province / ville / commune, cf. GeoStatsService).
+    @Transactional(readOnly = true)
+    public Demographics demographics(String sexe, String age, String province, String ville, String commune) {
+        List<Object> args = new ArrayList<>();
+        String filter = GeoStatsService.householdFilter(province, ville, commune, args);
+        if (filter.isEmpty()) {
+            return demographics(sexe, age);
+        }
+        List<Object[]> rows = jdbc.query(
+                "SELECT m.sexe, m.date_naissance FROM household_members m JOIN households h ON h.id = m.household_id "
+                        + "WHERE h.archived = false" + filter,
+                (rs, i) -> new Object[]{rs.getString(1), rs.getString(2)}, args.toArray());
+        return compute(rows.stream().map(r -> new Object[]{sexeOf((String) r[0]), r[1]}).toList(), sexe, age);
+    }
+
+    private static Sexe sexeOf(String value) {
+        try {
+            return value == null ? null : Sexe.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     // sexe : "M", "F" ou vide (tous) ; age : "mineurs", "majeurs" ou vide (tous). Tous les
     // chiffres renvoyés portent sur les personnes qui passent ces deux filtres.
     @Transactional(readOnly = true)
     public Demographics demographics(String sexe, String age) {
+        return compute(householdMemberRepository.findSexeAndDateNaissanceOfActiveHouseholds(), sexe, age);
+    }
+
+    private Demographics compute(List<Object[]> rows, String sexe, String age) {
         LocalDate today = LocalDate.now(DashboardService.ZONE);
-        List<Person> people = householdMemberRepository.findSexeAndDateNaissanceOfActiveHouseholds().stream()
+        List<Person> people = rows.stream()
                 .map(row -> new Person((Sexe) row[0], age((String) row[1], today)))
                 .filter(p -> p.sexe() != null && p.age() != null)
                 .filter(p -> sexe == null || sexe.isBlank() || p.sexe().name().equals(sexe))
