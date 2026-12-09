@@ -13,8 +13,8 @@
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </head>
 <body>
-  <!-- Page de la Direction Générale : totaux (foyers, population) et statistiques de population
-       (sexe, mineurs / majeurs, tranches d'âge) — ni liste de foyers, ni carte, ni gestion des comptes. -->
+  <!-- Page de la Direction Générale (et des autres rôles du tableau de bord) : filtres communs,
+       répartition géographique, classement des quartiers, carte et population. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>ADRESSAGE DE FOYERS — STATISTIQUES</h1>
@@ -39,42 +39,84 @@
     </nav>
   </header>
 
+  <!-- Filtres de toute la page (mêmes règles que le tableau de bord) : chaque changement recharge
+       la page, et tous les chiffres, tableaux, la carte et la population suivent. -->
+  <form th:action="@{/dashboard/stats}" method="get" class="stats-filters js-stats-filters" aria-label="Filtres">
+    <div class="stats-filters-inner">
+      <label><span>Zone</span>
+        <select name="zoneId" class="filter-select" data-reset="province ville commune quartier">
+          <option value="">Toutes les zones</option>
+          <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}" th:selected="${zoneId != null and z.id == zoneId}">Zone</option>
+        </select></label>
+      <label><span>Province</span>
+        <select name="province" class="filter-select" data-reset="zoneId ville commune quartier">
+          <option value="">Toutes</option>
+          <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
+        </select></label>
+      <label><span>Ville</span>
+        <select name="ville" class="filter-select" data-reset="zoneId commune quartier" th:disabled="${geo.province == null}">
+          <option value="">Toutes</option>
+          <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
+        </select></label>
+      <label><span>Commune</span>
+        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${geo.ville == null or zoneId != null}">
+          <option value="">Toutes</option>
+          <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
+        </select></label>
+      <label><span>Quartier</span>
+        <select name="quartier" class="filter-select" th:disabled="${geo.commune == null}">
+          <option value="">Tous</option>
+          <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${criteria.quartier != null and #strings.equalsIgnoreCase(q, criteria.quartier)}">Quartier</option>
+        </select></label>
+      <label><span>Statut</span>
+        <select name="statut" class="filter-select">
+          <option value="">Tous</option>
+          <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
+          <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
+        </select></label>
+      <label><span>Enregistré du</span>
+        <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
+      <label><span>au</span>
+        <input type="date" name="dateTo" class="filter-date" th:value="${dateTo}"></label>
+      <a th:if="${filtered}" th:href="@{/dashboard/stats}" class="link-btn stats-filters-reset">Effacer les filtres</a>
+    </div>
+  </form>
+
   <section class="hero-row">
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${total}" th:data-target="${total}">0</span>
-      <span class="population-hero-label">Total foyers</span>
+      <span class="population-hero-value" th:text="${geo.total.foyers}" th:data-target="${geo.total.foyers}">0</span>
+      <span class="population-hero-label" th:text="'Foyers — ' + ${placeLabel}">Foyers</span>
     </div>
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${population}" th:data-target="${population}">0</span>
-      <span class="population-hero-label">Population totale</span>
+      <span class="population-hero-value" th:text="${geo.total.population}" th:data-target="${geo.total.population}">0</span>
+      <span class="population-hero-label" th:text="'Personnes recensées — ' + ${placeLabel}">Personnes recensées</span>
     </div>
   </section>
 
   <!-- Répartition géographique : le lieu choisi (fil d'Ariane) et ses subdivisions — provinces,
-       puis villes, communes et quartiers. Une ligne du tableau ouvre le niveau suivant. -->
+       puis villes, communes et quartiers. Un lieu du tableau ouvre le niveau suivant. -->
   <section class="demo-section geo-section" id="geo">
     <div class="demo-header">
       <div>
         <h2>Répartition géographique</h2>
         <nav class="geo-crumbs" aria-label="Lieu">
           <th:block th:each="c, it : ${geo.crumbs}">
-            <a th:unless="${it.last}" th:href="@{/dashboard/stats(province=${c.province},ville=${c.ville},commune=${c.commune})} + '#geo'" th:text="${c.label}">RDC</a>
-            <strong th:if="${it.last}" th:text="${c.label}">RDC</strong>
+            <a th:unless="${it.last and criteria.quartier == null}" th:href="${links.place(c.province, c.ville, c.commune)}" th:text="${c.label}">RDC</a>
+            <strong th:if="${it.last and criteria.quartier == null}" th:text="${c.label}">RDC</strong>
             <span th:unless="${it.last}" class="geo-sep" aria-hidden="true">›</span>
           </th:block>
+          <th:block th:if="${criteria.quartier != null}"><span class="geo-sep" aria-hidden="true">›</span><strong th:text="${criteria.quartier}">QUARTIER</strong></th:block>
         </nav>
-        <p>Foyers et fiches de repérage non retirés. Cliquez sur une ligne du tableau pour voir le détail du lieu.</p>
+        <p>Foyers et fiches de repérage non retirés, selon les filtres en haut de la page. Cliquez sur un lieu pour voir son détail.</p>
       </div>
-      <a class="link-btn geo-export" th:href="@{/dashboard/stats/export.csv(province=${geo.province},ville=${geo.ville},commune=${geo.commune})}">Exporter le tableau (CSV)</a>
     </div>
 
     <div class="demo-tiles geo-tiles">
-      <div class="stat-card"><span class="stat-value" th:text="${#numbers.formatInteger(geo.total.foyers, 1, 'WHITESPACE')}">0</span><span class="stat-label">Foyers</span></div>
-      <div class="stat-card"><span class="stat-value" th:text="${#numbers.formatInteger(geo.total.population, 1, 'WHITESPACE')}">0</span><span class="stat-label">Personnes recensées</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.sites}">0</span><span class="stat-label">Fiches de repérage</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.couverts()}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${geo.quartiersTotal}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
     </div>
 
     <div class="geo-grid">
@@ -83,63 +125,19 @@
         <div class="geo-chart-wrap" th:style="'height:' + ${T(java.lang.Math).max(140, T(java.lang.Math).min(15, geo.rows.size()) * 30 + 40)} + 'px'">
           <canvas id="geo-chart" role="img" th:aria-label="'Nombre de foyers par ' + ${#strings.toLowerCase(geo.childLevel.label)}"></canvas>
         </div>
-        <p th:if="${geo.rows.isEmpty()}" class="geo-empty">Aucun enregistrement pour ce lieu pour l'instant.</p>
+        <p th:if="${geo.rows.isEmpty()}" class="geo-empty">Aucun enregistrement pour ces filtres.</p>
       </div>
       <div class="chart-card">
-        <h2 th:text="'Foyers enregistrés par mois — ' + ${geo.place}">Foyers enregistrés par mois</h2>
+        <h2 th:text="'Foyers enregistrés par mois — ' + ${placeLabel}">Foyers enregistrés par mois</h2>
         <div class="geo-chart-wrap" style="height:260px"><canvas id="month-chart" role="img" aria-label="Foyers enregistrés par mois sur les 12 derniers mois"></canvas></div>
       </div>
     </div>
 
-    <!-- Carte du lieu choisi : foyers (adressage) et sites (repérage), contours administratifs. -->
-    <div class="chart-card geo-map-card" id="carte">
-      <h2 th:text="'Carte — ' + ${geo.place}">Carte</h2>
-      <!-- Filtres de la carte (comme sur le tableau de bord). Province, ville et commune changent le
-           lieu de toute la page ; zone, quartier, statut et période ne filtrent que la carte. -->
-      <form th:action="@{/dashboard/stats} + '#carte'" method="get" class="map-filters js-map-filters">
-        <label><span>Zone</span>
-          <select name="zoneId" class="filter-select">
-            <option value="">Toutes les zones</option>
-            <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}" th:selected="${zoneId != null and z.id == zoneId}">Zone</option>
-          </select></label>
-        <label><span>Province</span>
-          <select name="province" class="filter-select" data-reset="ville commune quartier">
-            <option value="">Toutes</option>
-            <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
-          </select></label>
-        <label><span>Ville</span>
-          <select name="ville" class="filter-select" data-reset="commune quartier">
-            <option value="">Toutes</option>
-            <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
-          </select></label>
-        <label><span>Commune</span>
-          <select name="commune" class="filter-select" data-reset="quartier">
-            <option value="">Toutes</option>
-            <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
-          </select></label>
-        <label><span>Quartier</span>
-          <select name="quartier" class="filter-select">
-            <option value="">Tous</option>
-            <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${quartier != null and #strings.equalsIgnoreCase(q, quartier)}">Quartier</option>
-          </select></label>
-        <label><span>Statut</span>
-          <select name="statut" class="filter-select">
-            <option value="">Tous</option>
-            <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
-            <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
-          </select></label>
-        <label><span>Mis à jour du</span>
-          <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
-        <label><span>au</span>
-          <input type="date" name="dateTo" class="filter-date" th:value="${dateTo}"></label>
-        <a th:if="${geo.province != null or zoneId != null or quartier != null or statut != null or dateFrom != null or dateTo != null}"
-           th:href="@{/dashboard/stats} + '#carte'" class="link-btn map-filters-reset">Effacer les filtres</a>
-      </form>
-      <div th:replace="~{fragments/map :: map}"></div>
-    </div>
-
     <div class="chart-card geo-table-card">
-      <h2 th:text="${geo.childLevel.plural} + ' — ' + ${geo.place}">Communes</h2>
+      <div class="geo-card-head">
+        <h2 th:text="${geo.childLevel.plural} + ' — ' + ${placeLabel}">Communes</h2>
+        <a class="link-btn" th:href="${links.export('/dashboard/stats/export.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter (CSV)</a>
+      </div>
       <div class="table-scroll">
         <table class="households-table geo-table">
           <thead>
@@ -158,12 +156,10 @@
           <tbody>
             <tr th:each="r : ${geo.rows}" th:classappend="${r.nonRenseigne()} ? 'geo-missing'">
               <td>
-                <a th:if="${geo.childLevel.name() != 'QUARTIER'}"
-                   th:href="@{/dashboard/stats(province=${geo.childLevel.name() == 'PROVINCE'} ? ${r.name} : ${geo.province},
-                                               ville=${geo.childLevel.name() == 'VILLE'} ? ${r.name} : ${geo.ville},
-                                               commune=${geo.childLevel.name() == 'COMMUNE'} ? ${r.name} : ${geo.commune})} + '#geo'"
-                   th:text="${r.name}">GOMBE</a>
-                <span th:if="${geo.childLevel.name() == 'QUARTIER'}" th:text="${r.name}">QUARTIER</span>
+                <a th:if="${geo.childLevel.name() == 'PROVINCE'}" th:href="${links.place(r.name, null, null)}" th:text="${r.name}">KINSHASA</a>
+                <a th:if="${geo.childLevel.name() == 'VILLE'}" th:href="${links.place(geo.province, r.name, null)}" th:text="${r.name}">KINSHASA</a>
+                <a th:if="${geo.childLevel.name() == 'COMMUNE'}" th:href="${links.place(geo.province, geo.ville, r.name)}" th:text="${r.name}">GOMBE</a>
+                <a th:if="${geo.childLevel.name() == 'QUARTIER'}" th:href="${links.quartier(geo.province, geo.ville, geo.commune, r.name)}" th:text="${r.name}">QUARTIER</a>
               </td>
               <td class="num" th:data-value="${r.foyers}" th:text="${r.foyers}">0</td>
               <td class="num" th:data-value="${r.population}" th:text="${r.population}">0</td>
@@ -174,11 +170,11 @@
               <td class="num" th:data-value="${r.sites}" th:text="${r.sites}">0</td>
               <td class="num" th:data-value="${r.dernier != null ? r.dernier.toEpochMilli() : 0}" th:text="${r.dernierTexte()}">—</td>
             </tr>
-            <tr th:if="${geo.rows.isEmpty()}"><td colspan="9" class="geo-empty">Aucun enregistrement pour ce lieu.</td></tr>
+            <tr th:if="${geo.rows.isEmpty()}"><td colspan="9" class="geo-empty">Aucun enregistrement pour ces filtres.</td></tr>
           </tbody>
           <tfoot th:unless="${geo.rows.isEmpty()}">
             <tr>
-              <th th:text="'Total — ' + ${geo.place}">Total</th>
+              <th th:text="'Total — ' + ${placeLabel}">Total</th>
               <th class="num" th:text="${geo.total.foyers}">0</th>
               <th class="num" th:text="${geo.total.population}">0</th>
               <th class="num" th:text="${geo.total.hommes}">0</th>
@@ -192,22 +188,80 @@
         </table>
       </div>
     </div>
+
+    <!-- Classement des quartiers du lieu, toutes communes confondues : ceux qui ont le plus de foyers. -->
+    <div class="chart-card geo-table-card" id="quartiers">
+      <div class="geo-card-head">
+        <div>
+          <h2 th:text="'Classement des quartiers — ' + ${placeLabel}">Classement des quartiers</h2>
+          <p class="geo-card-note" th:if="${geo.quartiersTotal > geo.quartiers.size()}"
+             th:text="|Les ${geo.quartiers.size()} premiers sur ${geo.quartiersTotal} quartiers — la liste complète est dans l’export.|">Classement</p>
+          <p class="geo-card-note" th:unless="${geo.quartiersTotal > geo.quartiers.size()}"
+             th:text="|${geo.quartiersTotal} quartier(s), du plus grand nombre de foyers au plus petit.|">Classement</p>
+        </div>
+        <a th:unless="${geo.quartiers.isEmpty()}" class="link-btn" th:href="${links.export('/dashboard/stats/quartiers.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter le classement (CSV)</a>
+      </div>
+      <div class="table-scroll">
+        <table class="households-table geo-table">
+          <thead>
+            <tr>
+              <th data-sort="num" class="num">Rang</th>
+              <th data-sort="text">Quartier</th>
+              <th data-sort="text">Commune</th>
+              <th data-sort="text">Ville / territoire</th>
+              <th data-sort="text">Province</th>
+              <th data-sort="num" class="num">Foyers</th>
+              <th data-sort="num" class="num">Population</th>
+              <th data-sort="num" class="num">Pers. / foyer</th>
+              <th data-sort="num" class="num">Complètes</th>
+              <th data-sort="num" class="num">Dernier enreg.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="q : ${geo.quartiers}" th:classappend="${q.nonRenseigne()} ? 'geo-missing'">
+              <td class="num" th:data-value="${q.rang}" th:text="${q.rang}">1</td>
+              <td><a th:href="${links.quartier(q.province, q.ville, q.commune, q.quartier)}" th:text="${q.quartier}">QUARTIER</a></td>
+              <td th:text="${q.commune}">COMMUNE</td>
+              <td th:text="${q.ville}">VILLE</td>
+              <td th:text="${q.province}">PROVINCE</td>
+              <td class="num" th:data-value="${q.foyers}" th:text="${q.foyers}">0</td>
+              <td class="num" th:data-value="${q.population}" th:text="${q.population}">0</td>
+              <td class="num" th:data-value="${q.foyers == 0 ? 0 : 1.0 * q.population / q.foyers}" th:text="${q.tailleTexte()}">0</td>
+              <td class="num" th:data-value="${q.pctComplets()}" th:text="${q.pctComplets()} + ' %'">0</td>
+              <td class="num" th:data-value="${q.dernier != null ? q.dernier.toEpochMilli() : 0}" th:text="${q.dernierTexte()}">—</td>
+            </tr>
+            <tr th:if="${geo.quartiers.isEmpty()}"><td colspan="10" class="geo-empty">Aucun foyer pour ces filtres.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres. -->
+    <div class="chart-card geo-map-card" id="carte">
+      <h2 th:text="'Carte — ' + ${placeLabel}">Carte</h2>
+      <div th:replace="~{fragments/map :: map}"></div>
+    </div>
   </section>
 
   <!-- Population : sexe, mineurs / majeurs, tranches d'âge (personnes des foyers non retirés). -->
   <section class="demo-section" id="population">
     <div class="demo-header">
       <div>
-        <h2 th:text="'Population recensée — ' + ${geo.place}">Population recensée</h2>
+        <h2 th:text="'Population recensée — ' + ${placeLabel}">Population recensée</h2>
         <p>Chefs et membres des foyers ; âge calculé d'après la date de naissance (majorité à <span th:text="${majorite}">18</span> ans).
           Les personnes dont le sexe ou la date de naissance n'est pas renseigné ne sont pas comptées.</p>
       </div>
       <!-- Après un changement de filtre, la page rechargée revient sur cette section (#population). -->
       <form th:action="@{/dashboard/stats} + '#population'" method="get" class="demo-filters">
-        <!-- Le lieu choisi plus haut reste appliqué. -->
-        <input type="hidden" name="province" th:if="${geo.province != null}" th:value="${geo.province}">
-        <input type="hidden" name="ville" th:if="${geo.ville != null}" th:value="${geo.ville}">
+        <!-- Les filtres du haut de la page restent appliqués. -->
+        <input type="hidden" name="zoneId" th:if="${zoneId != null}" th:value="${zoneId}">
+        <input type="hidden" name="province" th:if="${zoneId == null and geo.province != null}" th:value="${geo.province}">
+        <input type="hidden" name="ville" th:if="${zoneId == null and geo.ville != null}" th:value="${geo.ville}">
         <input type="hidden" name="commune" th:if="${geo.commune != null}" th:value="${geo.commune}">
+        <input type="hidden" name="quartier" th:if="${criteria.quartier != null}" th:value="${criteria.quartier}">
+        <input type="hidden" name="statut" th:if="${!#strings.isEmpty(statut)}" th:value="${statut}">
+        <input type="hidden" name="dateFrom" th:if="${dateFrom != null}" th:value="${dateFrom}">
+        <input type="hidden" name="dateTo" th:if="${dateTo != null}" th:value="${dateTo}">
         <label>
           <span>Sexe</span>
           <select name="sexe" class="filter-select" onchange="this.form.submit()">
@@ -360,9 +414,9 @@
       });
     }
 
-    // Filtres de la carte : la page se recharge dès qu'un filtre change ; changer de province
-    // efface ville, commune et quartier (qui en dépendent), etc.
-    document.querySelectorAll('.js-map-filters select, .js-map-filters input').forEach(function (el) {
+    // Filtres du haut de la page : rechargement dès qu'un filtre change ; changer un lieu efface
+    // ce qui en dépend (ville, commune, quartier), et une zone remplace le lieu.
+    document.querySelectorAll('.js-stats-filters select, .js-stats-filters input').forEach(function (el) {
       el.addEventListener('change', function () {
         var form = el.form;
         (el.dataset.reset || '').split(' ').filter(Boolean).forEach(function (name) {

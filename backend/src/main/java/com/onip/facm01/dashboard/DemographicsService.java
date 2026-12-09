@@ -53,11 +53,12 @@ public class DemographicsService {
         this.jdbc = jdbc;
     }
 
-    // Même calcul, limité aux foyers d'un lieu (province / ville / commune, cf. GeoStatsService).
+    // Même calcul, limité aux foyers retenus par les filtres de la page Statistiques (lieu, zone,
+    // quartier, statut, période — cf. GeoStatsService.Criteria).
     @Transactional(readOnly = true)
-    public Demographics demographics(String sexe, String age, String province, String ville, String commune) {
+    public Demographics demographics(String sexe, String age, GeoStatsService.Criteria criteria) {
         List<Object> args = new ArrayList<>();
-        String filter = GeoStatsService.householdFilter(province, ville, commune, args);
+        String filter = GeoStatsService.householdWhere(criteria, args);
         if (filter.isEmpty()) {
             return demographics(sexe, age);
         }

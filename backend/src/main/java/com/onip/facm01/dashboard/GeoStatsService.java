@@ -15,17 +15,19 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Statistiques géographiques de la page Statistiques : pour un lieu choisi (toute la RDC, une
- * province, une ville ou une commune), les chiffres du lieu et de chacune de ses subdivisions
- * (provinces → villes → communes → quartiers) : foyers, fiches complètes, population, hommes,
- * femmes, fiches de repérage, dernier enregistrement ; plus les enregistrements des 12 derniers
- * mois. Calculés en base (GROUP BY), sur les foyers et fiches non retirés. Les noms de lieux sont
- * comparés sans tenir compte des majuscules ni des espaces autour.
+ * Statistiques de la page Statistiques, pour un lieu (toute la RDC, une province, une ville ou une
+ * commune) et les filtres de la page (zone, quartier, statut, période d'enregistrement) — les mêmes
+ * règles que le tableau de bord. Pour ce lieu : ses chiffres et ceux de ses subdivisions
+ * (provinces → villes → communes → quartiers), le classement des quartiers, et les
+ * enregistrements des 12 derniers mois. Calculés en base (GROUP BY), sur les foyers et fiches non
+ * retirés. Les noms de lieux sont comparés sans tenir compte des majuscules ni des espaces autour.
  */
 @Service
 public class GeoStatsService {
 
     public static final String NON_RENSEIGNE = "(non renseigné)";
+    /** Nombre de quartiers affichés dans le classement (l'export CSV les contient tous). */
+    public static final int CLASSEMENT_MAX = 30;
 
     /** Un niveau du découpage : colonne des foyers, colonne des fiches de repérage, libellés. */
     public enum Level {
@@ -55,6 +57,36 @@ public class GeoStatsService {
         }
     }
 
+    /**
+     * Filtres de la page. Une zone impose sa province et sa ville, et limite aux communes et
+     * quartiers de la zone (comme le tableau de bord). statut : "", "complet" ou "incomplet".
+     * dateFrom / dateTo : date d'enregistrement du foyer (bornes incluses), null = sans limite.
+     */
+    public record Criteria(String province, String ville, String commune, String quartier,
+                           List<String> zoneCommunes, List<String> zoneQuartiers,
+                           String statut, Instant dateFrom, Instant dateTo) {
+
+        public static Criteria of(String province, String ville, String commune, String quartier,
+                                  List<String> zoneCommunes, List<String> zoneQuartiers,
+                                  String statut, Instant dateFrom, Instant dateTo) {
+            String p = clean(province);
+            String v = p == null ? null : clean(ville);
+            String c = v == null ? null : clean(commune);
+            String q = c == null ? null : clean(quartier);
+            String s = "complet".equals(statut) || "incomplet".equals(statut) ? statut : "";
+            return new Criteria(p, v, c, q, upper(zoneCommunes), upper(zoneQuartiers), s, dateFrom, dateTo);
+        }
+
+        public static Criteria place(String province, String ville, String commune) {
+            return of(province, ville, commune, null, null, null, "", null, null);
+        }
+
+        private static List<String> upper(List<String> values) {
+            return values == null || values.isEmpty() ? List.of()
+                    : values.stream().filter(v -> v != null && !v.isBlank()).map(v -> v.trim().toUpperCase(Locale.ROOT)).toList();
+        }
+    }
+
     /** Une ligne du tableau : un lieu et ses chiffres. */
     public record Row(String name, long foyers, long complets, long population, long hommes, long femmes,
                       long sites, Instant dernier) {
@@ -80,6 +112,27 @@ public class GeoStatsService {
         }
     }
 
+    /** Un quartier du classement, avec le lieu qui le contient. */
+    public record Quartier(int rang, String province, String ville, String commune, String quartier,
+                           long foyers, long complets, long population, Instant dernier) {
+        public int pctComplets() {
+            return foyers == 0 ? 0 : (int) Math.round(100.0 * complets / foyers);
+        }
+
+        public String tailleTexte() {
+            return foyers == 0 ? "—" : String.format(Locale.FRANCE, "%.1f", (double) population / foyers);
+        }
+
+        public String dernierTexte() {
+            return dernier == null ? "—" : dernier.atZone(DashboardService.ZONE).toLocalDate()
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        }
+
+        public boolean nonRenseigne() {
+            return NON_RENSEIGNE.equals(quartier);
+        }
+    }
+
     /** Fil d'Ariane : RDC › KINSHASA › KINSHASA › GOMBE (lien vers chaque niveau). */
     public record Crumb(String label, String province, String ville, String commune) {
     }
@@ -87,9 +140,10 @@ public class GeoStatsService {
     public record Month(String label, long foyers) {
     }
 
-    /** Résultat pour un lieu : ses totaux, ses subdivisions (niveau suivant) et l'évolution. */
+    /** Résultat pour un lieu : ses totaux, ses subdivisions, le classement des quartiers, l'évolution. */
     public record GeoStats(String province, String ville, String commune, Level childLevel, String place,
-                           List<Crumb> crumbs, Row total, List<Row> rows, List<Month> months) {
+                           List<Crumb> crumbs, Row total, List<Row> rows, List<Quartier> quartiers, long quartiersTotal,
+                           List<Month> months) {
         public long couverts() {
             return rows.stream().filter(r -> !r.nonRenseigne()).count();
         }
@@ -104,14 +158,19 @@ public class GeoStatsService {
     }
 
     public GeoStats stats(String province, String ville, String commune) {
-        String p = clean(province);
-        String v = p == null ? null : clean(ville);
-        String c = v == null ? null : clean(commune);
-        Level child = p == null ? Level.PROVINCE : v == null ? Level.VILLE : c == null ? Level.COMMUNE : Level.QUARTIER;
+        return stats(Criteria.place(province, ville, commune), Integer.MAX_VALUE);
+    }
+
+    public GeoStats stats(Criteria f) {
+        return stats(f, CLASSEMENT_MAX);
+    }
+
+    private GeoStats stats(Criteria f, int quartiersMax) {
+        Level child = f.province() == null ? Level.PROVINCE : f.ville() == null ? Level.VILLE
+                : f.commune() == null ? Level.COMMUNE : Level.QUARTIER;
 
         List<Object> args = new ArrayList<>();
-        String householdWhere = where("h", Level.PROVINCE.householdColumn, Level.VILLE.householdColumn,
-                Level.COMMUNE.householdColumn, p, v, c, args);
+        String householdWhere = householdWhere(f, args);
         Map<String, long[]> byKey = new LinkedHashMap<>();
         Map<String, Instant> lastByKey = new LinkedHashMap<>();
 
@@ -140,7 +199,7 @@ public class GeoStatsService {
                 }, args.toArray());
 
         List<Object> siteArgs = new ArrayList<>();
-        String siteWhere = where("s", Level.PROVINCE.siteColumn, Level.VILLE.siteColumn, Level.COMMUNE.siteColumn, p, v, c, siteArgs);
+        String siteWhere = siteWhere(f, siteArgs);
         String sKey = key("s." + child.siteColumn);
         jdbc.query("SELECT " + sKey + " AS k, COUNT(*) FROM sites s WHERE s.archived = false" + siteWhere + " GROUP BY " + sKey,
                 rs -> {
@@ -169,15 +228,55 @@ public class GeoStatsService {
 
         List<Crumb> crumbs = new ArrayList<>();
         crumbs.add(new Crumb("RDC", null, null, null));
-        if (p != null) crumbs.add(new Crumb(p, p, null, null));
-        if (v != null) crumbs.add(new Crumb(v, p, v, null));
-        if (c != null) crumbs.add(new Crumb(c, p, v, c));
-        String place = crumbs.get(crumbs.size() - 1).label();
+        if (f.province() != null) crumbs.add(new Crumb(f.province(), f.province(), null, null));
+        if (f.ville() != null) crumbs.add(new Crumb(f.ville(), f.province(), f.ville(), null));
+        if (f.commune() != null) crumbs.add(new Crumb(f.commune(), f.province(), f.ville(), f.commune()));
+        String place = crumbs.get(crumbs.size() - 1).label() + (f.quartier() != null ? " › " + f.quartier() : "");
 
-        return new GeoStats(p, v, c, child, place, crumbs, total, rows, months(householdWhere, args));
+        List<Quartier> allQuartiers = quartiers(householdWhere, args);
+        return new GeoStats(f.province(), f.ville(), f.commune(), child, place, crumbs, total, rows,
+                allQuartiers.subList(0, Math.min(quartiersMax, allQuartiers.size())), allQuartiers.size(),
+                months(householdWhere, args));
     }
 
-    /** Lignes du tableau au format CSV (séparateur « ; », lisible directement par Excel en français). */
+    // Classement de tous les quartiers du lieu (tous niveaux confondus), du plus grand nombre de
+    // foyers au plus petit ; « non renseigné » en dernier.
+    private List<Quartier> quartiers(String householdWhere, List<Object> args) {
+        String p = key("h.province"), v = key("h.ville"), c = key("h.commune"), q = key("h.quartier");
+        String keys = p + ", " + v + ", " + c + ", " + q;
+        Map<String, Object[]> byQuartier = new LinkedHashMap<>();
+        jdbc.query("SELECT " + keys + ", COUNT(*), SUM(CASE WHEN h.status = 'COMPLET' THEN 1 ELSE 0 END), MAX(h.created_at) "
+                        + "FROM households h WHERE h.archived = false" + householdWhere + " GROUP BY " + keys,
+                rs -> {
+                    Timestamp last = rs.getTimestamp(7);
+                    byQuartier.put(String.join("|", rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)),
+                            new Object[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                                    rs.getLong(5), rs.getLong(6), 0L, last == null ? null : last.toInstant()});
+                }, args.toArray());
+        jdbc.query("SELECT " + keys + ", COUNT(*) FROM household_members m JOIN households h ON h.id = m.household_id "
+                        + "WHERE h.archived = false" + householdWhere + " GROUP BY " + keys,
+                rs -> {
+                    Object[] o = byQuartier.get(String.join("|", rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                    if (o != null) {
+                        o[6] = rs.getLong(5);
+                    }
+                }, args.toArray());
+        List<Object[]> sorted = byQuartier.values().stream()
+                .sorted(Comparator.comparing((Object[] o) -> NON_RENSEIGNE.equals(o[3]))
+                        .thenComparing(Comparator.comparingLong((Object[] o) -> (long) o[4]).reversed())
+                        .thenComparing(Comparator.comparingLong((Object[] o) -> (long) o[6]).reversed())
+                        .thenComparing(o -> (String) o[3]))
+                .toList();
+        List<Quartier> result = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            Object[] o = sorted.get(i);
+            result.add(new Quartier(i + 1, (String) o[0], (String) o[1], (String) o[2], (String) o[3],
+                    (long) o[4], (long) o[5], (long) o[6], (Instant) o[7]));
+        }
+        return result;
+    }
+
+    /** Tableau des subdivisions au format CSV (séparateur « ; », lisible directement par Excel en français). */
     public String csv(GeoStats stats) {
         StringBuilder out = new StringBuilder("﻿");
         out.append(stats.childLevel().label).append(";Foyers;Fiches complètes;% complètes;Population;Hommes;Femmes;")
@@ -189,14 +288,33 @@ public class GeoStatsService {
         return out.toString();
     }
 
+    /** Classement complet des quartiers au format CSV. */
+    public String quartiersCsv(Criteria f) {
+        GeoStats stats = stats(f, Integer.MAX_VALUE);
+        StringBuilder out = new StringBuilder("﻿");
+        out.append("Rang;Province;Ville / territoire;Commune;Quartier;Foyers;Fiches complètes;% complètes;Population;")
+                .append("Taille moyenne du foyer;Dernier enregistrement\n");
+        for (Quartier q : stats.quartiers()) {
+            out.append(String.join(";", String.valueOf(q.rang()), csvText(q.province()), csvText(q.ville()),
+                    csvText(q.commune()), csvText(q.quartier()), String.valueOf(q.foyers()), String.valueOf(q.complets()),
+                    String.valueOf(q.pctComplets()), String.valueOf(q.population()), q.tailleTexte(),
+                    q.dernier() == null ? "" : q.dernier().atZone(DashboardService.ZONE).toLocalDate().toString())).append("\n");
+        }
+        return out.toString();
+    }
+
+    private static String csvText(String value) {
+        return value == null ? "" : value.replace(";", ",");
+    }
+
     private static String csvRow(Row r) {
-        return String.join(";", r.name().replace(";", ","), String.valueOf(r.foyers()), String.valueOf(r.complets()),
+        return String.join(";", csvText(r.name()), String.valueOf(r.foyers()), String.valueOf(r.complets()),
                 String.valueOf(r.pctComplets()), String.valueOf(r.population()), String.valueOf(r.hommes()),
                 String.valueOf(r.femmes()), String.format(Locale.FRANCE, "%.1f", r.tailleMoyenne()), String.valueOf(r.sites()),
                 r.dernier() == null ? "" : r.dernier().atZone(DashboardService.ZONE).toLocalDate().toString()) + "\n";
     }
 
-    // Enregistrements de foyers des 12 derniers mois (mois en cours compris) pour ce lieu.
+    // Enregistrements de foyers des 12 derniers mois (mois en cours compris), avec les filtres.
     private List<Month> months(String householdWhere, List<Object> args) {
         YearMonth current = YearMonth.now(DashboardService.ZONE);
         YearMonth first = current.minusMonths(11);
@@ -218,26 +336,45 @@ public class GeoStatsService {
                 .toList();
     }
 
+    /** Filtre SQL des foyers (alias h) pour ces critères ; les valeurs vont dans args. */
+    public static String householdWhere(Criteria f, List<Object> args) {
+        StringBuilder sql = new StringBuilder();
+        addFilter(sql, "h.province", f.province(), args);
+        addFilter(sql, "h.ville", f.ville(), args);
+        addFilter(sql, "h.commune", f.commune(), args);
+        addFilter(sql, "h.quartier", f.quartier(), args);
+        addIn(sql, "h.commune", f.zoneCommunes(), args);
+        addIn(sql, "h.quartier", f.zoneQuartiers(), args);
+        if ("complet".equals(f.statut())) {
+            sql.append(" AND h.status = 'COMPLET'");
+        } else if ("incomplet".equals(f.statut())) {
+            sql.append(" AND h.status <> 'COMPLET'");
+        }
+        if (f.dateFrom() != null) {
+            sql.append(" AND h.created_at >= ?");
+            args.add(Timestamp.from(f.dateFrom()));
+        }
+        if (f.dateTo() != null) {
+            sql.append(" AND h.created_at <= ?");
+            args.add(Timestamp.from(f.dateTo()));
+        }
+        return sql.toString();
+    }
+
+    // Fiches de repérage : lieu et zone (le statut et la période concernent les foyers).
+    private static String siteWhere(Criteria f, List<Object> args) {
+        StringBuilder sql = new StringBuilder();
+        addFilter(sql, "s.province", f.province(), args);
+        addFilter(sql, "s.ville", f.ville(), args);
+        addFilter(sql, "s.commune", f.commune(), args);
+        addFilter(sql, "s.quartier_groupement", f.quartier(), args);
+        addIn(sql, "s.commune", f.zoneCommunes(), args);
+        return sql.toString();
+    }
+
     // Nom de lieu comparable : majuscules, sans espaces autour ; vide → « (non renseigné) ».
     private static String key(String column) {
         return "COALESCE(NULLIF(UPPER(TRIM(" + column + ")), ''), '" + NON_RENSEIGNE + "')";
-    }
-
-    /** Filtre SQL sur l'adresse des foyers (alias h) pour ce lieu ; les valeurs vont dans args. */
-    public static String householdFilter(String province, String ville, String commune, List<Object> args) {
-        String p = clean(province);
-        String v = p == null ? null : clean(ville);
-        String c = v == null ? null : clean(commune);
-        return where("h", Level.PROVINCE.householdColumn, Level.VILLE.householdColumn, Level.COMMUNE.householdColumn, p, v, c, args);
-    }
-
-    private static String where(String alias, String provinceCol, String villeCol, String communeCol,
-                                String province, String ville, String commune, List<Object> args) {
-        StringBuilder sql = new StringBuilder();
-        addFilter(sql, alias + "." + provinceCol, province, args);
-        addFilter(sql, alias + "." + villeCol, ville, args);
-        addFilter(sql, alias + "." + communeCol, commune, args);
-        return sql.toString();
     }
 
     private static void addFilter(StringBuilder sql, String column, String value, List<Object> args) {
@@ -250,6 +387,15 @@ public class GeoStatsService {
             sql.append(" AND UPPER(TRIM(").append(column).append(")) = ?");
             args.add(value);
         }
+    }
+
+    private static void addIn(StringBuilder sql, String column, List<String> values, List<Object> args) {
+        if (values == null || values.isEmpty()) {
+            return;
+        }
+        sql.append(" AND UPPER(TRIM(").append(column).append(")) IN (")
+                .append(String.join(", ", values.stream().map(v -> "?").toList())).append(")");
+        args.addAll(values);
     }
 
     private static String clean(String value) {

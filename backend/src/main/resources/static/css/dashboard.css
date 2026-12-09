@@ -3656,3 +3656,63 @@ a.zone-sites-count:hover {
   align-self: center;
   font-size: 0.8rem;
 }
+
+/* Statistiques : filtres de toute la page, collés en haut pendant le défilement. */
+.stats-filters {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  background: rgba(242, 244, 247, 0.96);
+  backdrop-filter: blur(4px);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 1.75rem;
+}
+.stats-filters-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.stats-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+.stats-filters .filter-select,
+.stats-filters .filter-date {
+  min-width: 105px;
+  max-width: 190px;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.stats-filters select:disabled {
+  opacity: 0.5;
+}
+.stats-filters-reset {
+  align-self: center;
+  font-size: 0.8rem;
+}
+.geo-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.geo-card-note {
+  margin: -6px 0 8px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+@media (max-width: 700px) {
+  .stats-filters {
+    position: static;
+    padding: 10px 1rem;
+  }
+}

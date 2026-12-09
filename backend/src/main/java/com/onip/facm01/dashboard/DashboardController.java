@@ -156,7 +156,9 @@ public class DashboardController {
     }
 
     // Page de la DIRECTION_GENERALE (accessible aussi aux autres rôles du tableau de bord) :
-    // total des ménages et de la population, et statistiques de population.
+    // statistiques par lieu, classement des quartiers, carte et population. Les filtres en haut de
+    // la page (zone, province, ville, commune, quartier, statut, période d'enregistrement)
+    // s'appliquent à toute la page, avec les mêmes règles que le tableau de bord.
     @GetMapping("/dashboard/stats")
     public String stats(
             @RequestParam(required = false) String sexe,
@@ -164,7 +166,6 @@ public class DashboardController {
             @RequestParam(required = false) String province,
             @RequestParam(required = false) String ville,
             @RequestParam(required = false) String commune,
-            // Filtres propres à la carte (comme sur le tableau de bord).
             @RequestParam(required = false) String quartier,
             @RequestParam(required = false) String statut,
             @RequestParam(required = false) UUID zoneId,
@@ -173,18 +174,27 @@ public class DashboardController {
             Authentication authentication,
             Model model) {
         addCurrentAgent(authentication, model);
-        // Répartition géographique : le lieu choisi (RDC, province, ville ou commune) et ses
-        // subdivisions ; la population ci-dessous porte sur le même lieu.
-        GeoStatsService.GeoStats geo = geoStatsService.stats(province, ville, commune);
+        Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
+        GeoStatsService.Criteria criteria = statsCriteria(province, ville, commune, quartier, statut, zone, dateFrom, dateTo);
+        GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
         model.addAttribute("geo", geo);
-        // Statistiques démographiques, filtrables par sexe et par âge (mineurs / majeurs).
-        model.addAttribute("demo", demographicsService.demographics(sexe, age, geo.province(), geo.ville(), geo.commune()));
-        // Carte des foyers et des sites du lieu choisi (la même que celle du tableau de bord). La
+        model.addAttribute("criteria", criteria);
+        // Nom du lieu dans les titres : la zone choisie, sinon le lieu (RDC, province, ville...).
+        model.addAttribute("placeLabel", zone != null ? zone.getName() : geo.place());
+        model.addAttribute("links", new StatsLinks(zone == null ? null : zone.getId().toString(), criteria.statut(),
+                dateFrom == null ? null : dateFrom.toString(), dateTo == null ? null : dateTo.toString()));
+        // Statistiques démographiques, filtrables en plus par sexe et par âge (mineurs / majeurs).
+        model.addAttribute("demo", demographicsService.demographics(sexe, age, criteria));
+        model.addAttribute("sexe", sexe);
+        model.addAttribute("age", age);
+        model.addAttribute("majorite", DemographicsService.MAJORITE);
+
+        // Carte des foyers et des sites (la même que celle du tableau de bord), mêmes filtres. La
         // Direction générale n'a pas accès aux fiches : points sans code ni nom du chef de foyer.
         boolean anonymous = agentRepository.findByUsername(authentication.getName())
                 .map(a -> a.getRole() == AgentRole.DIRECTION_GENERALE).orElse(true);
-        HouseholdFilter mapFilter = filter("", geo.province(), geo.ville(), geo.commune(),
-                quartier == null || quartier.isBlank() ? null : quartier, statut == null ? "" : statut, zoneId, dateFrom, dateTo);
+        HouseholdFilter mapFilter = filter("", criteria.province(), criteria.ville(), criteria.commune(),
+                criteria.quartier(), criteria.statut(), zone == null ? null : zone.getId(), dateFrom, dateTo);
         List<HouseholdService.MapPoint> points = householdService.mapPoints(mapFilter);
         if (anonymous) {
             points = points.stream()
@@ -192,42 +202,64 @@ public class DashboardController {
                     .toList();
         }
         model.addAttribute("mapPoints", points);
-        model.addAttribute("sitePoints", siteService.mapPoints(geo.province(), geo.ville(), geo.commune()));
-        model.addAttribute("zoomToPoints", geo.province() != null || zoneId != null || (quartier != null && !quartier.isBlank()));
+        model.addAttribute("sitePoints", siteService.mapPoints(criteria.province(), criteria.ville(), criteria.commune()));
+        model.addAttribute("zoomToPoints", criteria.province() != null);
         model.addAttribute("mapAnonymous", anonymous);
-        // Listes des filtres de la carte (valeurs présentes en base), comme sur le tableau de bord.
+
+        // Listes des filtres (valeurs présentes en base), comme sur le tableau de bord.
+        String p = criteria.province() == null ? "" : criteria.province();
+        String v = criteria.ville() == null ? "" : criteria.ville();
+        String c = criteria.commune() == null ? "" : criteria.commune();
         model.addAttribute("provinces", householdService.distinctProvinces());
-        model.addAttribute("villes", householdService.distinctVilles(geo.province() == null ? "" : geo.province(), ""));
-        model.addAttribute("communes", householdService.distinctCommunes(geo.province() == null ? "" : geo.province(), geo.ville() == null ? "" : geo.ville()));
-        model.addAttribute("quartiers", householdService.distinctQuartiers(geo.province() == null ? "" : geo.province(),
-                geo.ville() == null ? "" : geo.ville(), geo.commune() == null ? "" : geo.commune()));
+        model.addAttribute("villes", householdService.distinctVilles(p, ""));
+        model.addAttribute("communes", householdService.distinctCommunes(p, v));
+        model.addAttribute("quartiers", c.isEmpty() ? List.of() : householdService.distinctQuartiers(p, v, c));
         model.addAttribute("zones", zoneService.list());
-        model.addAttribute("quartier", quartier);
-        model.addAttribute("statut", statut);
-        model.addAttribute("zoneId", zoneId);
+        model.addAttribute("zoneId", zone == null ? null : zone.getId());
+        model.addAttribute("statut", criteria.statut());
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);
-        model.addAttribute("sexe", sexe);
-        model.addAttribute("age", age);
-        model.addAttribute("majorite", DemographicsService.MAJORITE);
-        model.addAttribute("total", householdRepository.count());
-        model.addAttribute("population", dashboardService.populationTotal());
+        model.addAttribute("filtered", zone != null || criteria.province() != null || !criteria.statut().isEmpty()
+                || dateFrom != null || dateTo != null);
         return "stats";
     }
 
-    // Tableau de la répartition géographique du lieu choisi, en CSV (Excel).
-    @GetMapping("/dashboard/stats/export.csv")
+    // Filtres de la page Statistiques ; une zone impose sa province et sa ville et limite à ses
+    // communes et quartiers (même règle que le tableau de bord).
+    private static GeoStatsService.Criteria statsCriteria(String province, String ville, String commune, String quartier,
+                                                          String statut, Zone zone, LocalDate dateFrom, LocalDate dateTo) {
+        if (zone != null) {
+            return GeoStatsService.Criteria.of(zone.getProvince(), zone.getVille(), null, null,
+                    zone.getCommunes(), zone.getQuartiers(), statut, toStartOfDay(dateFrom), toEndOfDay(dateTo));
+        }
+        return GeoStatsService.Criteria.of(province, ville, commune, quartier, null, null, statut,
+                toStartOfDay(dateFrom), toEndOfDay(dateTo));
+    }
+
+    // Tableau du lieu choisi (avec les filtres), ou classement des quartiers, en CSV (Excel).
+    @GetMapping({"/dashboard/stats/export.csv", "/dashboard/stats/quartiers.csv"})
     public ResponseEntity<byte[]> statsCsv(
+            jakarta.servlet.http.HttpServletRequest request,
             @RequestParam(required = false) String province,
             @RequestParam(required = false) String ville,
-            @RequestParam(required = false) String commune) {
-        GeoStatsService.GeoStats geo = geoStatsService.stats(province, ville, commune);
-        String name = "statistiques-" + geo.childLevel().plural.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", "-")
-                + "-" + geo.place().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-") + ".csv";
+            @RequestParam(required = false) String commune,
+            @RequestParam(required = false) String quartier,
+            @RequestParam(required = false) String statut,
+            @RequestParam(required = false) UUID zoneId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
+        Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
+        GeoStatsService.Criteria criteria = statsCriteria(province, ville, commune, quartier, statut, zone, dateFrom, dateTo);
+        boolean ranking = request.getRequestURI().endsWith("/quartiers.csv");
+        GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
+        String what = ranking ? "classement-quartiers" : "statistiques-" + geo.childLevel().plural;
+        String name = (what + "-" + geo.place()).toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".csv";
+        String body = ranking ? geoStatsService.quartiersCsv(criteria) : geoStatsService.csv(geo);
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"" + name + "\"")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-                .body(geoStatsService.csv(geo).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                .body(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @GetMapping("/dashboard/households/{id}")
