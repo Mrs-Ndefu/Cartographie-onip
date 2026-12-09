@@ -179,6 +179,10 @@ public class DashboardController {
         GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
         model.addAttribute("geo", geo);
         model.addAttribute("criteria", criteria);
+        // Total foyers et population : toujours toute la RDC, quels que soient les filtres.
+        long[] totals = geoStatsService.globalTotals();
+        model.addAttribute("totalFoyers", totals[0]);
+        model.addAttribute("totalPopulation", totals[1]);
         // Nom du lieu dans les titres : la zone choisie, sinon le lieu (RDC, province, ville...).
         model.addAttribute("placeLabel", zone != null ? zone.getName() : geo.place());
         model.addAttribute("links", new StatsLinks(zone == null ? null : zone.getId().toString(), criteria.statut(),

@@ -1,3 +1,19 @@
+// Nombres abrégés des grands blocs : 950 ; 1,2 K ; 25,4 K ; 1 M ; 1,2 M ; 100 M ; 1,5 Md.
+// Même règle que Nombres.compact() côté serveur (animation des grands chiffres).
+window.formatCompact = function (n) {
+  var units = [[1e9, 'Md'], [1e6, 'M'], [1e3, 'K']];
+  var a = Math.abs(n);
+  for (var i = 0; i < units.length; i++) {
+    if (a >= units[i][0]) {
+      var v = n / units[i][0];
+      v = Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+      if (i > 0 && Math.abs(v) >= 1000) return window.formatCompact((n < 0 ? -1 : 1) * units[i - 1][0]);
+      return String(v).replace('.', ',') + ' ' + units[i][1];
+    }
+  }
+  return Math.round(n).toLocaleString('fr-FR');
+};
+
 // Toasts succès/erreur (.agents-messages .alert) : disparaissent tout seuls après quelques
 // secondes au lieu de rester affichés indéfiniment dans la page. Exception : le message qui
 // contient le mot de passe généré automatiquement (cf. AgentAdminController#create) reste

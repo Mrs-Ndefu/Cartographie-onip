@@ -43,11 +43,11 @@
 
   <section class="hero-row">
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${total}" th:data-target="${total}">0</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(total)}" th:data-target="${total}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(total)} + ' foyers'">0</span>
       <span class="population-hero-label">Total foyers</span>
     </div>
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${population}" th:data-target="${population}">0</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(population)}" th:data-target="${population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(population)} + ' personnes'">0</span>
       <span class="population-hero-label">Population totale</span>
     </div>
   </section>
@@ -301,7 +301,7 @@
           if (start === null) start = timestamp;
           var progress = Math.min((timestamp - start) / duration, 1);
           var value = Math.round(easeOutCubic(progress) * target);
-          el.textContent = value.toLocaleString('fr-FR');
+          el.textContent = window.formatCompact ? window.formatCompact(value) : value.toLocaleString('fr-FR');
           if (progress < 1) {
             requestAnimationFrame(step);
           }

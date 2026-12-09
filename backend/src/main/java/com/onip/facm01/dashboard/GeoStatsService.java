@@ -157,6 +157,14 @@ public class GeoStatsService {
         this.jdbc = jdbc;
     }
 
+    /** Totaux de toute la RDC, sans filtre : foyers et personnes des foyers non retirés. */
+    public long[] globalTotals() {
+        Long foyers = jdbc.queryForObject("SELECT COUNT(*) FROM households h WHERE h.archived = false", Long.class);
+        Long personnes = jdbc.queryForObject("SELECT COUNT(*) FROM household_members m JOIN households h "
+                + "ON h.id = m.household_id WHERE h.archived = false", Long.class);
+        return new long[]{foyers == null ? 0 : foyers, personnes == null ? 0 : personnes};
+    }
+
     public GeoStats stats(String province, String ville, String commune) {
         return stats(Criteria.place(province, ville, commune), Integer.MAX_VALUE);
     }

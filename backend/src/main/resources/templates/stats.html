@@ -84,12 +84,13 @@
 
   <section class="hero-row">
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${geo.total.foyers}" th:data-target="${geo.total.foyers}">0</span>
-      <span class="population-hero-label" th:text="'Foyers — ' + ${placeLabel}">Foyers</span>
+      <!-- Totaux de toute la RDC : ne dépendent pas des filtres. -->
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(totalFoyers)}" th:data-target="${totalFoyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(totalFoyers)} + ' foyers'">0</span>
+      <span class="population-hero-label">Total foyers</span>
     </div>
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${geo.total.population}" th:data-target="${geo.total.population}">0</span>
-      <span class="population-hero-label" th:text="'Personnes recensées — ' + ${placeLabel}">Personnes recensées</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(totalPopulation)}" th:data-target="${totalPopulation}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(totalPopulation)} + ' personnes'">0</span>
+      <span class="population-hero-label">Population totale</span>
     </div>
   </section>
 
@@ -112,11 +113,13 @@
     </div>
 
     <div class="demo-tiles geo-tiles">
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.foyers)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.foyers)}">0</span><span class="stat-label">Foyers (selon les filtres)</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.population)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</span><span class="stat-label">Personnes recensées (selon les filtres)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
-      <div class="stat-card"><span class="stat-value" th:text="${geo.total.sites}">0</span><span class="stat-label">Fiches de repérage</span></div>
-      <div class="stat-card"><span class="stat-value" th:text="${geo.couverts()}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
-      <div class="stat-card"><span class="stat-value" th:text="${geo.quartiersTotal}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.sites)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.sites)}">0</span><span class="stat-label">Fiches de repérage</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.couverts())}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.couverts())}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.quartiersTotal)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.quartiersTotal)}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
     </div>
 
     <div class="geo-grid">
@@ -161,13 +164,13 @@
                 <a th:if="${geo.childLevel.name() == 'COMMUNE'}" th:href="${links.place(geo.province, geo.ville, r.name)}" th:text="${r.name}">GOMBE</a>
                 <a th:if="${geo.childLevel.name() == 'QUARTIER'}" th:href="${links.quartier(geo.province, geo.ville, geo.commune, r.name)}" th:text="${r.name}">QUARTIER</a>
               </td>
-              <td class="num" th:data-value="${r.foyers}" th:text="${r.foyers}">0</td>
-              <td class="num" th:data-value="${r.population}" th:text="${r.population}">0</td>
-              <td class="num" th:data-value="${r.hommes}" th:text="${r.hommes}">0</td>
-              <td class="num" th:data-value="${r.femmes}" th:text="${r.femmes}">0</td>
+              <td class="num" th:data-value="${r.foyers}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.foyers)}">0</td>
+              <td class="num" th:data-value="${r.population}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.population)}">0</td>
+              <td class="num" th:data-value="${r.hommes}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.hommes)}">0</td>
+              <td class="num" th:data-value="${r.femmes}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.femmes)}">0</td>
               <td class="num" th:data-value="${r.tailleMoyenne()}" th:text="${r.tailleTexte()}">0</td>
               <td class="num" th:data-value="${r.pctComplets()}" th:text="${r.foyers == 0} ? '—' : ${r.pctComplets()} + ' %'">0</td>
-              <td class="num" th:data-value="${r.sites}" th:text="${r.sites}">0</td>
+              <td class="num" th:data-value="${r.sites}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.sites)}">0</td>
               <td class="num" th:data-value="${r.dernier != null ? r.dernier.toEpochMilli() : 0}" th:text="${r.dernierTexte()}">—</td>
             </tr>
             <tr th:if="${geo.rows.isEmpty()}"><td colspan="9" class="geo-empty">Aucun enregistrement pour ces filtres.</td></tr>
@@ -175,13 +178,13 @@
           <tfoot th:unless="${geo.rows.isEmpty()}">
             <tr>
               <th th:text="'Total — ' + ${placeLabel}">Total</th>
-              <th class="num" th:text="${geo.total.foyers}">0</th>
-              <th class="num" th:text="${geo.total.population}">0</th>
-              <th class="num" th:text="${geo.total.hommes}">0</th>
-              <th class="num" th:text="${geo.total.femmes}">0</th>
+              <th class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.foyers)}">0</th>
+              <th class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</th>
+              <th class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.hommes)}">0</th>
+              <th class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.femmes)}">0</th>
               <th class="num" th:text="${geo.total.tailleTexte()}">0</th>
               <th class="num" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</th>
-              <th class="num" th:text="${geo.total.sites}">0</th>
+              <th class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.sites)}">0</th>
               <th class="num" th:text="${geo.total.dernierTexte()}">—</th>
             </tr>
           </tfoot>
@@ -224,8 +227,8 @@
               <td th:text="${q.commune}">COMMUNE</td>
               <td th:text="${q.ville}">VILLE</td>
               <td th:text="${q.province}">PROVINCE</td>
-              <td class="num" th:data-value="${q.foyers}" th:text="${q.foyers}">0</td>
-              <td class="num" th:data-value="${q.population}" th:text="${q.population}">0</td>
+              <td class="num" th:data-value="${q.foyers}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(q.foyers)}">0</td>
+              <td class="num" th:data-value="${q.population}" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(q.population)}">0</td>
               <td class="num" th:data-value="${q.foyers == 0 ? 0 : 1.0 * q.population / q.foyers}" th:text="${q.tailleTexte()}">0</td>
               <td class="num" th:data-value="${q.pctComplets()}" th:text="${q.pctComplets()} + ' %'">0</td>
               <td class="num" th:data-value="${q.dernier != null ? q.dernier.toEpochMilli() : 0}" th:text="${q.dernierTexte()}">—</td>
@@ -283,23 +286,23 @@
 
     <div class="demo-tiles">
       <div class="stat-card">
-        <span class="stat-value" th:text="${demo.total}">0</span>
+        <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.total)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.total)}">0</span>
         <span class="stat-label">Personnes</span>
       </div>
       <div class="stat-card demo-hommes">
-        <span class="stat-value" th:text="${demo.hommes}">0</span>
+        <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.hommes)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.hommes)}">0</span>
         <span class="stat-label">Hommes</span>
       </div>
       <div class="stat-card demo-femmes">
-        <span class="stat-value" th:text="${demo.femmes}">0</span>
+        <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.femmes)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.femmes)}">0</span>
         <span class="stat-label">Femmes</span>
       </div>
       <div class="stat-card">
-        <span class="stat-value" th:text="${demo.mineurs}">0</span>
+        <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.mineurs)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.mineurs)}">0</span>
         <span class="stat-label">Mineurs</span>
       </div>
       <div class="stat-card">
-        <span class="stat-value" th:text="${demo.majeurs}">0</span>
+        <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.majeurs)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.majeurs)}">0</span>
         <span class="stat-label">Majeurs</span>
       </div>
     </div>
@@ -320,9 +323,9 @@
         <tbody>
           <tr th:each="g : ${demo.groups}">
             <td th:text="${g.label}">-</td>
-            <td th:text="${g.hommes}">0</td>
-            <td th:text="${g.femmes}">0</td>
-            <td class="cell-code" th:text="${g.total()}">0</td>
+            <td th:text="${T(com.onip.facm01.dashboard.Nombres).exact(g.hommes)}">0</td>
+            <td th:text="${T(com.onip.facm01.dashboard.Nombres).exact(g.femmes)}">0</td>
+            <td class="cell-code" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(g.total())}">0</td>
           </tr>
         </tbody>
       </table>
@@ -350,7 +353,8 @@
         function step(timestamp) {
           if (start === null) start = timestamp;
           var progress = Math.min((timestamp - start) / duration, 1);
-          el.textContent = Math.round(easeOutCubic(progress) * target).toLocaleString('fr-FR');
+          var v = Math.round(easeOutCubic(progress) * target);
+          el.textContent = window.formatCompact ? window.formatCompact(v) : v.toLocaleString('fr-FR');
           if (progress < 1) {
             requestAnimationFrame(step);
           }
@@ -376,7 +380,7 @@
     const geoRows = /*[[${geo.rows}]]*/ [];
     const geoMonths = /*[[${geo.months}]]*/ [];
     const BRAND = '#0f5fa8';
-    const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0 }, beginAtZero: true };
+    const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0, callback: function (v) { return window.formatCompact ? window.formatCompact(v) : v; } }, beginAtZero: true };
     const shown = geoRows.filter(function (r) { return r.foyers > 0; }).slice(0, 15);
     if (shown.length) {
       new Chart(document.getElementById('geo-chart'), {
@@ -487,7 +491,7 @@
           },
           scales: {
             x: { grid: { display: false }, ticks: { color: '#5b6673' } },
-            y: { beginAtZero: true, ticks: { precision: 0, color: '#5b6673' }, grid: { color: '#eef0f3' } }
+            y: { beginAtZero: true, ticks: { precision: 0, color: '#5b6673', callback: function (v) { return window.formatCompact ? window.formatCompact(v) : v; } }, grid: { color: '#eef0f3' } }
           }
         }
       });
