@@ -76,7 +76,10 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
         OutlinedTextField(
             value = uiState.username,
             onValueChange = viewModel::onUsernameChange,
-            label = { Text("Identifiant") },
+            // E-mail, ou matricule ONIP (ONIP-00012) pour qui n'a pas d'e-mail.
+            label = { Text("E-mail ou matricule") },
+            placeholder = { Text("agent@onip.cd ou ONIP-00012") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
         )

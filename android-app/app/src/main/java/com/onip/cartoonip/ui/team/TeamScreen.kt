@@ -203,7 +203,12 @@ private fun TeamAgentCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(agent.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(agent.username, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        // Personne sans e-mail : son identifiant est déjà son matricule.
+                        agent.username + (agent.matricule?.takeIf { it != agent.username }?.let { " · $it" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Text(
                     if (agent.active) "Actif" else "Bloqué",

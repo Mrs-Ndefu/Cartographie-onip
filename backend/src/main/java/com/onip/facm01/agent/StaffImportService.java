@@ -11,13 +11,17 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 // Import du fichier Excel (.xlsx) listant le personnel autorisé (colonne A : nom, colonne B :
-// email, colonne C : rôle — optionnelle) — déposé par un ADMIN dans "Gérer les agents". Chaque
+// e-mail — facultatif : beaucoup d'agents en province n'en ont pas, ils se connecteront avec leur
+// matricule —, colonne C : rôle — optionnelle) — déposé par un ADMIN dans "Gérer les agents". Chaque
 // import REMPLACE la liste précédente : le fichier est censé être la liste à jour, pas un ajout
 // au fur et à mesure.
 @Service
@@ -37,7 +41,7 @@ public class StaffImportService {
         List<StaffMember> parsed = parse(file);
         if (parsed.isEmpty()) {
             throw new IllegalArgumentException(
-                    "Aucune ligne valide trouvée (colonnes attendues : nom, email — première ligne ignorée si c'est un en-tête)");
+                    "Aucune ligne valide trouvée (colonnes attendues : nom, e-mail facultatif, rôle facultatif — première ligne ignorée si c'est un en-tête)");
         }
         // Remplace l'intégralité de la liste précédente par celle du fichier importé. Le flush
         // après deleteAll() est nécessaire : sans lui, Hibernate peut exécuter les INSERT avant
@@ -52,6 +56,7 @@ public class StaffImportService {
 
     private List<StaffMember> parse(MultipartFile file) {
         List<StaffMember> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         Instant now = Instant.now();
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -60,22 +65,25 @@ public class StaffImportService {
                 // une adresse mail valide — on l'ignore dans ce cas, sinon on la traite comme une
                 // ligne de données (fichier sans en-tête).
                 String fullName = cellText(row, 0);
-                String email = cellText(row, 1);
+                String email = Identifiers.normalize(cellText(row, 1));
                 String roleText = cellText(row, 2);
-                if (fullName.isBlank() && email.isBlank()) {
+                // Ligne vide, ou en-tête (« Nom », « Nom complet »...) d'un fichier sans e-mails.
+                if (fullName.isBlank() || (row.getRowNum() == 0 && fullName.toLowerCase().startsWith("nom"))) {
                     continue;
                 }
-                if (row.getRowNum() == 0 && !looksLikeEmail(email)) {
+                // En-tête (« Email »), e-mail mal formé, ou personne déjà vue (même e-mail, ou même
+                // nom pour une personne sans e-mail) : ligne ignorée.
+                if (!email.isEmpty() && !Identifiers.isEmail(email)) {
                     continue;
                 }
-                if (!looksLikeEmail(email) || fullName.isBlank()) {
+                if (!seen.add(email.isEmpty() ? "nom:" + fullName.trim().toLowerCase() : email)) {
                     continue;
                 }
                 // Rôle non reconnu (colonne absente, vide, ou texte libre type intitulé de poste
                 // qui ne correspond à aucun rôle de l'application) : on l'ignore plutôt que de
                 // rejeter la ligne — c'est une aide à la saisie, pas une contrainte.
                 AgentRole role = parseRole(roleText);
-                result.add(new StaffMember(UUID.randomUUID(), email.trim().toLowerCase(), fullName.trim(), role, now));
+                result.add(new StaffMember(UUID.randomUUID(), email.isEmpty() ? null : email, fullName.trim(), role, now));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Impossible de lire le fichier Excel", e);
@@ -92,15 +100,11 @@ public class StaffImportService {
         }
         String text = switch (cell.getCellType()) {
             case STRING -> cell.getStringCellValue();
-            case NUMERIC -> String.valueOf(cell.getNumericCellValue());
+            case NUMERIC -> new BigDecimal(cell.getNumericCellValue()).toPlainString();
             case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
             default -> cell.toString();
         };
         return text.trim();
-    }
-
-    private static boolean looksLikeEmail(String value) {
-        return value != null && value.contains("@") && value.contains(".");
     }
 
     // Accepte le nom exact du rôle (ex. "SUPERVISEUR", insensible à la casse) ou son libellé

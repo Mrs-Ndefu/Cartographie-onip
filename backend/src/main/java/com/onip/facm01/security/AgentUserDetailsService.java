@@ -23,7 +23,8 @@ public class AgentUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Agent agent = agentRepository.findByUsername(username)
+        // Matricule, e-mail ou numéro de téléphone, saisi sous n'importe quelle forme (cf. Identifiers).
+        Agent agent = agentRepository.findByLogin(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Agent introuvable : " + username));
 
         return User.withUsername(agent.getUsername())

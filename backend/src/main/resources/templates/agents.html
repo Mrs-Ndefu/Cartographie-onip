@@ -44,12 +44,12 @@
         <div>
           <h2>Personnel importé</h2>
           <span class="table-card-count"
-                th:text="${staffCount} + ' personne(s) — seuls un nom et un email de cette liste peuvent créer un compte.'">0 personne(s)</span>
+                th:text="${staffCount} + ' personne(s) — seuls les noms (et e-mails, s’ils en ont) de cette liste peuvent créer un compte.'">0 personne(s)</span>
         </div>
       </div>
       <form th:action="@{/dashboard/agents/import-staff}" method="post" enctype="multipart/form-data" class="agents-create-form">
         <label class="agents-field">
-          <span>Fichier Excel (.xlsx — colonnes : nom, email, rôle [optionnel])</span>
+          <span>Fichier Excel (.xlsx — colonnes : nom, e-mail [facultatif], rôle [facultatif])</span>
           <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required>
         </label>
         <button type="submit" class="btn btn-primary btn-sm agents-create-btn">Importer (remplace la liste actuelle)</button>
@@ -70,7 +70,7 @@
       <div class="table-card-header">
         <div>
           <h2>Créer un compte</h2>
-          <span class="table-card-count">L'adresse mail sert de nom d'utilisateur. Le mot de passe se remplit automatiquement, modifiable si besoin.</span>
+          <span class="table-card-count">Chaque compte reçoit un matricule ONIP. On se connecte avec son e-mail ou son matricule : laissez l'e-mail vide pour une personne qui n'en a pas. Le mot de passe se remplit automatiquement, modifiable si besoin.</span>
         </div>
       </div>
       <form th:action="@{/dashboard/agents}" method="post" class="agents-create-form" id="create-agent-form">
@@ -92,10 +92,10 @@
           </div>
         </label>
         <label class="agents-field combo-field">
-          <span>Adresse mail</span>
+          <span>E-mail (facultatif)</span>
           <div class="combo" data-combo-field="email">
             <input type="email" name="username" id="create-username" class="form-control form-control-sm"
-                   autocomplete="off" placeholder="agent@onip.local" required>
+                   autocomplete="off" placeholder="vide = connexion par matricule">
             <div class="combo-menu" hidden></div>
           </div>
         </label>
@@ -129,7 +129,7 @@
               <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
             <input type="search" name="search" class="table-search-input"
-                   placeholder="Nom ou adresse mail…" th:value="${search}">
+                   placeholder="Nom, e-mail ou matricule…" th:value="${search}">
           </div>
         </form>
       </div>
@@ -154,6 +154,7 @@
                   <span>
                     <span class="agent-name" th:text="${a.fullName}">Nom</span>
                     <span class="agent-email" th:text="${a.username}">email</span>
+                    <span th:if="${a.matricule != null and a.matricule != a.username}" class="agent-matricule" th:text="${a.matricule}">ONIP-00001</span>
                   </span>
                 </div>
               </td>
@@ -236,6 +237,13 @@
                     <p th:if="${a.generatedPassword == null}" class="agent-generated-password agent-muted">
                       Mot de passe inconnu (modifié par la personne elle-même).
                     </p>
+                    <!-- E-mail de connexion (vide = connexion par matricule uniquement). -->
+                    <form th:action="@{/dashboard/agents/{id}/username(id=${a.id})}" method="post" class="agents-inline-form">
+                      <input type="email" name="username" class="form-control form-control-sm"
+                             th:value="${a.username != a.matricule} ? ${a.username} : ''"
+                             placeholder="vide = matricule seul" aria-label="E-mail">
+                      <button type="submit" class="btn btn-sm btn-outline-primary">Changer l'e-mail</button>
+                    </form>
                     <form th:action="@{/dashboard/agents/{id}/role(id=${a.id})}" method="post" class="agents-inline-form">
                       <select name="role" class="form-select form-select-sm" aria-label="Rôle">
                         <option th:each="r : ${roles}" th:value="${r}" th:text="${r.label()}" th:selected="${r == a.role}">Rôle</option>

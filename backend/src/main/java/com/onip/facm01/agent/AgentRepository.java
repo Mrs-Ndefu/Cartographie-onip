@@ -20,6 +20,30 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
 
     boolean existsByUsername(String username);
 
+    // Connexion / création par e-mail (cf. Identifiers) : sans tenir compte de la casse, les
+    // anciens comptes ayant pu être créés avec des majuscules.
+    Optional<Agent> findFirstByUsernameIgnoreCase(String username);
+
+    boolean existsByUsernameIgnoreCase(String username);
+
+    boolean existsByFullNameIgnoreCase(String fullName);
+
+    Optional<Agent> findFirstByMatriculeIgnoreCase(String matricule);
+
+    @Query("SELECT MAX(a.matricule) FROM Agent a WHERE a.matricule LIKE 'ONIP-%'")
+    Optional<String> maxMatricule();
+
+    List<Agent> findByMatriculeIsNullOrderByCreatedAtAsc();
+
+    /** Compte désigné par ce qu'une personne tape pour se connecter : matricule ou e-mail. */
+    default Optional<Agent> findByLogin(String raw) {
+        String matricule = Identifiers.matricule(raw);
+        if (matricule != null) {
+            return findFirstByMatriculeIgnoreCase(matricule);
+        }
+        return findFirstByUsernameIgnoreCase(Identifiers.normalize(raw));
+    }
+
     List<Agent> findByZone_Id(UUID zoneId);
 
     // Superviseurs encadrant cette zone (cf. Agent.supervisedZones).
@@ -51,6 +75,7 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
             WHERE :search = ''
                OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%'))
             """)
     Page<Agent> search(@Param("search") String search, Pageable pageable);
 
@@ -59,7 +84,8 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
             WHERE a.superviseur.id = :superviseurId
               AND (:search = ''
                    OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%')))
+                   OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
     Page<Agent> searchBySuperviseur(@Param("superviseurId") UUID superviseurId, @Param("search") String search, Pageable pageable);
 
@@ -83,7 +109,8 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
                    OR (a.role = com.onip.facm01.agent.AgentRole.AGENT AND a.superviseur IS NULL))
               AND (:search = ''
                    OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%')))
+                   OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
     Page<Agent> searchByTeamOf(@Param("superviseurId") UUID superviseurId, @Param("search") String search, Pageable pageable);
 }

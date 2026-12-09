@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,9 +23,6 @@ public class AgentService {
     private static final Set<String> DISPLAYABLE_PHOTO_TYPES =
             Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
 
-    // Format simple mais suffisant pour rejeter les noms d'utilisateur qui ne ressemblent pas
-    // à une adresse mail (le nom d'utilisateur EST l'adresse mail de l'agent, pas un pseudo).
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final AgentRepository agentRepository;
     private final StaffMemberRepository staffMemberRepository;
@@ -47,15 +43,21 @@ public class AgentService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    // Identifiant = adresse e-mail (cf. Identifiers) ; sans e-mail (fréquent en province), le
+    // compte se connecte avec son matricule, qui lui sert alors aussi de nom d'utilisateur.
     public Agent createAgent(String username, String rawPassword, String fullName, AgentRole role) {
-        if (!EMAIL_PATTERN.matcher(username).matches()) {
-            throw new IllegalArgumentException("Le nom d'utilisateur doit être une adresse mail valide");
+        username = Identifiers.normalize(username);
+        if (!username.isEmpty() && !Identifiers.isEmail(username)) {
+            throw new IllegalArgumentException("L'adresse e-mail n'est pas valide (laissez le champ vide pour une personne sans e-mail : elle se connectera avec son matricule)");
         }
-        if (agentRepository.existsByUsername(username)) {
-            throw new IllegalArgumentException("Un agent avec ce nom d'utilisateur existe déjà");
+        if (!username.isEmpty() && agentRepository.existsByUsernameIgnoreCase(username)) {
+            throw new IllegalArgumentException("Un compte avec cet e-mail existe déjà");
         }
-        Agent agent = new Agent(UUID.randomUUID(), username, passwordEncoder.encode(rawPassword), fullName, role);
+        String matricule = nextMatricule();
+        Agent agent = new Agent(UUID.randomUUID(), username.isEmpty() ? matricule : username,
+                passwordEncoder.encode(rawPassword), fullName, role);
         agent.setGeneratedPassword(rawPassword);
+        agent.setMatricule(matricule);
         return agentRepository.save(agent);
     }
 
@@ -74,7 +76,11 @@ public class AgentService {
         int created = 0;
         int skipped = 0;
         for (StaffMember staff : staffMemberRepository.findAll()) {
-            if (agentRepository.existsByUsername(staff.getEmail())) {
+            // Personne sans e-mail : déjà pourvue d'un compte si un compte porte son nom.
+            boolean exists = staff.getEmail() == null || staff.getEmail().isBlank()
+                    ? agentRepository.existsByFullNameIgnoreCase(staff.getFullName().trim())
+                    : agentRepository.existsByUsernameIgnoreCase(Identifiers.normalize(staff.getEmail()));
+            if (exists) {
                 skipped++;
                 continue;
             }
@@ -83,7 +89,7 @@ public class AgentService {
                 createAgent(staff.getEmail(), PasswordGenerator.generate(), staff.getFullName(), role);
                 created++;
             } catch (IllegalArgumentException e) {
-                // Email mal formé dans le fichier Excel, par exemple : on ignore cette ligne
+                // Identifiant mal formé dans le fichier Excel, par exemple : on ignore cette ligne
                 // plutôt que de faire échouer tout le lot.
                 skipped++;
             }
@@ -97,13 +103,20 @@ public class AgentService {
     // fichier n'a encore été importé (liste vide), la vérification est ignorée — la fonctionnalité
     // n'est tout simplement pas encore activée.
     public Agent createAgentFromStaffList(String username, String rawPassword, String fullName, AgentRole role) {
+        username = Identifiers.normalize(username);
         if (staffMemberRepository.count() > 0) {
-            boolean matches = staffMemberRepository.findByEmailIgnoreCase(username)
-                    .filter(s -> s.getFullName().trim().equalsIgnoreCase(fullName.trim()))
-                    .isPresent();
+            String email = username;
+            boolean matches = email.isEmpty()
+                    // Sans e-mail : une personne de la liste avec ce nom et sans e-mail.
+                    ? staffMemberRepository.findByFullNameIgnoreCase(fullName.trim()).stream()
+                            .anyMatch(s -> s.getEmail() == null || s.getEmail().isBlank())
+                    : staffMemberRepository.findByEmailIgnoreCase(email)
+                            .filter(s -> s.getFullName().trim().equalsIgnoreCase(fullName.trim()))
+                            .isPresent();
             if (!matches) {
                 throw new IllegalArgumentException(
-                        "Ce nom et cet email ne correspondent à aucun personnel importé. "
+                        (email.isEmpty() ? "Ce nom (sans e-mail) ne correspond" : "Ce nom et cet e-mail ne correspondent")
+                                + " à aucun personnel importé. "
                                 + "Vérifiez l'orthographe ou mettez à jour le fichier Excel.");
             }
         }
@@ -408,6 +421,43 @@ public class AgentService {
         }
         target.setActive(active);
         return agentRepository.save(target);
+    }
+
+    /** Matricule suivant : ONIP-00001, ONIP-00002... */
+    public synchronized String nextMatricule() {
+        int last = agentRepository.maxMatricule()
+                .map(m -> Integer.parseInt(m.substring("ONIP-".length())))
+                .orElse(0);
+        return Identifiers.format(last + 1);
+    }
+
+    /** Matricule pour les comptes qui n'en ont pas encore (comptes créés avant les matricules). */
+    @Transactional
+    public int backfillMatricules() {
+        List<Agent> missing = agentRepository.findByMatriculeIsNullOrderByCreatedAtAsc();
+        for (Agent agent : missing) {
+            agent.setMatricule(nextMatricule());
+            agentRepository.saveAndFlush(agent);
+        }
+        return missing.size();
+    }
+
+    // Nouvel e-mail de connexion (ex. une personne qui vient d'en créer un) ; vide = connexion par
+    // matricule uniquement. Le compte, ses fiches et ses affectations sont conservés.
+    @Transactional
+    public Agent changeUsername(UUID id, String rawUsername) {
+        Agent agent = getAgent(id);
+        String username = Identifiers.normalize(rawUsername);
+        if (username.isEmpty() || username.equalsIgnoreCase(agent.getMatricule())) {
+            username = agent.getMatricule();
+        } else if (!Identifiers.isEmail(username)) {
+            throw new IllegalArgumentException("L'adresse e-mail n'est pas valide (laissez vide pour une connexion par matricule)");
+        }
+        if (!username.equalsIgnoreCase(agent.getUsername()) && agentRepository.existsByUsernameIgnoreCase(username)) {
+            throw new IllegalArgumentException("Un compte avec cet e-mail existe déjà");
+        }
+        agent.setUsername(username);
+        return agentRepository.save(agent);
     }
 
     public Agent resetPassword(UUID id, String newPassword) {

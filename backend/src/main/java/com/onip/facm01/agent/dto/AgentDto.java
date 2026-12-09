@@ -12,6 +12,8 @@ import java.util.UUID;
 public record AgentDto(
         UUID id,
         String username,
+        // Matricule ONIP (ONIP-00012) : identifiant stable, utilisable aussi pour se connecter.
+        String matricule,
         String fullName,
         AgentRole role,
         boolean active,
@@ -67,6 +69,7 @@ public record AgentDto(
         return new AgentDto(
                 agent.getId(),
                 agent.getUsername(),
+                agent.getMatricule(),
                 agent.getFullName(),
                 agent.getRole(),
                 agent.isActive(),

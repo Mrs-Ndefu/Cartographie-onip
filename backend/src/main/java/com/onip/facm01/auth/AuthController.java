@@ -44,7 +44,7 @@ public class AuthController {
         } catch (DisabledException e) {
             // Compte bloqué : 403 (l'app affiche "compte bloqué"), mais seulement si le mot de passe
             // est le bon — sinon on ne révèle rien de plus qu'un mauvais identifiant.
-            boolean rightPassword = agentRepository.findByUsername(request.username())
+            boolean rightPassword = agentRepository.findByLogin(request.username())
                     .map(a -> passwordEncoder.matches(request.password(), a.getPasswordHash()))
                     .orElse(false);
             return ResponseEntity.status(rightPassword ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED).build();
@@ -52,7 +52,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        Agent agent = agentRepository.findByUsername(request.username())
+        Agent agent = agentRepository.findByLogin(request.username())
                 .orElseThrow(() -> new IllegalStateException("Agent introuvable après authentification"));
 
         String token = jwtService.generateToken(agent.getId(), agent.getUsername(), agent.getRole().name());

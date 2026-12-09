@@ -87,6 +87,9 @@ fun ProfileScreen(onBack: () -> Unit, onLogout: () -> Unit, viewModel: ProfileVi
                     (uiState.agent?.username ?: uiState.sessionUsername)?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    uiState.agent?.matricule?.takeIf { it != uiState.agent?.username }?.let {
+                        Text("Matricule $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    }
                     uiState.agent?.role?.let { role ->
                         Text(
                             ROLE_LABELS[role] ?: role,

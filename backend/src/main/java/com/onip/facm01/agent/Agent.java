@@ -38,6 +38,11 @@ public class Agent {
     @Column(nullable = false, unique = true)
     private String username;
 
+    // Matricule ONIP (ONIP-00012) attribué automatiquement à la création : identifiant stable de
+    // la personne (même si elle change de numéro ou d'e-mail), utilisable aussi pour se connecter.
+    @Column(unique = true, length = 20)
+    private String matricule;
+
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
@@ -127,6 +132,19 @@ public class Agent {
 
     public String getUsername() {
         return username;
+    }
+
+    public String getMatricule() {
+        return matricule;
+    }
+
+    public void setMatricule(String matricule) {
+        this.matricule = matricule;
+    }
+
+    // Identifiant de connexion (e-mail ou téléphone, déjà normalisé — cf. AgentService.changeUsername).
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getPasswordHash() {

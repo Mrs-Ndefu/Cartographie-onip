@@ -3516,3 +3516,12 @@ a.zone-sites-count:hover {
   border-style: dashed;
   color: var(--ink-muted);
 }
+
+/* Matricule ONIP sous l'identifiant (tableau des comptes). */
+.agent-matricule {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--brand);
+  letter-spacing: 0.02em;
+}

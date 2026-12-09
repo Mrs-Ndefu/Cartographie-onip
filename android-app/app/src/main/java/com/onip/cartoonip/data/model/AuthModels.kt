@@ -11,6 +11,8 @@ data class LoginResponse(
 data class AgentDto(
     val id: String,
     val username: String,
+    // Matricule ONIP (ONIP-00012) : identifiant stable, utilisable aussi pour se connecter.
+    val matricule: String? = null,
     val fullName: String,
     val role: String,
     val active: Boolean,

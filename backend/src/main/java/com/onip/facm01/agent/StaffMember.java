@@ -22,9 +22,10 @@ public class StaffMember {
     @Id
     private UUID id;
 
-    // Comparé sans tenir compte de la casse (cf. StaffMemberRepository) — stocké tel quel pour
-    // l'affichage.
-    @Column(nullable = false, unique = true)
+    // Adresse e-mail de la personne — facultative : sans e-mail (fréquent en province), son
+    // compte se connecte avec son matricule. Comparée sans tenir compte de la casse (cf.
+    // StaffMemberRepository). Colonne rendue nullable au démarrage (cf. StaffEmailOptionalMigration).
+    @Column(unique = true)
     private String email;
 
     @Column(name = "full_name", nullable = false)

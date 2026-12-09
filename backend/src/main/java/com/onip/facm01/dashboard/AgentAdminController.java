@@ -117,7 +117,7 @@ public class AgentAdminController {
         model.addAttribute("staffSuggestions", staffMemberRepository.findAll().stream()
                 .map(s -> Map.of(
                         "fullName", s.getFullName(),
-                        "email", s.getEmail(),
+                        "email", s.getEmail() == null ? "" : s.getEmail(),
                         "role", s.getRole() == null ? "" : s.getRole().name(),
                         "roleLabel", s.getRole() == null ? "" : s.getRole().label()))
                 .toList());
@@ -132,7 +132,7 @@ public class AgentAdminController {
     // personne concernée, qui devra le changer à sa première connexion (cf. /dashboard/profile).
     @PostMapping
     public String create(
-            @RequestParam String username,
+            @RequestParam(required = false) String username,
             @RequestParam String fullName,
             @RequestParam AgentRole role,
             @RequestParam(required = false) String password,
@@ -155,7 +155,9 @@ public class AgentAdminController {
                 agentService.assignSupervisor(created.getId(), actor);
             }
             redirectAttributes.addFlashAttribute("success",
-                    "Agent \"" + username + "\" créé. Mot de passe : " + password
+                    "Compte de " + created.getFullName() + " créé — matricule " + created.getMatricule()
+                            + (created.getUsername().equals(created.getMatricule()) ? " (connexion par matricule)" : ", e-mail " + created.getUsername())
+                            + ". Mot de passe : " + password
                             + " — à communiquer à la personne concernée (il ne sera plus affiché).");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
@@ -209,6 +211,28 @@ public class AgentAdminController {
             agentService.setActive(id, active);
             redirectAttributes.addFlashAttribute("success",
                     (active ? "Agent réactivé : " : "Agent désactivé : ") + target.getUsername());
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/agents";
+    }
+
+    @PostMapping("/{id}/username")
+    public String changeUsername(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String username,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        try {
+            Agent target = agentService.getAgent(id);
+            requireCanManage(authentication, target);
+            if (target.getUsername().equals(authentication.getName())) {
+                throw new IllegalArgumentException("Vous ne pouvez pas changer votre propre identifiant ici.");
+            }
+            Agent saved = agentService.changeUsername(id, username);
+            redirectAttributes.addFlashAttribute("success", saved.getUsername().equals(saved.getMatricule())
+                    ? saved.getFullName() + " se connecte maintenant avec son matricule " + saved.getMatricule()
+                    : "E-mail de " + saved.getFullName() + " : " + saved.getUsername());
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
