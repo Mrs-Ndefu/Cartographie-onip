@@ -134,11 +134,14 @@ public class AgentAdminController {
     public String create(
             @RequestParam(required = false) String username,
             @RequestParam String fullName,
-            @RequestParam AgentRole role,
+            @RequestParam(required = false) AgentRole role,
             @RequestParam(required = false) String password,
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
         try {
+            if (role == null) {
+                throw new IllegalArgumentException("Choisissez le rôle du compte.");
+            }
             requireCanManage(authentication, role);
             if (password == null || password.isBlank()) {
                 password = PasswordGenerator.generate();

@@ -49,7 +49,7 @@
       </div>
       <form th:action="@{/dashboard/agents/import-staff}" method="post" enctype="multipart/form-data" class="agents-create-form">
         <label class="agents-field">
-          <span>Fichier Excel (.xlsx — colonnes : nom, e-mail [facultatif], rôle [facultatif])</span>
+          <span>Fichier Excel (.xlsx — colonnes : nom, e-mail [facultatif], rôle [obligatoire])</span>
           <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required>
         </label>
         <button type="submit" class="btn btn-primary btn-sm agents-create-btn">Importer (remplace la liste actuelle)</button>
@@ -107,8 +107,9 @@
           </span>
         </label>
         <label class="agents-field">
-          <span>Rôle</span>
-          <select name="role" id="create-role" class="form-select form-select-sm">
+          <span>Rôle *</span>
+          <select name="role" id="create-role" class="form-select form-select-sm" required>
+            <option value="" selected disabled>— Choisir un rôle —</option>
             <option th:each="r : ${roles}" th:value="${r}" th:text="${r.label()}">Rôle</option>
           </select>
         </label>

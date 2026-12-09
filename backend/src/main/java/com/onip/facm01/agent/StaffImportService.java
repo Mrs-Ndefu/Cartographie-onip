@@ -12,16 +12,20 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 // Import du fichier Excel (.xlsx) listant le personnel autorisé (colonne A : nom, colonne B :
 // e-mail — facultatif : beaucoup d'agents en province n'en ont pas, ils se connecteront avec leur
-// matricule —, colonne C : rôle — optionnelle) — déposé par un ADMIN dans "Gérer les agents". Chaque
+// matricule —, colonne C : rôle — obligatoire) — déposé par un ADMIN dans "Gérer les agents". Chaque
 // import REMPLACE la liste précédente : le fichier est censé être la liste à jour, pas un ajout
 // au fur et à mesure.
 @Service
@@ -41,7 +45,7 @@ public class StaffImportService {
         List<StaffMember> parsed = parse(file);
         if (parsed.isEmpty()) {
             throw new IllegalArgumentException(
-                    "Aucune ligne valide trouvée (colonnes attendues : nom, e-mail facultatif, rôle facultatif — première ligne ignorée si c'est un en-tête)");
+                    "Aucune ligne valide trouvée (colonnes attendues : nom, e-mail facultatif, rôle obligatoire — première ligne ignorée si c'est un en-tête)");
         }
         // Remplace l'intégralité de la liste précédente par celle du fichier importé. Le flush
         // après deleteAll() est nécessaire : sans lui, Hibernate peut exécuter les INSERT avant
@@ -56,6 +60,7 @@ public class StaffImportService {
 
     private List<StaffMember> parse(MultipartFile file) {
         List<StaffMember> result = new ArrayList<>();
+        List<String> missingRole = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         Instant now = Instant.now();
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
@@ -79,16 +84,26 @@ public class StaffImportService {
                 if (!seen.add(email.isEmpty() ? "nom:" + fullName.trim().toLowerCase() : email)) {
                     continue;
                 }
-                // Rôle non reconnu (colonne absente, vide, ou texte libre type intitulé de poste
-                // qui ne correspond à aucun rôle de l'application) : on l'ignore plutôt que de
-                // rejeter la ligne — c'est une aide à la saisie, pas une contrainte.
+                // Rôle obligatoire : une ligne sans rôle reconnu fait refuser tout l'import (avec la
+                // liste des lignes à corriger) plutôt que d'oublier quelqu'un sans le dire.
                 AgentRole role = parseRole(roleText);
+                if (role == null) {
+                    missingRole.add("ligne " + (row.getRowNum() + 1) + " (" + fullName.trim()
+                            + (roleText.isBlank() ? ", rôle vide" : ", rôle « " + roleText + " » inconnu") + ")");
+                    continue;
+                }
                 result.add(new StaffMember(UUID.randomUUID(), email.isEmpty() ? null : email, fullName.trim(), role, now));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Impossible de lire le fichier Excel", e);
         } catch (Exception e) {
             throw new IllegalArgumentException("Fichier Excel invalide ou illisible : " + e.getMessage());
+        }
+        if (!missingRole.isEmpty()) {
+            throw new IllegalArgumentException("Le rôle est obligatoire (colonne C : "
+                    + Arrays.stream(AgentRole.values()).map(AgentRole::label).collect(Collectors.joining(", "))
+                    + "). À corriger : " + String.join(" ; ", missingRole.subList(0, Math.min(10, missingRole.size())))
+                    + (missingRole.size() > 10 ? " … (" + missingRole.size() + " lignes en tout)" : "") + ".");
         }
         return result;
     }
@@ -114,16 +129,26 @@ public class StaffImportService {
             return null;
         }
         String trimmed = text.trim();
+        String key = roleKey(trimmed);
         try {
             return AgentRole.valueOf(trimmed.toUpperCase().replace(' ', '_'));
         } catch (IllegalArgumentException ignored) {
             // Pas le nom exact de l'enum : on essaie le libellé affiché (ex. "Super admin").
         }
+        // Libellé affiché ou nom, sans tenir compte des accents, majuscules, apostrophes, tirets
+        // et espaces : « Chef d'équipe », « chef equipe », « CHEF_EQUIPE »...
         for (AgentRole candidate : AgentRole.values()) {
-            if (candidate.label().equalsIgnoreCase(trimmed)) {
+            if (roleKey(candidate.label()).equals(key) || roleKey(candidate.name()).equals(key)) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    private static String roleKey(String text) {
+        String noAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        String lower = noAccents.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        // « Chef d'équipe » → « chefdequipe », « chef equipe » → « chefequipe » : même rôle.
+        return lower.replace("chefde", "chef");
     }
 }
