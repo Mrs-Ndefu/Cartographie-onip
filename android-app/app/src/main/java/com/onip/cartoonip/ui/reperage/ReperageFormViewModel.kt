@@ -1,5 +1,9 @@
 package com.onip.cartoonip.ui.reperage
 
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
@@ -56,7 +60,9 @@ class ReperageFormViewModel : ViewModel() {
 
     private val locationHelper = LocationHelper(AppContainer.appContext)
 
-    private val _uiState = MutableStateFlow(SiteFormState())
+    // Nouvelle fiche : date d'évaluation pré-remplie avec la date du jour (modifiable), pour
+    // qu'aucune fiche ne parte sans date et éviter les dates mal tapées (cf. normalizeIsoDate).
+    private val _uiState = MutableStateFlow(SiteFormState(answers = mapOf(DATE_EVALUATION to LocalDate.now().format(DISPLAY_DATE))))
     val uiState: StateFlow<SiteFormState> = _uiState.asStateFlow()
 
     val sections: List<QSection> = SiteQuestionnaire.sections(AppContainer.appContext)
@@ -128,7 +134,10 @@ class ReperageFormViewModel : ViewModel() {
             nomSite = site.nomSite,
             numeroTelephone = site.numeroTelephone,
             serieTelephoneGps = site.serieTelephoneGps,
-            answers = site.questionnaire.orEmpty() + SiteQuestionnaire.boundAnswers(site),
+            answers = (site.questionnaire.orEmpty() + SiteQuestionnaire.boundAnswers(site)).let { a ->
+                // Stockée AAAA-MM-JJ (format du serveur), affichée JJ-MM-AAAA dans le formulaire.
+                a[DATE_EVALUATION]?.let { iso -> a + (DATE_EVALUATION to isoToDisplay(iso)) } ?: a
+            },
         )
         // Fiche d'un site absent de la liste de la zone : on la rouvre en saisie libre.
         if (restrictToZoneSites && site.nomSite.isNotBlank()
@@ -224,7 +233,12 @@ class ReperageFormViewModel : ViewModel() {
             )
             // Enregistrée sur l'appareil, en attente : l'envoi au serveur se fait depuis l'accueil
             // ou la liste, après saisie du mot de passe (cf. SecureSync).
-            AppContainer.siteStore.upsert(SiteQuestionnaire.applyBound(base, state.answers))
+            // Date d'évaluation remise au format AAAA-MM-JJ (tapée jour en premier, elle est
+            // retournée) ; vide ou impossible : jour de création de la fiche.
+            val createdDay = runCatching { Instant.parse(base.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }
+                .getOrDefault(LocalDate.now())
+            val answers = state.answers + (DATE_EVALUATION to normalizeIsoDate(state.answers[DATE_EVALUATION], createdDay))
+            AppContainer.siteStore.upsert(SiteQuestionnaire.applyBound(base, answers))
 
             update { copy(saving = false) }
             onDone()
@@ -236,17 +250,30 @@ class ReperageFormViewModel : ViewModel() {
     }
 }
 
-/** Formate une saisie de chiffres en AAAA-MM-JJ au fil de la frappe (ajoute les "-" tout seul) —
- * même principe que formatDateDigits (CaptureScreen) mais au format ISO attendu par le backend. */
-fun formatIsoDateDigits(raw: String): String {
-    val digits = raw.filter { it.isDigit() }.take(8)
-    return buildString {
-        digits.forEachIndexed { index, c ->
-            if (index == 4 || index == 6) append('-')
-            append(c)
-        }
-    }
+private const val DATE_EVALUATION = "dateEvaluation"
+private val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
+
+/** AAAA-MM-JJ (valeur enregistrée) → JJ-MM-AAAA (saisie) ; une valeur illisible est laissée telle quelle. */
+fun isoToDisplay(iso: String): String = runCatching { LocalDate.parse(iso).format(DISPLAY_DATE) }.getOrDefault(iso)
+
+/**
+ * Date saisie → AAAA-MM-JJ valide. Même lecture que le serveur (DateSaisie) : AAAA-MM-JJ gardée,
+ * sinon les 8 chiffres relus jour-mois-année (09122026 tapé dans le champ donne "0912-20-26" →
+ * 2026-12-09), puis année-mois-jour ; années 2000 à 2100 seulement. Rien d'exploitable : [fallback].
+ */
+fun normalizeIsoDate(raw: String?, fallback: LocalDate): String {
+    fun plausible(d: LocalDate?) = d?.takeIf { it.year in 2000..2100 }
+    fun tryParse(v: String, pattern: String?): LocalDate? = runCatching {
+        if (pattern == null) LocalDate.parse(v)
+        else LocalDate.parse(v, DateTimeFormatter.ofPattern(pattern).withResolverStyle(ResolverStyle.STRICT))
+    }.getOrNull()
+    val v = raw?.trim().orEmpty()
+    val digits = v.filter { it.isDigit() }
+    val date = plausible(tryParse(v, null))
+        ?: digits.takeIf { it.length == 8 }?.let { plausible(tryParse(it, "ddMMuuuu")) ?: plausible(tryParse(it, "uuuuMMdd")) }
+    return (date ?: fallback).toString()
 }
+
 
 internal fun String.filterDigits(): String = filter { it.isDigit() }.take(9)
 internal fun String.filterDecimal(): String {

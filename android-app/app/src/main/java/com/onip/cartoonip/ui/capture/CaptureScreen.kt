@@ -255,7 +255,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         // laisser là où l'utilisateur tape.
                         value = TextFieldValue(uiState.chefDateNaissance, TextRange(uiState.chefDateNaissance.length)),
                         onValueChange = { viewModel.onChefDateNaissanceChange(it.text) },
-                        label = { Text("Date de naissance (JJ/MM/AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                        label = { Text("Date de naissance (JJ-MM-AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     )
                     SexeSelector(value = uiState.chefSexe, onChange = viewModel::onChefSexeChange)
@@ -704,7 +704,7 @@ private fun MembersSection(
                             OutlinedTextField(
                                 value = TextFieldValue(member.dateNaissance, TextRange(member.dateNaissance.length)),
                                 onValueChange = { onDateNaissanceChange(member.key, it.text) },
-                                label = { Text("Date de naissance (JJ/MM/AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                                label = { Text("Date de naissance (JJ-MM-AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                             )
                             SexeSelector(value = member.sexe, onChange = { onSexeChange(member.key, it) })

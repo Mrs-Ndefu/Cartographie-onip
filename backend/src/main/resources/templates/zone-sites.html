@@ -129,7 +129,14 @@
               <th>Commune</th>
               <th>Quartier</th>
               <th>Zone</th>
+              <!-- Colonnes reprises de la fiche de repérage une fois le site visité (cf.
+                   ZoneSiteService.fiches) : mêmes informations que la page Repérage. -->
+              <th>Type</th>
+              <th>Avis</th>
               <th>Statut</th>
+              <th>Agent</th>
+              <th>Évalué le</th>
+              <th>GPS</th>
               <th class="col-actions" th:if="${canManage}">Actions</th>
             </tr>
           </thead>
@@ -152,11 +159,30 @@
               </td>
               <!-- Visité = une fiche de repérage (non retirée) porte ce nom de site ; complet si tous
                    ses champs obligatoires sont renseignés. -->
+              <th:block th:with="f=${fiches[s.id]}">
+              <td th:text="${f != null and f.typeSite != null ? f.typeSite.name() : '-'}">-</td>
               <td>
-                <span th:if="${visitStatus[s.id] == true}" class="status-badge status-complet">Visité complet</span>
-                <span th:if="${visitStatus[s.id] == false}" class="status-badge status-incomplet">Visité incomplet</span>
-                <span th:if="${visitStatus[s.id] == null}" class="status-badge status-a-visiter">À visiter</span>
+                <span th:if="${f != null and f.avisGlobal != null and f.avisGlobal.name() == 'FAVORABLE'}" class="status-badge status-complet">Favorable</span>
+                <span th:if="${f != null and f.avisGlobal != null and f.avisGlobal.name() == 'FAVORABLE_SOUS_RESERVE'}" class="status-badge status-incomplet">Sous réserve</span>
+                <span th:if="${f != null and f.avisGlobal != null and f.avisGlobal.name() == 'DEFAVORABLE'}" class="status-badge status-a-verifier">Défavorable</span>
+                <span th:if="${f == null or f.avisGlobal == null}" class="agent-muted">—</span>
               </td>
+              <td>
+                <span th:if="${f == null}" class="status-badge status-a-visiter">À visiter</span>
+                <th:block th:if="${f != null}">
+                  <span th:if="${f.visiteComplete()}" class="status-badge status-complet">Visité complet</span>
+                  <span th:unless="${f.visiteComplete()}" class="status-badge status-incomplet"
+                        th:title="'Manque : ' + ${#strings.listJoin(f.champsManquants, ', ')}">Visité incomplet</span>
+                  <span th:if="${f.validation.name() == 'VALIDE'}" class="status-badge status-complet status-badge-sm">Validée</span>
+                  <span th:if="${f.validation.name() == 'REJETE'}" class="status-badge status-a-verifier status-badge-sm">Rejetée</span>
+                  <a th:href="@{/dashboard/sites/{id}(id=${f.id})}" class="zone-site-fiche-link">Voir la fiche</a>
+                </th:block>
+              </td>
+              <td th:text="${f != null ? (f.agentUsername ?: '-') : '-'}">-</td>
+              <td class="cell-date" th:text="${f != null and f.dateEvaluation != null ? #temporals.format(f.dateEvaluation, 'dd-MM-yyyy') : '-'}">-</td>
+              <td th:text="${f != null and f.latitude != null ? (f.gpsPrecision != null ? '±' + T(java.lang.Math).ceil(f.gpsPrecision).intValue() + ' m' : 'oui') : '-'}"
+                  th:classappend="${f != null and f.gpsPrecision != null and f.gpsPrecision > 3} ? 'gps-cell-imprecis'">-</td>
+              </th:block>
               <td class="col-actions" th:if="${canManage}">
                 <div class="d-flex gap-1 justify-content-end align-items-center">
                   <a th:href="@{/dashboard/zones/sites/{id}/edit(id=${s.id}, returnTo=${returnTo})}"
@@ -189,7 +215,7 @@
               </td>
             </tr>
             <tr th:if="${sites.isEmpty()}">
-              <td th:colspan="${canManage ? 10 : 9}" class="table-empty"
+              <td th:colspan="${canManage ? 15 : 14}" class="table-empty"
                   th:text="${totalCount == 0} ? 'Aucun site importé pour l\'instant.' : 'Aucun site pour ce filtre.'">Aucun site.</td>
             </tr>
           </tbody>

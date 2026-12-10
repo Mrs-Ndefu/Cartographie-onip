@@ -13,7 +13,7 @@
     },
     {
      "id": "dateEvaluation",
-     "label": "Date de la visite",
+     "label": "Date d'évaluation (jour de la visite)",
      "type": "date",
      "bound": true
     },

@@ -419,12 +419,13 @@ class CaptureViewModel : ViewModel() {
     }
 }
 
-/** Formate une saisie de chiffres en JJ/MM/AAAA au fil de la frappe (ajoute les "/" tout seul). */
+/** Formate une saisie de chiffres en JJ-MM-AAAA au fil de la frappe (ajoute les "-" tout seul).
+ * Format de date unique de l'application (foyers et fiches de repérage). */
 fun formatDateDigits(raw: String): String {
     val digits = raw.filter { it.isDigit() }.take(8)
     return buildString {
         digits.forEachIndexed { index, c ->
-            if (index == 2 || index == 4) append('/')
+            if (index == 2 || index == 4) append('-')
             append(c)
         }
     }

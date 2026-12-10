@@ -9,6 +9,8 @@ import com.onip.facm01.site.ProprieteStatut;
 import com.onip.facm01.site.StabiliteSnel;
 import com.onip.facm01.site.TypeInfrastructure;
 import com.onip.facm01.site.TypeSite;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.onip.facm01.site.DateSaisie;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
@@ -63,7 +65,9 @@ public record SiteSyncItem(
         String motifDefavorable,
         String observationsParticulieres,
         String nomSignatureEnqueteur,
-        LocalDate dateEvaluation,
+        // Lecture tolérante (cf. DateSaisie) : une date tapée jour en premier ne fait plus
+        // rejeter toute la fiche.
+        @JsonDeserialize(using = DateSaisie.Deserializer.class) LocalDate dateEvaluation,
         @NotNull Instant createdAt,
         @NotNull Instant updatedAt,
         // Réponses du questionnaire terrain sans colonne dédiée (cf. SiteQuestionnaire) ; null

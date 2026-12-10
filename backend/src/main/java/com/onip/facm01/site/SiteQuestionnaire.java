@@ -187,6 +187,11 @@ public class SiteQuestionnaire {
         if ("multi".equals(item.type())) {
             return String.join(", ", Arrays.stream(raw.split("\\|")).filter(v -> !v.isBlank()).map(item::optionLabel).toList());
         }
+        if ("date".equals(item.type())) {
+            // Affichage JJ-MM-AAAA (la valeur reste AAAA-MM-JJ pour le formulaire de modification).
+            java.time.LocalDate d = DateSaisie.parse(raw);
+            return d == null ? raw : d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+        }
         return raw;
     }
 
@@ -383,12 +388,7 @@ public class SiteQuestionnaire {
     }
 
     private static LocalDate date(String v) {
-        if (v == null) return null;
-        try {
-            return LocalDate.parse(v);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return DateSaisie.parse(v);
     }
 
     private static <E extends Enum<E>> E enumOf(Class<E> type, String v) {

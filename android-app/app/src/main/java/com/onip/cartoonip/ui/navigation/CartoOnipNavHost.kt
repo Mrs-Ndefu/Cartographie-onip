@@ -10,6 +10,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.onip.cartoonip.data.AppContainer
 import com.onip.cartoonip.ui.capture.CaptureScreen
 import com.onip.cartoonip.ui.home.HomeScreen
@@ -25,6 +27,7 @@ import com.onip.cartoonip.ui.team.TeamScreen
 fun CartoOnipNavHost(navController: NavHostController = rememberNavController()) {
     val session by AppContainer.sessionManager.session.collectAsState()
     val startDestination = if (session != null) Routes.HOME else Routes.LOGIN
+    val context = LocalContext.current
 
     val onNavigate: (String) -> Unit = { route ->
         if (route == Routes.LOGIN) {
@@ -61,7 +64,15 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
             ReperageScreen(
                 onBack = { navController.popBackStack() },
                 onNew = { navController.navigate(Routes.REPERAGE_FORM) },
-                onEdit = { id -> navController.navigate(Routes.reperageFormEdit(id)) },
+                onEdit = { id ->
+                    // Fiche déjà envoyée au serveur : plus modifiable sur le téléphone (la
+                    // correction se fait depuis le tableau de bord).
+                    if (AppContainer.siteStore.get(id)?.syncedAt != null) {
+                        Toast.makeText(context, LOCKED_MESSAGE, Toast.LENGTH_LONG).show()
+                    } else {
+                        navController.navigate(Routes.reperageFormEdit(id))
+                    }
+                },
                 onVisitSite = { zoneSiteId -> navController.navigate(Routes.reperageFormForSite(zoneSiteId)) },
             )
         }
@@ -93,7 +104,13 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
         composable(Routes.JOURNAL) {
             JournalScreen(
                 onBack = { navController.popBackStack() },
-                onEdit = { id -> navController.navigate(Routes.captureEdit(id)) },
+                onEdit = { id ->
+                    if (AppContainer.captureStore.get(id)?.syncedAt != null) {
+                        Toast.makeText(context, LOCKED_MESSAGE, Toast.LENGTH_LONG).show()
+                    } else {
+                        navController.navigate(Routes.captureEdit(id))
+                    }
+                },
             )
         }
         composable(Routes.OVERVIEW) {
@@ -110,3 +127,6 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
         }
     }
 }
+
+// Une donnée synchronisée ne se modifie plus sur le téléphone : la version du serveur fait foi.
+private const val LOCKED_MESSAGE = "Déjà envoyé au serveur : cette fiche ne peut plus être modifiée sur le téléphone. Demandez la correction depuis le tableau de bord."

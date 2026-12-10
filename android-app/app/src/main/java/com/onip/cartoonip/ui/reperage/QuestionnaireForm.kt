@@ -105,8 +105,8 @@ internal fun QuestionnaireItems(
                 // Sélection forcée en fin de texte : le formatage auto (ajout des "-") réécrit la
                 // chaîne à chaque frappe (même correctif que CaptureScreen).
                 value = TextFieldValue(value, TextRange(value.length)),
-                onValueChange = { onAnswer(item.id, formatIsoDateDigits(it.text)) },
-                label = { Text("${item.displayLabel} (AAAA-MM-JJ)") },
+                onValueChange = { onAnswer(item.id, com.onip.cartoonip.ui.capture.formatDateDigits(it.text)) },
+                label = { Text("${item.displayLabel} (JJ-MM-AAAA)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),

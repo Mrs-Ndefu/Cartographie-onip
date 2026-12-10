@@ -128,6 +128,11 @@ public class SiteService {
         site.setNomSignatureEnqueteur(item.nomSignatureEnqueteur());
         site.setDateEvaluation(item.dateEvaluation());
         questionnaire.applySync(site, item.questionnaire());
+        // Date d'évaluation absente (non saisie, ou impossible et donc ignorée, cf. DateSaisie) :
+        // on prend le jour où la fiche a été créée sur le téléphone, heure de Kinshasa.
+        if (site.getDateEvaluation() == null && site.getCreatedAt() != null) {
+            site.setDateEvaluation(site.getCreatedAt().atZone(com.onip.facm01.dashboard.DashboardService.ZONE).toLocalDate());
+        }
         site.setUpdatedAt(item.updatedAt() != null ? item.updatedAt() : now);
         site.setSyncedAt(now);
 

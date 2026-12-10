@@ -96,6 +96,7 @@ public class ZoneSiteController {
         model.addAttribute("supervisorView", supervisor);
         model.addAttribute("sites", sites.getContent());
         model.addAttribute("visitStatus", zoneSiteService.visitStatus(sites.getContent()));
+        model.addAttribute("fiches", zoneSiteService.fiches(sites.getContent()));
         model.addAttribute("page", sites);
         model.addAttribute("zones", zones);
         model.addAttribute("siteCounts", zoneSiteService.countsByZone());

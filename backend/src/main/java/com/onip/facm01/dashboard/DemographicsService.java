@@ -28,6 +28,9 @@ public class DemographicsService {
     private static final List<DateTimeFormatter> FORMATS = List.of(
             DateTimeFormatter.ofPattern("dd/MM/yyyy"),
             DateTimeFormatter.ofPattern("d/M/yyyy"),
+            // Format de saisie de l'application depuis la 2.3.
+            DateTimeFormatter.ofPattern("dd-MM-yyyy"),
+            DateTimeFormatter.ofPattern("d-M-yyyy"),
             DateTimeFormatter.ISO_LOCAL_DATE);
 
     // Tranches d'âge du graphique : les trois premières sont des mineurs.

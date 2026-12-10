@@ -163,6 +163,37 @@ public class ZoneSiteService {
         return status;
     }
 
+    // Fiche de repérage de chaque site de la liste (absent = pas encore visité) : la page Sites
+    // affiche ainsi, pour un site visité, les mêmes informations que la fiche (type, avis, statut,
+    // agent, date d'évaluation, GPS) avec un lien vers la fiche complète. Même rapprochement que
+    // visitStatus (nom du site, et province quand la fiche en a une) ; s'il y a plusieurs fiches,
+    // on garde de préférence une fiche complète, puis la plus récente.
+    @Transactional(readOnly = true)
+    public Map<UUID, com.onip.facm01.site.dto.SiteDto> fiches(List<ZoneSite> sites) {
+        Map<String, com.onip.facm01.site.Site> best = new HashMap<>();
+        java.util.Comparator<com.onip.facm01.site.Site> preference = java.util.Comparator
+                .comparing((com.onip.facm01.site.Site f) -> f.champsManquants().isEmpty())
+                .thenComparing(com.onip.facm01.site.Site::getUpdatedAt,
+                        java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()));
+        for (com.onip.facm01.site.Site fiche : siteRepository.findByArchivedFalseAndNomSiteIsNotNull()) {
+            best.merge(key(fiche.getNomSite()) + "|" + key(fiche.getProvince()), fiche,
+                    (a, b) -> preference.compare(a, b) >= 0 ? a : b);
+        }
+        Map<UUID, com.onip.facm01.site.dto.SiteDto> result = new HashMap<>();
+        for (ZoneSite s : sites) {
+            String province = s.getZone() != null ? s.getZone().getProvince() : s.getProvince();
+            com.onip.facm01.site.Site withProvince = best.get(key(s.getNom()) + "|" + key(province));
+            com.onip.facm01.site.Site withoutProvince = best.get(key(s.getNom()) + "|");
+            com.onip.facm01.site.Site fiche = withProvince == null ? withoutProvince
+                    : withoutProvince == null ? withProvince
+                    : preference.compare(withProvince, withoutProvince) >= 0 ? withProvince : withoutProvince;
+            if (fiche != null) {
+                result.put(s.getId(), com.onip.facm01.site.dto.SiteDto.from(fiche));
+            }
+        }
+        return result;
+    }
+
     // Commune de la zone correspondant au site : la seule si la zone n'en a qu'une, sinon celle
     // citée dans le territoire, la ville ou l'adresse du site (le nom de la ville ne compte qu'en
     // dernier recours, cf. matchZone). Null si on ne peut pas trancher.

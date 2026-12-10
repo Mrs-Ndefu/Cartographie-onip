@@ -914,3 +914,53 @@ document.addEventListener('click', function (e) {
     });
   });
 })();
+
+
+// Visionneuse des photos de la fiche (page détail d'un foyer, .js-photo-viewer) : clic sur une
+// vignette = photo en grand ; flèches ← → (ou boutons) pour passer à la suivante, Échap ou clic
+// sur le fond pour fermer, « Ouvrir l'original » pour l'afficher seule (zoom du navigateur,
+// enregistrement).
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.js-photo-viewer'));
+  if (!links.length) return;
+  var index = 0;
+  var overlay = document.createElement('div');
+  overlay.className = 'photo-viewer';
+  overlay.hidden = true;
+  overlay.innerHTML = '<img alt="">'
+    + '<button type="button" class="pv-close" aria-label="Fermer">✕ Fermer</button>'
+    + '<button type="button" class="pv-prev" aria-label="Photo précédente">‹</button>'
+    + '<button type="button" class="pv-next" aria-label="Photo suivante">›</button>'
+    + '<a class="pv-open" target="_blank" rel="noopener">Ouvrir l\'original</a>'
+    + '<span class="pv-count"></span>';
+  document.body.appendChild(overlay);
+  var img = overlay.querySelector('img');
+  var open = overlay.querySelector('.pv-open');
+  var count = overlay.querySelector('.pv-count');
+  var multiple = links.length > 1;
+  overlay.querySelector('.pv-prev').hidden = !multiple;
+  overlay.querySelector('.pv-next').hidden = !multiple;
+
+  function show(i) {
+    index = (i + links.length) % links.length;
+    img.src = links[index].href;
+    open.href = links[index].href;
+    count.textContent = multiple ? (index + 1) + ' / ' + links.length : '';
+    overlay.hidden = false;
+  }
+  function close() { overlay.hidden = true; img.removeAttribute('src'); }
+
+  links.forEach(function (a, i) {
+    a.addEventListener('click', function (e) { e.preventDefault(); show(i); });
+  });
+  overlay.querySelector('.pv-close').addEventListener('click', close);
+  overlay.querySelector('.pv-prev').addEventListener('click', function (e) { e.stopPropagation(); show(index - 1); });
+  overlay.querySelector('.pv-next').addEventListener('click', function (e) { e.stopPropagation(); show(index + 1); });
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (overlay.hidden) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft' && multiple) show(index - 1);
+    else if (e.key === 'ArrowRight' && multiple) show(index + 1);
+  });
+})();
