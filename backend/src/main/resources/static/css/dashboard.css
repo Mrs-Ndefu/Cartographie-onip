@@ -1641,6 +1641,21 @@ h1, h2, h3 {
   height: 31px;
 }
 
+/* Case "hors fichier du personnel" (admin) : sur toute la largeur, sous les champs. */
+.agents-hors-fichier {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.agents-hors-fichier input {
+  margin: 0;
+}
+
 /* Le formulaire "Créer tous les comptes" (cf. agents.html) n'a qu'un seul champ : en grille
    (.agents-create-form, pensée pour plusieurs champs côte à côte), ce bouton seul s'étire sur
    toute la largeur de la carte. En ligne plutôt qu'en grille, il garde sa largeur naturelle. */

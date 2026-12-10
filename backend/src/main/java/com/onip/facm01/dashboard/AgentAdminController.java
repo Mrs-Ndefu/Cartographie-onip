@@ -136,6 +136,7 @@ public class AgentAdminController {
             @RequestParam String fullName,
             @RequestParam(required = false) AgentRole role,
             @RequestParam(required = false) String password,
+            @RequestParam(defaultValue = "false") boolean horsFichier,
             Authentication authentication,
             RedirectAttributes redirectAttributes) {
         try {
@@ -148,8 +149,16 @@ public class AgentAdminController {
             } else if (password.length() < 5) {
                 throw new IllegalArgumentException("Le mot de passe doit contenir au moins 5 caractères");
             }
-            Agent created = agentService.createAgentFromStaffList(username, password, fullName, role);
             Agent actor = actor(authentication);
+            // "Hors fichier du personnel" : seul l'ADMIN (ou le SUPER_ADMIN) peut créer un compte
+            // pour une personne absente du fichier Excel importé (renfort, nouvelle recrue pas
+            // encore dans le fichier...). Les autres rôles restent limités au personnel importé.
+            if (horsFichier && !actor.getRole().isAdminTier()) {
+                throw new IllegalArgumentException("Seul l'admin peut créer un compte hors du fichier du personnel.");
+            }
+            Agent created = horsFichier
+                    ? agentService.createAgent(username, password, fullName, role)
+                    : agentService.createAgentFromStaffList(username, password, fullName, role);
             // Un SUPERVISEUR qui crée un CHEF_EQUIPE, ou un CHEF_EQUIPE qui crée un AGENT, se
             // l'affecte automatiquement — même principe que l'ancien lien direct superviseur→agent.
             boolean autoAssign = (actor.getRole() == AgentRole.SUPERVISEUR && role == AgentRole.CHEF_EQUIPE)

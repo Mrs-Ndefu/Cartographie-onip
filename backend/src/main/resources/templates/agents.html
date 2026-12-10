@@ -114,6 +114,12 @@
           </select>
         </label>
         <button type="submit" class="btn btn-primary btn-sm agents-create-btn">Créer le compte</button>
+        <!-- Réservé à l'admin : sans cette case, le nom (et l'e-mail) doivent figurer dans le
+             fichier du personnel importé (cf. AgentService.createAgentFromStaffList). -->
+        <label class="agents-hors-fichier" th:if="${staffCount > 0 and currentAgent != null and currentAgent.role.isAdminTier()}">
+          <input type="checkbox" name="horsFichier" value="true" class="form-check-input">
+          <span>Personne hors du fichier du personnel (nouvelle recrue, renfort…) : créer le compte sans vérifier le fichier</span>
+        </label>
       </form>
     </div>
 

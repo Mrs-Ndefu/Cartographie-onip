@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +88,7 @@ import com.onip.cartoonip.data.model.MAX_HOUSEHOLD_PHOTOS
 import com.onip.cartoonip.ui.navigation.Routes
 import com.onip.cartoonip.ui.theme.OnipBlue
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 // Au-delà, le relevé peut placer le foyer chez le voisin ou dans la rue suivante.
 private const val POOR_GPS_PRECISION_METERS = 30.0
@@ -98,6 +102,10 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showSaveConfirm by remember { mutableStateOf(false) }
+    // Après l'enregistrement d'un foyer, le formulaire vidé repart du début (coordonnées GPS).
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(editId) {
         if (editId != null) viewModel.loadForEdit(editId)
@@ -141,6 +149,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxWidth().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -415,7 +424,14 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                     showSaveConfirm = false
                     viewModel.submit {
                         Toast.makeText(context, "Foyer enregistré avec succès", Toast.LENGTH_SHORT).show()
-                        if (uiState.isEditing) onNavigate(Routes.JOURNAL) else viewModel.resetForm()
+                        if (uiState.isEditing) {
+                            onNavigate(Routes.JOURNAL)
+                        } else {
+                            // Foyer suivant : formulaire vidé, clavier fermé, retour en haut.
+                            focusManager.clearFocus()
+                            viewModel.resetForm()
+                            scope.launch { listState.scrollToItem(0) }
+                        }
                     }
                 }) { Text("Oui") }
             },
