@@ -192,11 +192,7 @@
           </thead>
           <tbody>
             <tr th:each="h : ${households}">
-              <td class="cell-code">
-                <span th:text="${h.codeMenage}">-</span>
-                <a th:if="${h.photoCount > 0}" class="photo-count" th:href="@{/dashboard/households/{id}(id=${h.id})} + '#photos'"
-                   th:title="${h.photoCount} + ' photo(s) de la fiche — voir'" th:text="'📷 ' + ${h.photoCount}">📷 1</a>
-              </td>
+              <td class="cell-code" th:text="${h.codeMenage}">-</td>
               <td th:text="${h.chef != null ? #strings.trim(#strings.defaultString(h.chef.prenom,'') + ' ' + #strings.defaultString(h.chef.nom,'')) : '-'}">-</td>
               <td th:text="${h.address != null and h.address.province != null ? h.address.province : '-'}">-</td>
               <td th:text="${h.address != null ? h.address.ville : '-'}">-</td>
@@ -492,9 +488,7 @@
         var statusClass = h.status === 'complet' ? 'status-complet' : h.status === 'a_verifier' ? 'status-a-verifier' : 'status-incomplet';
         var statusLabel = h.status === 'complet' ? 'Complet' : h.status === 'a_verifier' ? 'À vérifier' : 'Incomplet';
         return '<tr>'
-          + '<td class="cell-code">' + escapeHtml(code || '-')
-          + (h.photoCount > 0 ? ' <a class="photo-count" href="/dashboard/households/' + h.id + '#photos" title="' + h.photoCount + ' photo(s) de la fiche — voir">📷 ' + h.photoCount + '</a>' : '')
-          + '</td>'
+          + '<td class="cell-code">' + escapeHtml(code || '-') + '</td>'
           + '<td>' + escapeHtml(chef) + '</td>'
           + '<td>' + escapeHtml(province) + '</td>'
           + '<td>' + escapeHtml(ville) + '</td>'
