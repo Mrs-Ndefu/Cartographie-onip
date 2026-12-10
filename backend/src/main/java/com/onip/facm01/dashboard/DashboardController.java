@@ -92,6 +92,7 @@ public class DashboardController {
             @RequestParam(required = false) UUID zoneId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) String gps,
             Authentication authentication,
             Model model) {
         // Par défaut (aucun statut choisi explicitement), le tableau ne montre que les ménages
@@ -105,9 +106,10 @@ public class DashboardController {
         if (statut == null) {
             statut = "complet";
         }
-        HouseholdFilter filter = filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo);
+        boolean gpsImprecis = "imprecis".equals(gps);
+        HouseholdFilter filter = filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, gpsImprecis);
         HouseholdFilter mapFilter = statutChoisi ? filter
-                : filter(search, province, ville, commune, quartier, "", zoneId, dateFrom, dateTo);
+                : filter(search, province, ville, commune, quartier, "", zoneId, dateFrom, dateTo, gpsImprecis);
         Page<HouseholdDto> households = householdService.searchAdmin(
                 filter, false, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "updatedAt")));
 
@@ -124,6 +126,8 @@ public class DashboardController {
         model.addAttribute("zoneId", zoneId);
         model.addAttribute("dateFrom", dateFrom);
         model.addAttribute("dateTo", dateTo);
+        model.addAttribute("gps", gpsImprecis ? "imprecis" : null);
+        model.addAttribute("gpsCible", (int) HouseholdFilter.GPS_PRECISION_CIBLE);
         model.addAttribute("provinces", householdService.distinctProvinces());
         model.addAttribute("villes", householdService.distinctVilles(province, commune));
         model.addAttribute("communes", householdService.distinctCommunes(province, ville));
@@ -372,7 +376,7 @@ public class DashboardController {
             @RequestParam(required = false) String search,
             Authentication authentication,
             Model model) {
-        HouseholdFilter filter = new HouseholdFilter(search, null, null, null, null, null, null, null, null, null);
+        HouseholdFilter filter = new HouseholdFilter(search, null, null, null, null, null, null, null, null, null, false);
         Page<HouseholdDto> households = householdService.searchAdmin(
                 filter, true, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "archivedAt")));
 
@@ -400,9 +404,10 @@ public class DashboardController {
             @RequestParam(required = false) String statut,
             @RequestParam(required = false) UUID zoneId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) String gps) {
         return householdService.searchAdmin(
-                filter(q, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo), false,
+                filter(q, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, "imprecis".equals(gps)), false,
                 PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "updatedAt"))).getContent();
     }
 
@@ -463,6 +468,12 @@ public class DashboardController {
     private HouseholdFilter filter(
             String search, String province, String ville, String commune, String quartier, String statut, UUID zoneId,
             LocalDate dateFrom, LocalDate dateTo) {
+        return filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, false);
+    }
+
+    private HouseholdFilter filter(
+            String search, String province, String ville, String commune, String quartier, String statut, UUID zoneId,
+            LocalDate dateFrom, LocalDate dateTo, boolean gpsImprecis) {
         List<String> zoneCommunes = null;
         List<String> zoneQuartiers = null;
         // Une zone supprimée entre-temps (lien ou page restés ouverts) est simplement ignorée.
@@ -477,7 +488,7 @@ public class DashboardController {
         }
         return new HouseholdFilter(
                 search, province, ville, commune, quartier, zoneCommunes, zoneQuartiers, statut,
-                toStartOfDay(dateFrom), toEndOfDay(dateTo));
+                toStartOfDay(dateFrom), toEndOfDay(dateTo), gpsImprecis);
     }
 
     private void addEditOptions(Model model, HouseholdDto household) {

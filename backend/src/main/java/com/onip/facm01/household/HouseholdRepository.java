@@ -129,6 +129,7 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
                    OR (:statut = 'incomplet' AND h.status <> com.onip.facm01.household.HouseholdStatus.COMPLET))
               AND h.createdAt >= :dateFrom
               AND h.createdAt <= :dateTo
+              AND (:gpsImprecis = false OR h.location.precision IS NULL OR h.location.precision > :gpsCible)
             """)
     Page<Household> searchAdmin(
             @Param("search") String search,
@@ -144,5 +145,7 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
             @Param("dateFrom") Instant dateFrom,
             @Param("dateTo") Instant dateTo,
             @Param("archived") boolean archived,
+            @Param("gpsImprecis") boolean gpsImprecis,
+            @Param("gpsCible") double gpsCible,
             Pageable pageable);
 }

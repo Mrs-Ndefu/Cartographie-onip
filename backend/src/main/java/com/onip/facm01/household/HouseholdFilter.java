@@ -18,7 +18,13 @@ public record HouseholdFilter(
         List<String> quartiers,
         String statut,
         Instant dateFrom,
-        Instant dateTo) {
+        Instant dateTo,
+        // true = seulement les ménages dont la précision GPS dépasse GPS_PRECISION_CIBLE (ou
+        // n'est pas connue) : à contrôler, le point risque d'être sur une parcelle voisine.
+        boolean gpsImprecis) {
+
+    // Précision GPS visée sur le terrain (mètres), même valeur que dans l'application mobile.
+    public static final double GPS_PRECISION_CIBLE = 3.0;
 
     // Un filtre géographique est actif : la carte doit alors zoomer sur les ménages trouvés.
     public boolean hasPlaceFilter() {

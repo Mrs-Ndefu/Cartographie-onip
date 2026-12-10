@@ -172,7 +172,7 @@ public class HouseholdService {
                         orEmpty(filter.statut()),
                         filter.dateFrom() == null ? EPOCH : filter.dateFrom(),
                         filter.dateTo() == null ? FAR_FUTURE : filter.dateTo(),
-                        archived, pageable)
+                        archived, filter.gpsImprecis(), HouseholdFilter.GPS_PRECISION_CIBLE, pageable)
                 .map(HouseholdDto::from);
     }
 

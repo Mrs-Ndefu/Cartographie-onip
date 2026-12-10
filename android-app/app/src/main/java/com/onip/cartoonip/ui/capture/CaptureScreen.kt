@@ -87,11 +87,12 @@ import com.onip.cartoonip.data.model.AgentZone
 import com.onip.cartoonip.data.model.MAX_HOUSEHOLD_PHOTOS
 import com.onip.cartoonip.ui.navigation.Routes
 import com.onip.cartoonip.ui.theme.OnipBlue
-import kotlin.math.roundToInt
+import com.onip.cartoonip.data.GPS_TARGET_PRECISION_METERS
+import com.onip.cartoonip.data.displayMeters
 import kotlinx.coroutines.launch
 
-// Au-delà, le relevé peut placer le foyer chez le voisin ou dans la rue suivante.
-private const val POOR_GPS_PRECISION_METERS = 30.0
+// Au-delà, le relevé peut placer le foyer sur la parcelle voisine (cf. GPS_TARGET_PRECISION_METERS).
+private const val POOR_GPS_PRECISION_METERS = GPS_TARGET_PRECISION_METERS
 
 private val fieldKeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
 private val dateKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -166,7 +167,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                     }
                     uiState.locationPrecision?.let { precision ->
                         Text(
-                            "Précision ±${precision.roundToInt()} m",
+                            "Précision ±${displayMeters(precision)} m (objectif ${POOR_GPS_PRECISION_METERS.toInt()} m)",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (precision > POOR_GPS_PRECISION_METERS) MaterialTheme.colorScheme.error else Color.Unspecified,
                         )
@@ -179,7 +180,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         )
                     } else if ((uiState.locationPrecision ?: 0.0) > POOR_GPS_PRECISION_METERS) {
                         Text(
-                            "Position imprécise — placez-vous à découvert et relevez à nouveau.",
+                            "Précision insuffisante : le foyer risque d'être placé sur la parcelle voisine. Placez-vous à découvert, devant l'entrée de la parcelle, et relevez à nouveau.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -419,6 +420,9 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
         AlertDialog(
             onDismissRequest = { showSaveConfirm = false },
             title = { Text("Voulez-vous enregistrer ce foyer ?") },
+            text = gpsWarning(uiState.locationPrecision, uiState.locationStale)?.let { warning ->
+                { Text(warning, color = MaterialTheme.colorScheme.error) }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showSaveConfirm = false
@@ -433,12 +437,27 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                             scope.launch { listState.scrollToItem(0) }
                         }
                     }
-                }) { Text("Oui") }
+                }) { Text(if (gpsWarning(uiState.locationPrecision, uiState.locationStale) != null) "Enregistrer quand même" else "Oui") }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveConfirm = false }) { Text("Annuler") }
             },
         )
+    }
+}
+
+/**
+ * Avertissement affiché dans la confirmation d'enregistrement (foyer ou site) quand le relevé GPS
+ * n'atteint pas l'objectif de précision : l'agent doit alors confirmer en connaissance de cause.
+ * null = relevé assez précis (ou pas de relevé, cas déjà bloqué par la validation du formulaire).
+ */
+fun gpsWarning(precision: Double?, stale: Boolean = false): String? {
+    val target = GPS_TARGET_PRECISION_METERS.toInt()
+    return when {
+        precision == null -> null
+        stale -> "Attention : la position n'a pas été relevée à l'instant (précision ±${displayMeters(precision)} m, objectif $target m). Elle peut correspondre à une autre parcelle."
+        precision > GPS_TARGET_PRECISION_METERS -> "Attention : précision GPS ±${displayMeters(precision)} m (objectif $target m). Le point risque d'être sur la parcelle voisine. Relevez à nouveau à découvert si possible."
+        else -> null
     }
 }
 

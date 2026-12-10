@@ -15,6 +15,17 @@ import kotlinx.coroutines.delay
 
 /** [stale] = position reprise du cache du téléphone, et non relevée à l'instant. [altitude] est
  * null quand le relevé n'en contient pas (fréquent sur le provider réseau). */
+/**
+ * Précision GPS visée (mètres) pour un foyer ou un site : au-delà, le point risque de tomber sur
+ * une parcelle voisine. La recherche affine jusqu'à l'atteindre (ou jusqu'au délai d'affinage) ;
+ * au-delà, l'agent doit confirmer l'enregistrement. Même valeur côté serveur
+ * (HouseholdFilter.GPS_PRECISION_CIBLE), qui signale ces foyers au tableau de bord.
+ */
+const val GPS_TARGET_PRECISION_METERS = 3.0
+
+/** Arrondi au mètre supérieur pour l'affichage : « ±3 m » n'est montré que si on est vraiment à 3 m ou mieux. */
+fun displayMeters(precision: Double): Int = kotlin.math.ceil(precision).toInt()
+
 data class GpsResult(
     val latitude: Double,
     val longitude: Double,
@@ -37,7 +48,7 @@ data class GpsProgress(
                 (if (satellitesUsed > 0) ", $satellitesUsed utilisé(s)" else "") +
                 ". Sans internet, le premier relevé peut prendre 1 à 3 minutes : restez à l'extérieur, à découvert."
         } else {
-            "Position trouvée, affinage… précision ${bestAccuracyMeters.toInt()} m ($satellitesUsed satellite(s))."
+            "Position trouvée, affinage… précision ${displayMeters(bestAccuracyMeters.toDouble())} m, objectif ${GPS_TARGET_PRECISION_METERS.toInt()} m ($satellitesUsed satellite(s))."
         }
 }
 
@@ -158,9 +169,10 @@ class LocationHelper(private val context: Context) {
      * Renvoie null si aucun relevé n'est arrivé (ou si l'agent a arrêté avant).
      */
     suspend fun bestFix(
-        targetAccuracyMeters: Float = 20f,
+        targetAccuracyMeters: Float = GPS_TARGET_PRECISION_METERS.toFloat(),
         firstFixWaitMs: Long = 180_000,
-        refineWaitMs: Long = 20_000,
+        // Atteindre 3 m demande souvent plus de temps une fois le premier relevé obtenu.
+        refineWaitMs: Long = 60_000,
         onProgress: (GpsProgress) -> Unit = {},
     ): GpsResult? {
         if (!hasPermission()) return null

@@ -166,6 +166,13 @@
                     <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
                     <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
                   </select>
+                  <!-- Précision GPS : objectif 3 m pour ne pas placer le foyer sur une parcelle
+                       voisine (cf. HouseholdFilter.GPS_PRECISION_CIBLE et l'application mobile). -->
+                  <select name="gps" form="hh-filters" id="gps-filter" class="filter-select filter-select-column"
+                          title="Précision du relevé GPS">
+                    <option value="">GPS : tous</option>
+                    <option value="imprecis" th:selected="${gps == 'imprecis'}" th:text="'GPS > ' + ${gpsCible} + ' m'">GPS &gt; 3 m</option>
+                  </select>
                 </div>
               </th>
               <th>Agent</th>
@@ -195,6 +202,10 @@
                 <span th:if="${h.status.value == 'complet'}" class="status-badge status-complet">Complet</span>
                 <span th:if="${h.status.value == 'a_verifier'}" class="status-badge status-a-verifier">À vérifier</span>
                 <span th:if="${h.status.value == 'brouillon'}" class="status-badge status-incomplet">Incomplet</span>
+                <span th:if="${h.location == null or h.location.precision == null or h.location.precision > gpsCible}"
+                      class="gps-imprecis"
+                      th:title="'Précision GPS au-delà de ' + ${gpsCible} + ' m : le point peut être sur une parcelle voisine'"
+                      th:text="${h.location != null and h.location.precision != null} ? 'GPS ±' + ${T(java.lang.Math).ceil(h.location.precision).intValue()} + ' m' : 'GPS ?'">GPS ±8 m</span>
               </td>
               <td th:text="${h.agentUsername ?: '—'}">-</td>
               <td class="cell-date" th:text="${#temporals.format(h.updatedAt, 'dd/MM/yyyy HH:mm')}">-</td>
@@ -238,13 +249,13 @@
       <nav th:if="${page.totalPages > 1}" aria-label="Pagination des foyers" class="table-card-footer">
         <ul class="pagination pagination-sm mb-1">
           <li class="page-item" th:classappend="${!page.hasPrevious()} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard(page=${page.number - 1}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo})}">Précédent</a>
+            <a class="page-link" th:href="@{/dashboard(page=${page.number - 1}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo}, gps=${gps})}">Précédent</a>
           </li>
           <li class="page-item" th:each="i : ${#numbers.sequence(0, page.totalPages - 1)}" th:classappend="${i == page.number} ? 'active'">
-            <a class="page-link" th:href="@{/dashboard(page=${i}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo})}" th:text="${i + 1}">1</a>
+            <a class="page-link" th:href="@{/dashboard(page=${i}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo}, gps=${gps})}" th:text="${i + 1}">1</a>
           </li>
           <li class="page-item" th:classappend="${!page.hasNext()} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard(page=${page.number + 1}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo})}">Suivant</a>
+            <a class="page-link" th:href="@{/dashboard(page=${page.number + 1}, search=${search}, province=${province}, ville=${ville}, commune=${commune}, quartier=${quartier}, statut=${statut}, zoneId=${zoneId}, dateFrom=${dateFrom}, dateTo=${dateTo}, gps=${gps})}">Suivant</a>
           </li>
         </ul>
         <p class="text-secondary small mb-0">
@@ -352,6 +363,8 @@
       var provinceSelect = document.querySelector('select[name="province"]');
       var villeSelect = document.querySelector('select[name="ville"]');
       var statutSelect = document.querySelector('select[name="statut"]');
+      var gpsSelect = document.querySelector('select[name="gps"]');
+      var gpsCible = /*[[${gpsCible}]]*/ 3;
       var zoneSelect = document.querySelector('select[name="zoneId"]');
       var canRemove = /*[[${currentAgent != null and currentAgent.role.canRemoveHouseholds()}]]*/ false;
       var communeSelect = document.querySelector('select[name="commune"]');
@@ -375,6 +388,7 @@
           commune: communeSelect ? communeSelect.value : '',
           quartier: quartierSelect ? quartierSelect.value : '',
           statut: statutSelect ? statutSelect.value : '',
+          gps: gpsSelect ? gpsSelect.value : '',
           dateFrom: dateInputs[0] ? dateInputs[0].value : '',
           dateTo: dateInputs[1] ? dateInputs[1].value : ''
         };
@@ -416,6 +430,9 @@
           applyFilters();
         });
       }
+      if (gpsSelect) {
+        gpsSelect.addEventListener('change', applyFilters);
+      }
       if (villeSelect) {
         villeSelect.addEventListener('change', function () {
           if (communeSelect) communeSelect.value = '';
@@ -453,6 +470,14 @@
           + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
       }
 
+      // Même badge que dans le tableau rendu par le serveur : précision au-delà de l'objectif.
+      function gpsBadge(h) {
+        var p = h.location ? h.location.precision : null;
+        if (p != null && p <= gpsCible) return '';
+        return ' <span class="gps-imprecis" title="Précision GPS au-delà de ' + gpsCible
+          + ' m : le point peut être sur une parcelle voisine">' + (p != null ? 'GPS ±' + Math.ceil(p) + ' m' : 'GPS ?') + '</span>';
+      }
+
       function renderRow(h) {
         var chef = h.chef ? [h.chef.prenom, h.chef.nom].filter(Boolean).join(' ') : '-';
         var province = h.address && h.address.province ? h.address.province : '-';
@@ -469,7 +494,7 @@
           + '<td>' + escapeHtml(ville) + '</td>'
           + '<td>' + escapeHtml(addr) + '</td>'
           + '<td>' + escapeHtml(quartierCell) + '</td>'
-          + '<td><span class="status-badge ' + statusClass + '">' + statusLabel + '</span></td>'
+          + '<td><span class="status-badge ' + statusClass + '">' + statusLabel + '</span>' + gpsBadge(h) + '</td>'
           + '<td>' + escapeHtml(h.agentUsername || '—') + '</td>'
           + '<td class="cell-date">' + formatDate(h.updatedAt) + '</td>'
           + '<td class="col-actions">'
@@ -500,11 +525,12 @@
         var commune = communeSelect ? communeSelect.value : '';
         var quartier = quartierSelect ? quartierSelect.value : '';
         var statut = statutSelect ? statutSelect.value : '';
+        var gps = gpsSelect ? gpsSelect.value : '';
         var zoneId = zoneSelect ? zoneSelect.value : '';
         var dateFrom = dateInputs[0] ? dateInputs[0].value : '';
         var dateTo = dateInputs[1] ? dateInputs[1].value : '';
 
-        if (!term && !province && !ville && !commune && !quartier && !statut && !zoneId && !dateFrom && !dateTo) {
+        if (!term && !province && !ville && !commune && !quartier && !statut && !gps && !zoneId && !dateFrom && !dateTo) {
           applyFilters();
           return;
         }
@@ -517,6 +543,7 @@
           if (commune) params.set('commune', commune);
           if (quartier) params.set('quartier', quartier);
           if (statut) params.set('statut', statut);
+          if (gps) params.set('gps', gps);
           if (zoneId) params.set('zoneId', zoneId);
           if (dateFrom) params.set('dateFrom', dateFrom);
           if (dateTo) params.set('dateTo', dateTo);

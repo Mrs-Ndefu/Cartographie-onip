@@ -1230,6 +1230,19 @@ h1, h2, h3 {
 /* Ménage signalé par la vérification IA de l'adresse (quartier/rue incohérents) : couleur à
    part de "Incomplet" pour que l'ADMIN/SUPERVISEUR comprenne qu'il s'agit d'une adresse douteuse
    à relire, pas juste d'une fiche en brouillon (cf. AddressAiCheckService). */
+/* Précision GPS au-delà de l'objectif (3 m) : à contrôler (cf. dashboard.html). */
+.gps-imprecis {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #9a3412;
+  background: #ffedd5;
+  white-space: nowrap;
+}
+
 .status-a-verifier {
   background: #fdeceb;
   border-color: #f6cfcc;

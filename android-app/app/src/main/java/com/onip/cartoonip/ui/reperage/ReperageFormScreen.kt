@@ -69,7 +69,9 @@ import com.onip.cartoonip.data.model.AgentZone
 import com.onip.cartoonip.data.model.ZoneSiteOption
 import com.onip.cartoonip.data.villesForProvince
 import com.onip.cartoonip.ui.common.QuartierField
-import kotlin.math.roundToInt
+import com.onip.cartoonip.data.GPS_TARGET_PRECISION_METERS
+import com.onip.cartoonip.data.displayMeters
+import com.onip.cartoonip.ui.capture.gpsWarning
 
 private val upperKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
 private val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -162,11 +164,18 @@ fun ReperageFormScreen(
                     Text(
                         "%.5f, %.5f".format(uiState.latitude, uiState.longitude) +
                             (uiState.altitude?.let { " · altitude %.0f m".format(it) } ?: "") +
-                            (uiState.gpsPrecision?.let { " · précision %d m".format(it.roundToInt()) } ?: ""),
+                            (uiState.gpsPrecision?.let { " · précision %d m (objectif %d m)".format(displayMeters(it), GPS_TARGET_PRECISION_METERS.toInt()) } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if ((uiState.gpsPrecision ?: 0.0) > GPS_TARGET_PRECISION_METERS) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),
                     )
+                    if ((uiState.gpsPrecision ?: 0.0) > GPS_TARGET_PRECISION_METERS) {
+                        Text(
+                            "Précision insuffisante : le site risque d'être placé sur la parcelle voisine. Placez-vous à découvert, devant l'entrée, et relevez à nouveau.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
 
@@ -246,6 +255,9 @@ fun ReperageFormScreen(
             AlertDialog(
                 onDismissRequest = { showSaveConfirm = false },
                 title = { Text("Voulez-vous enregistrer ces informations ?") },
+                text = gpsWarning(uiState.gpsPrecision)?.let { warning ->
+                    { Text(warning, color = MaterialTheme.colorScheme.error) }
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         showSaveConfirm = false
@@ -253,7 +265,7 @@ fun ReperageFormScreen(
                             Toast.makeText(context, "Fiche de site enregistrée avec succès", Toast.LENGTH_SHORT).show()
                             onBack()
                         }
-                    }) { Text("Oui") }
+                    }) { Text(if (gpsWarning(uiState.gpsPrecision) != null) "Enregistrer quand même" else "Oui") }
                 },
                 dismissButton = {
                     TextButton(onClick = { showSaveConfirm = false }) { Text("Annuler") }
