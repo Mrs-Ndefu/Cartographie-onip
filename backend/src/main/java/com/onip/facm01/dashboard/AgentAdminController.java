@@ -170,7 +170,7 @@ public class AgentAdminController {
                     "Compte de " + created.getFullName() + " créé — matricule " + created.getMatricule()
                             + (created.getUsername().equals(created.getMatricule()) ? " (connexion par matricule)" : ", e-mail " + created.getUsername())
                             + ". Mot de passe : " + password
-                            + " — à communiquer à la personne concernée (il ne sera plus affiché).");
+                            + " — à communiquer à la personne concernée (aussi visible dans « Gérer » tant qu'elle ne l'a pas changé).");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }

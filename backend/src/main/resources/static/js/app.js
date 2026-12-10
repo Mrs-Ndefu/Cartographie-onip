@@ -15,17 +15,30 @@ window.formatCompact = function (n) {
 };
 
 // Toasts succès/erreur (.agents-messages .alert) : disparaissent tout seuls après quelques
-// secondes au lieu de rester affichés indéfiniment dans la page. Exception : le message qui
-// contient le mot de passe généré automatiquement (cf. AgentAdminController#create) reste
-// affiché, le temps de le copier — il ne sera plus jamais montré une fois la page quittée. Les
-// avis d'état (.alert-persistent, ex. fiche de repérage retirée) restent aussi ; les rappels
-// (.alert-reminder) sont traités juste après.
+// secondes, tous sans exception (y compris celui qui donne le mot de passe d'un compte créé :
+// il reste consultable dans "Gérer" tant que la personne ne l'a pas changé). Durée selon la
+// longueur du texte (4 à 12 s) pour laisser le temps de lire ; le survol de la souris met le
+// compte à rebours en pause, un clic ferme le toast tout de suite. Les avis d'état
+// (.alert-persistent, ex. fiche de repérage retirée) restent ; les rappels (.alert-reminder)
+// sont traités juste après.
 document.querySelectorAll('.agents-messages .alert:not(.alert-persistent):not(.alert-reminder)').forEach(function (el, i) {
-  if (el.textContent.indexOf('Mot de passe :') !== -1) return;
-  setTimeout(function () {
+  var delay = Math.min(12000, Math.max(4000, 2500 + el.textContent.trim().length * 40)) + i * 300;
+  var timer = null;
+  var closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
     el.classList.add('alert-fade-out');
     el.addEventListener('transitionend', function () { el.remove(); }, { once: true });
-  }, 2000 + i * 300);
+    setTimeout(function () { el.remove(); }, 600); // au cas où la transition ne se déclenche pas
+  }
+  timer = setTimeout(close, delay);
+  el.title = 'Cliquer pour fermer';
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', close);
+  el.addEventListener('mouseenter', function () { clearTimeout(timer); });
+  el.addEventListener('mouseleave', function () { if (!closed) timer = setTimeout(close, 2500); });
 });
 
 // Rappels (.alert-reminder, ex. fiche de repérage incomplète) : visibles quelques secondes, puis
