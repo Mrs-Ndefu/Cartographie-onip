@@ -3831,3 +3831,6 @@ a.zone-sites-count:hover {
   opacity: 0;
   transition: transform 0.18s ease-out, opacity 0.12s ease-in 0.18s;
 }
+
+/* Recherche en cours (form.js-live-search) : lignes estompées en attendant la réponse. */
+.is-searching tbody { opacity: 0.5; transition: opacity 0.1s 0.15s; }

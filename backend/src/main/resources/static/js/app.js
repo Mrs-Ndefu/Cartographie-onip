@@ -232,6 +232,8 @@ document.addEventListener('click', function (e) {
       var url = new URL(form.action).pathname + (query ? '?' + query : '');
       if (pending) pending.abort();
       pending = new AbortController();
+      var current = pending;
+      card.classList.add('is-searching'); // retour visible tout de suite, même si le réseau est lent
       fetch(url, { signal: pending.signal, credentials: 'same-origin' })
         .then(function (res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -247,12 +249,13 @@ document.addEventListener('click', function (e) {
           swap('.table-card-footer', fresh);
           history.replaceState(history.state, '', url);
         })
-        .catch(function () { /* réseau coupé ou saisie suivante : Entrée recharge la page */ });
+        .catch(function () { /* réseau coupé ou saisie suivante : Entrée recharge la page */ })
+        .finally(function () { if (pending === current) card.classList.remove('is-searching'); });
     }
 
     input.addEventListener('input', function () {
       clearTimeout(timer);
-      timer = setTimeout(run, 200);
+      timer = setTimeout(run, 120);
     });
   });
 })();

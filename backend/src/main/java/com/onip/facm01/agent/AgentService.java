@@ -516,7 +516,9 @@ public class AgentService {
             throw new IllegalArgumentException("Format de photo non pris en charge : choisissez une image JPEG, PNG ou WebP");
         }
         Agent agent = getAgent(id);
-        agent.setPhoto(photo, type);
+        // Réduite à la taille d'un avatar (cf. AvatarImage) ; gardée telle quelle si illisible ici (WebP).
+        AvatarImage.shrink(photo).ifPresentOrElse(
+                small -> agent.setPhoto(small, "image/jpeg"), () -> agent.setPhoto(photo, type));
         return agentRepository.save(agent);
     }
 }

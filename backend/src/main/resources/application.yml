@@ -1,5 +1,8 @@
 server:
   port: 8080
+  # Pages, scripts et JSON compressés : utile aux connexions lentes.
+  compression:
+    enabled: true
 
 spring:
   application:
@@ -15,6 +18,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # Charge zones, communes et quartiers par lots plutôt qu'une requête par compte.
+        default_batch_fetch_size: 50
   thymeleaf:
     cache: false
   servlet:
