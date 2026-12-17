@@ -35,6 +35,19 @@ public final class Identifiers {
         return m.matches() ? format(Integer.parseInt(m.group(1))) : null;
     }
 
+    // Recherche en cours de saisie : « onip12 » ou « ONIP 12 » → « ONIP-00012 », « onip 0001 » →
+    // « ONIP-0001 » (début de matricule) ; tout autre texte est gardé tel quel.
+    /** Texte cherché dans les listes, où un matricule peut être tapé sous ses formes courantes. */
+    public static String searchTerm(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        var m = MATRICULE.matcher(text);
+        if (!m.matches()) {
+            return text;
+        }
+        String digits = m.group(1);
+        return digits.startsWith("0") ? "ONIP-" + digits : format(Integer.parseInt(digits));
+    }
+
     public static String format(int number) {
         return String.format("ONIP-%05d", number);
     }

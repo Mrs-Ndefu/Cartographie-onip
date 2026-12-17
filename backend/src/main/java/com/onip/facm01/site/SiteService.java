@@ -2,6 +2,7 @@ package com.onip.facm01.site;
 
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.agent.Identifiers;
 import com.onip.facm01.household.dto.SyncRejection;
 import com.onip.facm01.household.dto.SyncResponse;
 import com.onip.facm01.site.dto.SiteDto;
@@ -150,7 +151,7 @@ public class SiteService {
     @Transactional(readOnly = true)
     public Page<SiteDto> listAdmin(String search, PlaceFilter place, boolean archived, boolean incompletes, Pageable pageable) {
         PlaceFilter p = place == null ? PlaceFilter.NONE : place;
-        return siteRepository.searchAdmin(search == null ? "" : search,
+        return siteRepository.searchAdmin(Identifiers.searchTerm(search),
                         orEmpty(p.province()), orEmpty(p.ville()), orEmpty(p.commune()), orEmpty(p.quartier()),
                         archived, incompletes, pageable)
                 .map(SiteDto::from);
@@ -284,7 +285,7 @@ public class SiteService {
 
     @Transactional(readOnly = true)
     public Page<SiteDto> list(Pageable pageable, Agent currentAgent) {
-        Page<Site> page = currentAgent.getRole().isAdminTier()
+        Page<Site> page = currentAgent.getRole().canSeeAllRecords()
                 ? siteRepository.findAll(pageable)
                 : siteRepository.findByAgent_Id(currentAgent.getId(), pageable);
         return page.map(SiteDto::from);
@@ -307,7 +308,7 @@ public class SiteService {
     }
 
     private void requireAccess(Site site, Agent currentAgent) {
-        if (!currentAgent.getRole().isAdminTier()
+        if (!currentAgent.getRole().canSeeAllRecords()
                 && (site.getAgent() == null || !site.getAgent().getId().equals(currentAgent.getId()))) {
             throw new IllegalArgumentException("Fiche de repérage introuvable : " + site.getId());
         }

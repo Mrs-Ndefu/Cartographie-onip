@@ -7,7 +7,7 @@
      (countSitesIncomplets, cf. Site.champsManquants). Au clic, un menu détaille chaque compteur
      avec un lien "Consulter" (cf. app.js, #pending-notif-bell). -->
 <div th:fragment="bell" class="notif-wrap"
-     th:if="${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN')}"
+     th:if="${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN')}"
      th:with="nbFoyers=${countIncomplet ?: 0}, nbSites=${countSitesIncomplets ?: 0}">
   <button type="button" id="pending-notif-bell" class="notif-bell"
           title="Éléments incomplets en attente de traitement" th:attr="data-pending-count=${nbFoyers + nbSites}"

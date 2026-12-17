@@ -22,4 +22,13 @@ class IdentifiersTest {
         assertThat(Identifiers.matricule("0812345678")).isNull();
         assertThat(Identifiers.matricule("a@b.cd")).isNull();
     }
+
+    @Test
+    void searchTermFollowsMatriculeBeingTyped() {
+        assertThat(Identifiers.searchTerm("onip12")).isEqualTo("ONIP-00012");
+        assertThat(Identifiers.searchTerm("ONIP-0001")).isEqualTo("ONIP-0001");
+        assertThat(Identifiers.searchTerm("onip 000")).isEqualTo("ONIP-000");
+        assertThat(Identifiers.searchTerm(" Kabila ")).isEqualTo("Kabila");
+        assertThat(Identifiers.searchTerm(null)).isEmpty();
+    }
 }

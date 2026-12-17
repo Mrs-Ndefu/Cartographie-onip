@@ -65,6 +65,7 @@ public record SiteDto(
         String nomSignatureEnqueteur,
         LocalDate dateEvaluation,
         String agentUsername,
+        String agentMatricule,
         Instant createdAt,
         Instant updatedAt,
         Instant syncedAt,
@@ -100,6 +101,7 @@ public record SiteDto(
                 s.getAvisGlobal(), s.getTravauxAmenagement(), s.getMotifDefavorable(), s.getObservationsParticulieres(),
                 s.getNomSignatureEnqueteur(), s.getDateEvaluation(),
                 Optional.ofNullable(s.getAgent()).map(a -> a.getUsername()).orElse(null),
+                Optional.ofNullable(s.getAgent()).map(a -> a.getMatricule()).orElse(null),
                 s.getCreatedAt(), s.getUpdatedAt(), s.getSyncedAt(),
                 s.getValidation(), s.isArchived(), s.getArchivedAt(), s.champsManquants());
     }

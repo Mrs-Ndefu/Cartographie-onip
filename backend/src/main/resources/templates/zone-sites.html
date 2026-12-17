@@ -83,7 +83,7 @@
       </div>
 
       <!-- Filtre par zone + recherche -->
-      <form th:action="@{/dashboard/zones/sites}" method="get" class="zone-sites-filters">
+      <form th:action="@{/dashboard/zones/sites}" method="get" class="zone-sites-filters js-live-search">
         <label class="agents-field">
           <span>Zone</span>
           <select name="zone" class="form-select form-select-sm js-autosubmit">
@@ -256,11 +256,12 @@
   <script th:src="@{/js/app.js}"></script>
   <script>
     // Changer la zone d'un site (ou le filtre) l'enregistre aussitôt, sans bouton à cliquer.
-    document.querySelectorAll('select.js-autosubmit').forEach(function (select) {
-      select.addEventListener('change', function () {
-        if (select.classList.contains('js-commune-filter') && select.form.quartier) select.form.quartier.value = '';
-        select.form.submit();
-      });
+    // Écoute au niveau de la page : la recherche en direct remplace les lignes du tableau.
+    document.addEventListener('change', function (e) {
+      var select = e.target.closest('select.js-autosubmit');
+      if (!select) return;
+      if (select.classList.contains('js-commune-filter') && select.form.quartier) select.form.quartier.value = '';
+      select.form.submit();
     });
   </script>
 </body>

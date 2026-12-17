@@ -2,6 +2,7 @@ package com.onip.facm01.household;
 
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.agent.Identifiers;
 import com.onip.facm01.ai.AddressAiCheckService;
 import com.onip.facm01.ai.AddressCheckRequestedEvent;
 import com.onip.facm01.household.dto.AddressDto;
@@ -156,7 +157,7 @@ public class HouseholdService {
     @Transactional(readOnly = true)
     public Page<HouseholdDto> searchAdmin(HouseholdFilter filter, boolean archived, Pageable pageable) {
         return householdRepository.searchAdmin(
-                        orEmpty(filter.search()),
+                        Identifiers.searchTerm(filter.search()),
                         orEmpty(filter.province()),
                         orEmpty(filter.ville()),
                         orEmpty(filter.commune()),
@@ -386,7 +387,7 @@ public class HouseholdService {
 
     @Transactional(readOnly = true)
     public Page<HouseholdDto> list(Pageable pageable, Agent currentAgent) {
-        Page<Household> page = currentAgent.getRole().isAdminTier()
+        Page<Household> page = currentAgent.getRole().canSeeAllRecords()
                 ? householdRepository.findAll(pageable)
                 : householdRepository.findByAgent_Id(currentAgent.getId(), pageable);
         return page.map(HouseholdDto::from);
@@ -414,7 +415,7 @@ public class HouseholdService {
     }
 
     private void requireAccess(Household household, Agent currentAgent) {
-        if (!currentAgent.getRole().isAdminTier()
+        if (!currentAgent.getRole().canSeeAllRecords()
                 && (household.getAgent() == null || !household.getAgent().getId().equals(currentAgent.getId()))) {
             throw new IllegalArgumentException("Ménage introuvable : " + household.getId());
         }

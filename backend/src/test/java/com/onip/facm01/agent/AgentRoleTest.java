@@ -50,4 +50,19 @@ class AgentRoleTest {
     void chefEquipeHomePathIsAgentsPage() {
         assertTrue(AgentRole.CHEF_EQUIPE.homePath().equals("/dashboard/agents"));
     }
+
+    @Test
+    void superSuperviseurIsReadOnlyAndCreatedByAdmins() {
+        AgentRole r = AgentRole.SUPER_SUPERVISEUR;
+        assertTrue(r.isReadOnly() && r.canViewHouseholds() && r.canAccessAgents() && r.canViewPerformances());
+        assertTrue(r.assignableRoles().isEmpty());
+        assertFalse(r.canManageZones() || r.canManageSites() || r.canEditSites() || r.canRemoveHouseholds()
+                || r.canRestoreHouseholds() || r.canAssignSupervisors());
+        for (AgentRole target : AgentRole.values()) {
+            assertFalse(target.canBeManagedBy(r));
+        }
+        assertTrue(AgentRole.ADMIN.assignableRoles().contains(r));
+        assertTrue(r.canBeManagedBy(AgentRole.ADMIN));
+        assertFalse(AgentRole.SUPERVISEUR.assignableRoles().contains(r));
+    }
 }

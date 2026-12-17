@@ -111,13 +111,15 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
     @Query("""
             SELECT DISTINCT h FROM Household h
             JOIN h.members m
+            LEFT JOIN h.agent ag
             WHERE m.chef = true
               AND h.archived = :archived
               AND (:search = ''
                    OR LOWER(m.nom) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(m.postnom) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(m.prenom) LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(h.codeMenage) LIKE LOWER(CONCAT('%', :search, '%')))
+                   OR LOWER(h.codeMenage) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
               AND (:province = '' OR UPPER(h.address.province) = UPPER(:province))
               AND (:ville = '' OR UPPER(h.address.ville) = UPPER(:ville))
               AND (:commune = '' OR UPPER(h.address.commune) = UPPER(:commune))

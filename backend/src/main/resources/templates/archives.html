@@ -43,13 +43,13 @@
           <h2>Foyers retirés</h2>
           <span class="table-card-count" th:text="${page.totalElements} + ' au total'">0 au total</span>
         </div>
-        <form th:action="@{/dashboard/archives}" method="get" class="table-search-form" role="search">
+        <form th:action="@{/dashboard/archives}" method="get" class="table-search-form js-live-search" role="search">
           <svg class="table-search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.6"/>
             <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
           <input type="search" name="search" class="table-search-input"
-                 placeholder="Chef de foyer ou code foyer…" th:value="${search}">
+                 placeholder="Chef, code foyer ou matricule de l'agent…" th:value="${search}">
           <button type="submit" class="visually-hidden">Rechercher</button>
         </form>
       </div>

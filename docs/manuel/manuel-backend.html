@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cartographie ONIP — Manuel backend (tableau de bord web)</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+    @bottom-center { content: "Cartographie ONIP — Manuel backend (tableau de bord web) · page " counter(page) " / " counter(pages); font: 8pt 'DejaVu Sans', Arial, sans-serif; color: #7a8592; }
+  }
+  @page :first { @bottom-center { content: none; } }
+  :root { --brand: #0f5fa8; --brand-dark: #0b4a84; --brand-light: #eaf3fb; --ink: #1c2530; --muted: #5b6673; --border: #d9dee4; --warn: #c8860d; --ok: #1a8a4a; }
+  * { box-sizing: border-box; }
+  body { font-family: 'DejaVu Sans', Arial, sans-serif; color: var(--ink); font-size: 9.6pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { color: var(--brand-dark); line-height: 1.25; }
+  h1 { font-size: 20pt; margin: 0 0 6mm; page-break-before: always; border-bottom: 2px solid var(--brand); padding-bottom: 2mm; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; page-break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 5mm 0 1.5mm; page-break-after: avoid; color: var(--ink); }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  strong { color: #0e1a26; }
+  .k { font-family: 'DejaVu Sans Mono', monospace; font-size: 8.8pt; background: #f1f4f7; padding: 0.3mm 1.2mm; border-radius: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.8pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--border); padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; }
+  th { background: var(--brand-light); color: var(--brand-dark); }
+  .yes { color: var(--ok); font-weight: bold; }
+  .no { color: #9aa3ad; }
+  figure { margin: 3mm 0 5mm; page-break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; border: 1px solid var(--border); border-radius: 2mm; }
+  figure img.web { max-height: 120mm; }
+  figcaption { font-size: 8pt; color: var(--muted); margin-top: 1.5mm; }
+  .phones { display: flex; gap: 6mm; justify-content: center; margin: 3mm 0 5mm; page-break-inside: avoid; }
+  .phones figure { margin: 0; flex: 0 0 auto; }
+  .phones img { width: 52mm; border-radius: 3mm; }
+  .note, .warn, .tip { border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 3mm 0 4mm; page-break-inside: avoid; }
+  .note { background: var(--brand-light); border-left: 3px solid var(--brand); }
+  .tip { background: #edf7f0; border-left: 3px solid var(--ok); }
+  .warn { background: #fdf4e3; border-left: 3px solid var(--warn); }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 8mm; margin-bottom: 2mm; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0.2mm; width: 5mm; height: 5mm; border-radius: 50%; background: var(--brand); color: #fff; font-size: 7.5pt; font-weight: bold; text-align: center; line-height: 5mm; }
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .tag { color: var(--brand); font-weight: bold; letter-spacing: 0.1em; font-size: 9pt; text-transform: uppercase; }
+  .cover h1 { page-break-before: avoid; border: 0; font-size: 30pt; margin: 3mm 0 4mm; color: var(--brand-dark); }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 12mm; }
+  .cover .box { border: 1px solid var(--border); border-radius: 3mm; padding: 5mm 6mm; max-width: 130mm; }
+  .cover .box div { margin-bottom: 1.5mm; }
+  .toc { columns: 2; column-gap: 10mm; font-size: 9.2pt; }
+  .toc div { break-inside: avoid; margin-bottom: 1.2mm; }
+  .toc .part { font-weight: bold; color: var(--brand-dark); margin-top: 2mm; }
+  .avoid { page-break-inside: avoid; }
+  .xl { border-collapse: collapse; width: auto; margin: 2mm 0 4mm; }
+  .xl th { background: var(--brand); color: #fff; border-color: #0b4a84; }
+  .xl td { background: #fff9db; }
+  .xl td.n { background: #f1f4f7; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="tag">ONIP — République Démocratique du Congo</div>
+  <h1>Cartographie ONIP<br>Manuel backend<br>Tableau de bord web</h1>
+  <div class="sub">Administration, supervision et suivi<br>Adressage des foyers et repérage des sites</div>
+  <div class="box">
+    <div><strong>Tableau de bord web :</strong> <span class="k">https://172.16.0.214/dashboard</span></div>
+    <div><strong>Connexion :</strong> e-mail ou matricule ONIP (ex. <span class="k">ONIP-00012</span>)</div>
+    <div><strong>Téléchargement de l'application :</strong> <span class="k">http://172.16.0.214:8000</span></div>
+    <div><strong>Version décrite :</strong> application 2.4 — décembre 2026</div>
+  </div>
+  <p style="margin-top:6mm;font-size:9.5pt"><strong>Pour qui :</strong> administrateurs, super-superviseurs, superviseurs, chefs d'équipe (gestion de leurs agents) et Direction générale.</p>
+  <p style="margin-top:6mm;color:#5b6673;font-size:8.5pt">Les captures d'écran de ce manuel ont été prises sur un environnement de test : les noms, zones et chiffres qui y figurent sont fictifs.</p>
+</section>
+
+<h1>Sommaire</h1>
+<div class="toc">
+  <div class="part">1. Présentation</div>
+  <div>1.1 À quoi sert l'outil</div>
+  <div>1.2 Les rôles et ce que chacun peut faire</div>
+  <div>1.3 Adresses, comptes et matricules</div>
+  <div class="part">2. Tableau de bord web</div>
+  <div>2.1 Se connecter</div>
+  <div>2.2 Le tableau de bord</div>
+  <div>2.3 Les fiches foyers</div>
+  <div>2.4 Les fiches de repérage de sites</div>
+  <div>2.5 Les zones et leurs sites</div>
+  <div>2.6 Le fichier du personnel</div>
+  <div>2.7 Gérer les agents</div>
+  <div>2.8 Zones encadrées d'un superviseur</div>
+  <div>2.9 Affecter zones, communes et quartiers</div>
+  <div>2.10 Historique du superviseur</div>
+  <div>2.11 Performances</div>
+  <div>2.12 Statistiques et carte</div>
+  <div>2.13 Mon profil</div>
+  <div class="part">3. Questions fréquentes et dépannage</div>
+  <div class="part">4. Aide-mémoire par rôle</div>
+</div>
+
+<h1>1. Présentation</h1>
+
+<h2>1.1 À quoi sert l'outil</h2>
+<p>La plateforme de cartographie de l'ONIP sert à deux activités de terrain :</p>
+<ul>
+  <li><strong>L'adressage des foyers</strong> : les agents enregistrent chaque foyer (chef de foyer, membres, adresse, position GPS, photos).</li>
+  <li><strong>Le repérage de sites</strong> : les chefs d'équipe évaluent des bâtiments ou terrains candidats (bureaux d'état civil, écoles, etc.) à l'aide d'un questionnaire.</li>
+</ul>
+<p>Elle se compose de deux outils qui partagent les mêmes comptes et les mêmes données :</p>
+<table>
+  <tr><th style="width:28%">Outil</th><th>Utilisé par</th><th>Pour quoi faire</th></tr>
+  <tr><td><strong>Tableau de bord web</strong><br>(navigateur sur ordinateur)</td><td>Administrateurs, super-superviseurs, superviseurs, chefs d'équipe, Direction générale</td><td>Organiser le travail (personnel, comptes, zones, affectations), consulter et contrôler les fiches, suivre les performances et les statistiques.</td></tr>
+  <tr><td><strong>Application mobile</strong><br>(téléphone Android)</td><td>Agents et chefs d'équipe sur le terrain</td><td>Enregistrer les foyers et les fiches de repérage, même sans réseau, puis les envoyer au serveur. Le chef d'équipe y gère aussi son équipe.</td></tr>
+</table>
+
+<h2>1.2 Les rôles et ce que chacun peut faire</h2>
+<table>
+  <tr><th style="width:20%">Rôle</th><th>Tableau de bord web</th><th>Application mobile</th></tr>
+  <tr><td><strong>Super admin</strong></td><td>Voit tout ; gère tous les comptes, y compris les administrateurs. Ne modifie pas les foyers.</td><td>—</td></tr>
+  <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
+  <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le rôle des superviseurs, chefs d'équipe et agents.</td><td>—</td></tr>
+  <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; historique de ses équipes.</td><td>—</td></tr>
+  <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
+  <tr><td><strong>Agent</strong></td><td>Pas d'accès.</td><td>Adressage des foyers.</td></tr>
+  <tr><td><strong>Direction générale</strong></td><td>Statistiques par lieu (de la RDC au quartier), carte avec filtres, population et page Performances.</td><td>—</td></tr>
+</table>
+<div class="note"><strong>Zones, communes et quartiers.</strong> Une <strong>zone</strong> regroupe une province, une ville et une ou plusieurs communes, avec leurs quartiers. Le superviseur encadre une ou plusieurs zones. Le chef d'équipe travaille dans une ou plusieurs zones. L'agent travaille dans une seule zone. On peut en plus confier à chacun <strong>certaines communes et certains quartiers</strong> : son application ne lui proposera alors que ceux-là.</div>
+
+<div class="tip">L'utilisation de l'<strong>application mobile</strong> (agents et chefs d'équipe sur le terrain) est décrite dans un manuel séparé : <strong>Manuel utilisateur — Application mobile</strong>.</div>
+
+<h2>1.3 Adresses, comptes et matricules</h2>
+<table>
+  <tr><th style="width:40%">Quoi</th><th>Adresse</th></tr>
+  <tr><td>Tableau de bord web</td><td><span class="k">https://172.16.0.214/dashboard</span></td></tr>
+  <tr><td>Page de téléchargement de l'application et du certificat</td><td><span class="k">http://172.16.0.214:8000</span></td></tr>
+  <tr><td>Adresse du serveur à saisir dans l'application</td><td><span class="k">https://172.16.0.214</span></td></tr>
+</table>
+<ul>
+  <li><strong>Chaque compte a un matricule ONIP</strong> (ex. <span class="k">ONIP-00012</span>), attribué automatiquement à sa création. Il est visible dans « Gérer les agents » et dans le profil.</li>
+  <li><strong>On se connecte avec son e-mail ou son matricule</strong>, et son mot de passe. Une personne <strong>sans adresse e-mail</strong> (fréquent en province) se connecte avec son matricule. Le matricule peut se taper <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</li>
+  <li>Un compte se crée normalement pour une personne figurant dans le <strong>fichier du personnel</strong> importé (voir 2.6). L'administrateur peut aussi créer un compte pour une personne <strong>hors du fichier</strong> (nouvelle recrue, renfort : voir 2.7).</li>
+  <li>À la création, un mot de passe est généré : il faut le transmettre à la personne <strong>avec son matricule</strong>. Elle le change ensuite depuis son profil.</li>
+  <li>Les <strong>dates</strong> se saisissent au format <strong>JJ-MM-AAAA</strong> (ex. <span class="k">09-12-2026</span>) : il suffit de taper les chiffres, les tirets s'ajoutent tout seuls.</li>
+  <li>Le serveur n'est joignable que depuis le <strong>réseau du bureau</strong> (Wi-Fi ou câble).</li>
+</ul>
+<div class="warn"><strong>Alerte « connexion non sécurisée » dans le navigateur.</strong> Le serveur utilise un certificat propre à l'ONIP. Pour ne plus voir l'alerte, téléchargez « certificat ONIP » sur <span class="k">http://172.16.0.214:8000</span> et installez-le comme autorité de confiance sur l'ordinateur. Vous pouvez aussi cliquer sur « Paramètres avancés » puis « Continuer ». Sur les téléphones, rien à faire : l'application connaît déjà ce certificat.</div>
+
+<h1>2. Tableau de bord web</h1>
+
+<h2>2.1 Se connecter</h2>
+<ol class="steps">
+  <li>Ouvrez <span class="k">https://172.16.0.214/dashboard</span> dans un navigateur (Chrome, Firefox ou Edge).</li>
+  <li>Saisissez votre <strong>e-mail ou votre matricule</strong>, puis votre <strong>mot de passe</strong>, et cliquez sur <strong>Se connecter</strong>.</li>
+  <li>Vous arrivez sur la page de votre rôle : tableau de bord (administrateur, superviseur), « Gérer les agents » (chef d'équipe) ou Statistiques (Direction générale).</li>
+</ol>
+<figure><img class="web" src="img/web-login.png" style="max-height:80mm"><figcaption>Page de connexion du tableau de bord.</figcaption></figure>
+<div class="tip">Le bouton <strong>Actualiser</strong> (flèche circulaire) en haut de chaque page recharge les données. Si une page s'affiche mal après une mise à jour, rechargez-la avec <strong>Ctrl + F5</strong>.</div>
+<p>Après une action (création d'un compte, validation d'une fiche…), un <strong>message</strong> s'affiche en haut à droite puis <strong>disparaît tout seul</strong> au bout de quelques secondes (jusqu'à 12 secondes pour un message long). Passez la souris dessus pour le garder affiché le temps de le lire ou de copier un mot de passe ; cliquez dessus pour le fermer tout de suite.</p>
+
+<h2>2.2 Le tableau de bord</h2>
+<p>Page d'accueil de l'administrateur, du super-superviseur et du superviseur. On y trouve :</p>
+<ul>
+  <li><strong>Les totaux</strong> : nombre de foyers et population recensée. Les grands nombres sont abrégés (<span class="k">25,4 K</span> = 25 400, <span class="k">1,2 M</span> = 1 200 000, <span class="k">Md</span> = milliard) ; le nombre exact s'affiche au survol ;</li>
+  <li><strong>Les compteurs</strong> : foyers complets, incomplets, retirés, enregistrés aujourd'hui, ce mois-ci et cette année ;</li>
+  <li><strong>Le graphique</strong> des enregistrements des 12 derniers mois ;</li>
+  <li><strong>La carte</strong> des foyers (orange) et des fiches de repérage (vert), avec les contours des provinces, villes, communes ou zones (liste « Contours »). Cliquer sur une province zoome dessus ; « Exporter les chiffres (CSV) » télécharge les chiffres du niveau affiché. La même carte figure aussi sur la page Statistiques (voir 2.12) ;</li>
+  <li><strong>La liste des foyers</strong>, avec des filtres (province, ville, commune, quartier, zone, statut, <strong>précision GPS</strong>), une <strong>recherche</strong> et le bouton « Voir la fiche ».</li>
+</ul>
+<div class="tip"><strong>Recherche immédiate.</strong> Dans toutes les listes, les résultats s'affichent <strong>dès la première lettre tapée</strong>, sans appuyer sur Entrée. Pour les foyers, les archives et le repérage, on peut aussi taper le <strong>matricule de l'agent</strong> pour voir ses enregistrements : <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</div>
+<p>Le menu du haut donne accès aux autres pages : <strong>Archives</strong>, <strong>Zones</strong>, <strong>Repérage</strong>, <strong>Gérer les agents</strong>. La cloche signale les <strong>éléments incomplets</strong> en attente de traitement ; l'initiale ronde ouvre <strong>Mon profil</strong>.</p>
+<figure><img class="web" src="img/web-dashboard.png"><figcaption>Haut du tableau de bord : totaux, compteurs et graphique mensuel.</figcaption></figure>
+
+<h2>2.3 Les fiches foyers</h2>
+<p>« Voir la fiche » ouvre le détail d'un foyer : chef de foyer, membres, adresse, coordonnées GPS, photos et historique des modifications.</p>
+<table>
+  <tr><th style="width:38%">Action</th><th>Qui peut la faire</th></tr>
+  <tr><td>Valider ou rejeter une fiche</td><td>Admin, superviseur</td></tr>
+  <tr><td>Modifier un foyer</td><td>Admin, super admin</td></tr>
+  <tr><td>Retirer un foyer (il passe dans les Archives)</td><td>Admin</td></tr>
+  <tr><td>Restaurer un foyer retiré (page Archives)</td><td>Admin, superviseur</td></tr>
+</table>
+<p>Un foyer est <strong>Complet</strong> quand tous ses champs obligatoires sont remplis, sinon <strong>Incomplet</strong>.</p>
+<h3>Photos de la fiche</h3>
+<p>Les photos prises par l'agent lors de l'adressage (jusqu'à 4) apparaissent dans la fiche du foyer, rubrique <strong>« Photos de la fiche »</strong>. <strong>Cliquez sur une photo</strong> pour l'afficher en grand :</p>
+<ul>
+  <li>les flèches <strong>‹ ›</strong> (ou les flèches du clavier) passent à la photo précédente ou suivante ;</li>
+  <li><strong>« ✕ Fermer »</strong> en haut à droite, la touche <strong>Échap</strong> ou un clic sur le fond sombre ferment la fenêtre ;</li>
+  <li><strong>« Ouvrir l'original »</strong> affiche la photo seule dans un nouvel onglet, pour zoomer ou l'enregistrer.</li>
+</ul>
+<h3>Précision GPS des foyers</h3>
+<p>La précision visée sur le terrain est de <strong>3 mètres</strong>, pour ne pas placer un foyer sur la parcelle voisine. Dans la liste, un foyer moins précis porte une étiquette orange (ex. <strong>« GPS ±7 m »</strong>, ou « GPS ? » si la précision n'est pas connue). Le filtre <strong>« GPS &gt; 3 m »</strong>, sous le filtre Statut, liste les foyers à contrôler.</p>
+
+<h2>2.4 Les fiches de repérage de sites</h2>
+<p>Menu <strong>Repérage</strong> : la liste des fiches envoyées par les chefs d'équipe, avec des filtres (province, ville, commune, quartier, statut) et une recherche par nom de site, ville, commune ou matricule de l'agent. Chaque fiche porte un avis (favorable, sous réserve, défavorable) et un statut.</p>
+<ul>
+  <li>Le superviseur et l'administrateur peuvent <strong>valider</strong>, <strong>rejeter</strong>, <strong>retirer</strong> et <strong>restaurer</strong> une fiche ;</li>
+  <li>seul l'administrateur peut la <strong>modifier</strong>.</li>
+</ul>
+<p>La <strong>date d'évaluation</strong> (jour de la visite) est affichée au format JJ-MM-AAAA, en dernier dans la fiche. Une fiche reçue sans date prend le jour où elle a été créée sur le téléphone.</p>
+<figure><img class="web" src="img/web-sites.png" style="max-height:75mm"><figcaption>Liste des fiches de repérage de sites.</figcaption></figure>
+
+<h2>2.5 Les zones et leurs sites (administrateur)</h2>
+<h3>Créer une zone</h3>
+<ol class="steps">
+  <li>Menu <strong>Zones</strong>, bloc « Définir une zone ».</li>
+  <li>Choisissez la <strong>province</strong>, la <strong>ville</strong>, puis une ou plusieurs <strong>communes</strong>.</li>
+  <li>Cochez les <strong>quartiers</strong> de ces communes (au moins un). Un quartier absent de la liste peut être ajouté avec « Autre quartier ».</li>
+  <li>Cliquez sur <strong>Créer la zone</strong>. Elle reçoit un code : numéro de province + numéro dans la province (ex. <span class="k">01-0001</span>).</li>
+</ol>
+<p>Dans la liste des zones, le bouton <strong>Quartiers</strong> permet de compléter ou corriger les quartiers d'une zone. Le nombre de comptes affectés et de sites est indiqué pour chaque zone.</p>
+<figure><img class="web" src="img/web-zones.png" style="max-height:95mm"><figcaption>Page Zones : création d'une zone et liste des zones.</figcaption></figure>
+<h3>Les sites à visiter d'une zone</h3>
+<p>Le nombre de sites d'une zone ouvre la page de ses sites. L'administrateur peut <strong>importer</strong> une liste de sites depuis un fichier Excel (modèle téléchargeable sur la page), <strong>ajouter</strong>, <strong>modifier</strong> ou <strong>supprimer</strong> un site, et l'<strong>affecter à une zone</strong>. Le chef d'équipe retrouve ces sites dans son application.</p>
+<p>Avant la visite, un site n'a que son nom, son adresse, son lieu et sa zone. <strong>Une fois visité</strong>, sa ligne reprend les informations de sa <strong>fiche de repérage</strong> : <strong>type</strong> de site, <strong>avis</strong> (favorable, sous réserve, défavorable), <strong>statut</strong> (Visité complet / incomplet, et Validée ou Rejetée une fois la décision prise), <strong>agent</strong>, <strong>date d'évaluation</strong> et <strong>précision GPS</strong>. Le lien <strong>« Voir la fiche »</strong> ouvre la fiche complète.</p>
+<div class="note">Le site de la liste et sa fiche sont reliés par le <strong>nom du site</strong> : si la fiche porte un nom écrit autrement, le site reste « À visiter ». Un site enregistré <strong>hors liste</strong> sur le téléphone n'apparaît que dans le menu Repérage.</div>
+<figure><img class="web" src="img/web-zone-sites.png" style="max-height:80mm"><figcaption>Sites des zones : les sites visités affichent le type, l'avis, l'agent et le lien « Voir la fiche ».</figcaption></figure>
+
+<h2>2.6 Le fichier du personnel (administrateur)</h2>
+<p>Les comptes se créent à partir de ce fichier (sauf exception « hors fichier » de l'administrateur, voir 2.7). Utilisez le modèle <strong>Modele_fichier_personnel.xlsx</strong> : sa feuille « Personnel » est celle qui est lue à l'import, et sa feuille « Mode d'emploi » rappelle les règles.</p>
+<table class="xl">
+  <tr><th></th><th>A — Nom complet</th><th>B — E-mail (facultatif)</th><th>C — Rôle (obligatoire)</th></tr>
+  <tr><td class="n">2</td><td>KABILA MUTOMBO Jean</td><td>jean.kabila@onip.gouv.cd</td><td>Superviseur</td></tr>
+  <tr><td class="n">3</td><td>ILUNGA KABEYA Marie</td><td></td><td>Chef d'équipe</td></tr>
+  <tr><td class="n">4</td><td>MBUYI TSHALA Joseph</td><td></td><td>Agent</td></tr>
+</table>
+<ul>
+  <li><strong>Ligne 1</strong> : les en-têtes, à ne pas modifier. Une personne par ligne à partir de la ligne 2.</li>
+  <li><strong>Nom complet</strong> : obligatoire, tel qu'il sera saisi à la création du compte.</li>
+  <li><strong>E-mail</strong> : facultatif. Sans e-mail, la personne se connectera avec son matricule.</li>
+  <li><strong>Rôle</strong> : obligatoire, à choisir dans la liste déroulante : Agent, Chef d'équipe, Superviseur, Super-superviseur, Direction générale, Admin, Super admin. Les accents et majuscules ne comptent pas (« chef equipe » est accepté).</li>
+</ul>
+<ol class="steps">
+  <li>« Gérer les agents » → bloc <strong>Personnel importé</strong> → « Choisir un fichier » → <strong>Importer</strong>.</li>
+  <li>Si une ligne n'a pas de rôle, ou un rôle inconnu, <strong>tout l'import est refusé</strong> et le message indique les lignes à corriger (ex. « ligne 4 (MBUYI TSHALA Joseph, rôle vide) ») : la liste précédente reste en place.</li>
+  <li>Chaque import <strong>remplace</strong> la liste précédente : importez toujours la liste complète et à jour. Les doublons (même e-mail, ou même nom sans e-mail) ne sont retenus qu'une fois ; les lignes sans nom sont ignorées.</li>
+</ol>
+
+<h2>2.7 Gérer les agents</h2>
+<h3>Créer un compte</h3>
+<ol class="steps">
+  <li>Bloc « Créer un compte » : saisissez le <strong>nom complet</strong> (des suggestions issues du fichier du personnel s'affichent).</li>
+  <li><strong>E-mail</strong> : facultatif. Laissez-le vide pour une personne sans e-mail : elle se connectera avec son matricule.</li>
+  <li>Choisissez le <strong>rôle</strong> (obligatoire). L'administrateur peut créer super-superviseurs, superviseurs, chefs d'équipe, agents et Direction générale ; le superviseur crée des chefs d'équipe ; le chef d'équipe crée des agents.</li>
+  <li>Le mot de passe se remplit tout seul. Cliquez sur <strong>Créer le compte</strong>. Le message indique le <strong>matricule</strong> et le <strong>mot de passe</strong> : notez-les pour les transmettre à la personne. Le mot de passe reste aussi visible dans « Gérer » tant que la personne ne l'a pas changé.</li>
+</ol>
+<div class="note"><strong>Personne absente du fichier du personnel</strong> (nouvelle recrue, renfort…). Normalement, le nom (et l'e-mail s'il est saisi) doivent figurer dans le fichier importé. L'<strong>administrateur</strong> peut cocher <strong>« Personne hors du fichier du personnel »</strong>, sous le formulaire, pour créer le compte sans cette vérification. Les superviseurs et chefs d'équipe n'ont pas cette case.</div>
+<p>Le bouton <strong>« Créer tous les comptes »</strong> crée d'un coup les comptes de toutes les personnes du fichier qui n'en ont pas encore ; les mots de passe générés sont ensuite consultables dans « Gérer ».</p>
+<h3>La liste des comptes</h3>
+<p>Pour chaque compte : nom, e-mail, <strong>matricule</strong>, rôle, zone(s), responsable, statut (actif ou désactivé), date de création. La recherche accepte un nom, un e-mail ou un matricule. Selon vos droits :</p>
+<ul>
+  <li><strong>Responsable</strong> : rattacher un agent à son chef d'équipe, ou un chef d'équipe à son superviseur. Le choix dans la liste est <strong>enregistré tout de suite</strong>, sans bouton à cliquer ;</li>
+  <li><strong>✎ Affecter</strong> : zone(s), communes et quartiers d'un chef d'équipe ou d'un agent (voir 2.9) ;</li>
+  <li><strong>Zones encadrées</strong> : zones d'un superviseur (voir 2.8) ;</li>
+  <li><strong>Gérer</strong> : <strong>changer l'e-mail</strong> (pour ajouter l'e-mail d'une personne qui n'en avait pas ; vide = connexion par matricule seulement), changer le rôle, réinitialiser le mot de passe (le dernier mot de passe généré y est consultable), désactiver ou réactiver, supprimer (administrateur) ;</li>
+  <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : un administrateur doit ensuite la rattacher.</li>
+</ul>
+<figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier » de l'administrateur), comptes avec leur matricule.</figcaption></figure>
+
+<h2>2.8 Zones encadrées d'un superviseur (administrateur)</h2>
+<p>Sur la ligne d'un superviseur, cliquez sur <strong>Zones encadrées</strong>, cochez une ou plusieurs zones, puis <strong>Enregistrer</strong>. Le superviseur ne verra que ces zones (pages Zones, Sites et listes déroulantes) et ne pourra affecter son équipe qu'à l'intérieur.</p>
+<figure><img class="web" src="img/web-supervisor-zones.png" style="max-height:62mm"><figcaption>Choix des zones encadrées par un superviseur.</figcaption></figure>
+
+<h2>2.9 Affecter zones, communes et quartiers</h2>
+<p>Bouton <strong>✎ Affecter</strong> sur la ligne d'un chef d'équipe ou d'un agent. Le superviseur l'utilise pour son équipe ; l'administrateur pour tout le monde.</p>
+<ol class="steps">
+  <li><strong>Zone(s)</strong> : un agent a <strong>une seule</strong> zone (liste déroulante) ; un chef d'équipe peut en avoir <strong>plusieurs</strong>. Pour un chef d'équipe, l'administrateur voit d'abord les <strong>zones affectées par son superviseur</strong>, puis « Ajouter une zone ». Décocher une zone la retire au chef une fois l'affectation enregistrée.</li>
+  <li><strong>Communes et quartiers</strong> : une carte par commune. Cocher la commune coche tous ses quartiers ; on peut aussi cliquer quartier par quartier. La recherche et « Tout cocher / Tout décocher » aident pour les grandes zones. <strong>Rien de coché = toute la zone.</strong></li>
+  <li>La mention <strong>« déjà : … »</strong> sur un quartier indique qu'il est déjà confié à un autre membre du même rôle. Le panneau <strong>« Équipe dans cette zone »</strong> montre qui couvre quels quartiers.</li>
+  <li>Cliquez sur <strong>Enregistrer l'affectation</strong>. L'application de la personne ne proposera que les communes et quartiers confiés, à sa prochaine connexion au serveur.</li>
+</ol>
+<figure><img class="web" src="img/web-affecter.png" style="max-height:105mm"><figcaption>Page « Affecter » d'un chef d'équipe à deux zones.</figcaption></figure>
+<div class="warn">Un agent ou un chef d'équipe <strong>sans zone ne peut rien enregistrer</strong> : son application affiche « Aucune zone d'affectation » et le serveur refuse ses envois. Pensez à affecter chaque nouveau compte de terrain.</div>
+
+<h2>2.10 Historique du superviseur</h2>
+<p>Le superviseur suit l'activité de ses équipes : pour chaque équipe (chef d'équipe en tête), le nombre de foyers, la part de fiches complètes, les sites visités, la dernière activité et une <strong>appréciation</strong> (Excellent, Bon, Moyen, Médiocre).</p>
+<figure><img class="web" src="img/web-historique-sup.png" style="max-height:75mm"><figcaption>Historique des équipes d'un superviseur.</figcaption></figure>
+
+<h2>2.11 Performances (administrateur, Direction générale)</h2>
+<p>Vue d'ensemble de tous les superviseurs et de leurs équipes : classement des superviseurs, puis le détail de chaque équipe, avec les mêmes indicateurs que l'historique.</p>
+<ul>
+  <li><strong>Direction générale</strong> : lien <strong>Performances</strong> dans le menu de sa page Statistiques, et ligne « Voir les performances » dans son profil ;</li>
+  <li><strong>Administrateur</strong> : ligne « Voir les performances » dans son profil.</li>
+</ul>
+<figure><img class="web" src="img/web-performances.png" style="max-height:95mm"><figcaption>Page Performances.</figcaption></figure>
+
+<h2>2.12 Statistiques et carte</h2>
+<p>C'est la page d'accueil de la Direction générale ; l'administrateur et le superviseur y accèdent aussi (lien « Statistiques »). Tous les chiffres portent sur les foyers et fiches <strong>non retirés</strong>.</p>
+
+<h3>La barre de filtres, en haut</h3>
+<p>Les filtres sont regroupés dans une barre <strong>fixée en haut de la page</strong> (elle reste visible quand on fait défiler) : <strong>zone, province, ville, commune, quartier, statut</strong> (complet / incomplet) et <strong>période d'enregistrement</strong> (« enregistré du … au … »). Ils s'appliquent à <strong>toute la page</strong> : indicateurs, graphiques, tableau, classement des quartiers, carte et population. Choisir une zone impose sa province et sa ville. <strong>« Effacer les filtres »</strong> revient à toute la RDC.</p>
+<figure><img class="web" src="img/web-stats-filtres.png"><figcaption>Barre de filtres : ici, la commune de Limete (Kinshasa).</figcaption></figure>
+<div class="note">Les deux grands chiffres du haut, <strong>Total foyers</strong> et <strong>Population totale</strong>, portent toujours sur <strong>toute la RDC</strong> : ils ne changent pas avec les filtres. Les chiffres du lieu et des filtres choisis sont dans les cases en dessous (ex. « Foyers (selon les filtres) »). Les grands nombres sont abrégés : <span class="k">K</span> = mille, <span class="k">M</span> = million, <span class="k">Md</span> = milliard (le nombre exact s'affiche au survol) ; les tableaux donnent toujours le nombre exact.</div>
+
+<h3>Répartition géographique</h3>
+<p>On descend du national au quartier : <strong>RDC → provinces → villes / territoires → communes → quartiers</strong>. Un clic sur une ligne du tableau ouvre le niveau suivant ; le <strong>fil d'Ariane</strong> (ex. RDC › KINSHASA › KINSHASA › LIMETE) permet de remonter.</p>
+<ul>
+  <li><strong>Sept indicateurs</strong> : foyers, personnes recensées, personnes par foyer (moyenne), part des fiches foyers complètes, fiches de repérage, nombre de lieux ayant des données, quartiers avec des foyers ;</li>
+  <li><strong>Foyers par lieu</strong> (les 15 premiers) et <strong>foyers enregistrés par mois</strong> sur les 12 derniers mois ;</li>
+  <li><strong>Tableau complet</strong> des subdivisions : foyers, population, hommes, femmes, personnes par foyer, % de fiches complètes, fiches de repérage, dernier enregistrement, avec une ligne de total. Cliquer sur un titre de colonne trie le tableau ; <strong>« Exporter (CSV) »</strong> l'ouvre dans Excel.</li>
+</ul>
+<p>Une adresse incomplète apparaît sur une ligne « (non renseigné) », en dernier.</p>
+<figure><img class="web" src="img/web-stats-geo.png" style="max-height:110mm"><figcaption>Haut de la page : filtres, totaux RDC, indicateurs et graphiques.</figcaption></figure>
+<figure><img class="web" src="img/web-stats-table.png" style="max-height:55mm"><figcaption>Tableau par province ; un clic sur une province ouvre ses villes.</figcaption></figure>
+
+<h3>Classement des quartiers</h3>
+<p>Pour savoir <strong>quels quartiers ont enregistré le plus de foyers</strong> : les quartiers du lieu et des filtres choisis, du plus grand nombre de foyers au plus petit (les 30 premiers à l'écran), avec leur commune, ville, province, population, personnes par foyer, % de fiches complètes et dernier enregistrement. Un clic sur un quartier ouvre ses chiffres. <strong>« Exporter le classement (CSV) »</strong> donne la liste complète.</p>
+<figure><img class="web" src="img/web-stats-quartiers.png" style="max-height:70mm"><figcaption>Classement des quartiers pour toute la RDC.</figcaption></figure>
+
+<h3>Carte</h3>
+<p>Foyers (orange) et sites de repérage (vert), selon les filtres du haut ; choix « Tout / Adressage / Repérage », vue globale par province et contours administratifs avec leurs chiffres.</p>
+<div class="note">Pour la <strong>Direction générale</strong>, les points de la carte n'indiquent ni le nom du chef de foyer, ni le code du foyer, et n'ouvrent aucune fiche : seuls le statut et la province sont affichés.</div>
+<figure><img class="web" src="img/web-stats-map.png" style="max-height:90mm"><figcaption>Carte filtrée sur la commune de Limete (Kinshasa).</figcaption></figure>
+
+<h3>Population</h3>
+<p>Population recensée <strong>selon les filtres</strong> (personnes, hommes, femmes, mineurs, majeurs) et répartition par tranche d'âge et par sexe, filtrable par sexe et par âge. L'âge est calculé d'après la date de naissance ; les personnes sans sexe ou sans date de naissance ne sont pas comptées.</p>
+<figure><img class="web" src="img/web-stats.png" style="max-height:100mm"><figcaption>Population recensée et tranches d'âge.</figcaption></figure>
+
+<h2>2.13 Mon profil</h2>
+<p>Cliquez sur votre initiale en haut à droite. Le profil rappelle votre e-mail et votre <strong>matricule</strong>. Vous pouvez y <strong>changer votre photo</strong> (JPEG, PNG ou WebP, 2 Mo maximum) et <strong>votre mot de passe</strong>, et vous déconnecter.</p>
+<figure><img class="web" src="img/web-profile.png" style="max-height:80mm"><figcaption>Profil de l'administrateur, avec son matricule et la ligne « Voir les performances ».</figcaption></figure>
+
+<h1>3. Questions fréquentes et dépannage</h1>
+<table>
+  <tr><th style="width:36%">Problème</th><th>Que faire</th></tr>
+  <tr><td>La personne n'a pas d'adresse e-mail</td><td>Laissez l'e-mail vide dans le fichier du personnel et à la création du compte : elle se connecte avec son matricule.</td></tr>
+  <tr><td>Matricule oublié</td><td>Le responsable le retrouve dans « Gérer les agents » (sous le nom de la personne, ou par la recherche).</td></tr>
+  <tr><td>Import du fichier du personnel refusé</td><td>Lisez le message : il indique les lignes sans rôle ou avec un rôle inconnu. Corrigez la colonne C avec la liste déroulante du modèle, puis réimportez.</td></tr>
+  <tr><td>« Ce nom ne correspond à aucun personnel importé »</td><td>Le nom (et l'e-mail s'il y en a un) doit être écrit exactement comme dans le fichier du personnel. Corrigez la saisie ou mettez le fichier à jour. Pour une nouvelle recrue absente du fichier, l'administrateur coche « Personne hors du fichier du personnel ».</td></tr>
+  <tr><td>« Aucune zone d'affectation »</td><td>Le responsable affecte une zone (page « Affecter »), puis la personne revient sur l'accueil avec le réseau.</td></tr>
+  <tr><td>Les listes de communes ou quartiers sont trop courtes</td><td>Elles sont limitées aux communes et quartiers confiés. Demandez au superviseur (web) ou au chef d'équipe (Mon équipe) d'en ajouter.</td></tr>
+  <tr><td>Mot de passe oublié</td><td>L'administrateur (ou le responsable) le réinitialise : « Gérer les agents » → Gérer → Réinitialiser.</td></tr>
+  <tr><td>Compte bloqué</td><td>Le chef d'équipe le débloque dans Mon équipe ; l'administrateur peut aussi réactiver le compte depuis le web.</td></tr>
+  <tr><td>Le terrain demande de corriger une fiche déjà envoyée</td><td>Une fiche envoyée ne se modifie plus sur le téléphone. L'administrateur la corrige depuis le tableau de bord (fiche du foyer → Modifier, voir 2.3).</td></tr>
+  <tr><td>Foyer signalé « GPS &gt; 3 m »</td><td>L'agent a enregistré malgré une précision insuffisante. Filtrez la liste avec « GPS &gt; 3 m » (voir 2.2), contrôlez la position sur la carte et, si besoin, faites refaire le relevé. Conseil à donner à l'agent : se placer à découvert, devant l'entrée de la parcelle, et attendre quelques secondes avant de relever la position.</td></tr>
+  <tr><td>Photo de profil refusée sur le web</td><td>Utilisez une image JPEG, PNG ou WebP de moins de 2 Mo (les photos HEIC d'iPhone ne s'affichent pas dans les navigateurs).</td></tr>
+  <tr><td>Alerte de sécurité dans le navigateur</td><td>Installez le certificat ONIP (voir 1.3) ou cliquez sur « Continuer ».</td></tr>
+  <tr><td>Une page web s'affiche mal</td><td>Rechargez avec Ctrl + F5.</td></tr>
+</table>
+
+<h1>4. Aide-mémoire par rôle</h1>
+<div class="avoid">
+<h2>Administrateur</h2>
+<ol class="steps">
+  <li>Remplir le <strong>modèle du fichier du personnel</strong> (nom, e-mail facultatif, rôle obligatoire) et l'importer.</li>
+  <li>Créer les comptes et transmettre à chacun son <strong>matricule</strong> et son mot de passe.</li>
+  <li>Créer les zones avec leurs quartiers ; importer les sites à visiter.</li>
+  <li>Attribuer à chaque superviseur ses <strong>zones encadrées</strong> ; rattacher les chefs d'équipe à leur superviseur.</li>
+  <li>Suivre le tableau de bord, contrôler les fiches (photos, foyers « GPS &gt; 3 m »), corriger celles signalées par le terrain, consulter les performances.</li>
+</ol>
+</div>
+<div class="avoid">
+<h2>Super-superviseur</h2>
+<ol class="steps">
+  <li>Consulter le tableau de bord, les fiches, les zones et les statistiques ; ouvrir les <strong>Performances</strong> depuis son profil.</li>
+  <li>Si besoin, changer le rôle d'un superviseur ou d'un membre de son équipe : menu <strong>Comptes</strong> → <strong>Rôle</strong>.</li>
+</ol>
+</div>
+<div class="avoid">
+<h2>Superviseur</h2>
+<ol class="steps">
+  <li>Créer ses chefs d'équipe et rattacher les agents à leur chef.</li>
+  <li><strong>Affecter</strong> à chaque chef d'équipe ses zones, communes et quartiers, puis à chaque agent sa zone et ses quartiers.</li>
+  <li>Valider ou rejeter les fiches ; suivre l'historique de ses équipes.</li>
+</ol>
+</div>
+<div class="avoid">
+<h2>Chef d'équipe</h2>
+<ol class="steps">
+  <li>Créer ses agents sur le web (« Gérer les agents ») et leur transmettre matricule et mot de passe.</li>
+  <li>Dans l'application : confier des quartiers à ses agents (Mon équipe), bloquer un agent si nécessaire.</li>
+  <li>Remplir les fiches de repérage des sites à visiter, ou ajouter un site avec « + ».</li>
+  <li>Envoyer régulièrement les données depuis le réseau du bureau.</li>
+</ol>
+</div>
+<div class="avoid">
+<h2>Direction générale</h2>
+<ol class="steps">
+  <li>Consulter les <strong>Statistiques</strong> : choisir dans la barre du haut un lieu, une zone, un statut ou une période ; toute la page suit (chiffres, tableau, classement des quartiers, carte, population). Exporter en CSV si besoin.</li>
+  <li>Repérer avec le <strong>classement des quartiers</strong> ceux qui ont enregistré le plus de foyers.</li>
+  <li>Ouvrir <strong>Performances</strong> pour suivre les superviseurs et leurs équipes.</li>
+</ol>
+</div>
+
+</body>
+</html>

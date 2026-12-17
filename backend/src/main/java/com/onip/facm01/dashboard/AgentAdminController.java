@@ -1,11 +1,18 @@
 package com.onip.facm01.dashboard;
 
+import java.nio.charset.StandardCharsets;
+import java.net.URLDecoder;
+import org.springframework.web.util.UriUtils;
+import org.springframework.web.util.UriComponentsBuilder;
+import jakarta.servlet.http.HttpServletRequest;
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.agent.Identifiers;
 import com.onip.facm01.agent.AgentService;
 import com.onip.facm01.agent.PasswordGenerator;
 import com.onip.facm01.agent.StaffImportService;
+import com.onip.facm01.agent.StaffMember;
 import com.onip.facm01.agent.StaffMemberRepository;
 import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.household.DrcLocations;
@@ -71,7 +78,7 @@ public class AgentAdminController {
         Agent actor = actor(authentication);
         AgentRole actorRole = actor.getRole();
         PageRequest pageRequest = PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
-        String searchTerm = search == null ? "" : search.trim();
+        String searchTerm = Identifiers.searchTerm(search);
         // withGeneratedPassword (pas from) : cette liste est la seule page où un ADMIN doit
         // pouvoir consulter le dernier mot de passe généré automatiquement pour un AUTRE compte
         // (cf. "Gérer" dans agents.html) — cf. le commentaire sur AgentDto.generatedPassword.
@@ -80,7 +87,8 @@ public class AgentAdminController {
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
             default -> agentService.listAgents(searchTerm, pageRequest);
         };
-        Page<AgentDto> agentPage = rawPage.map(AgentDto::withGeneratedPassword);
+        Page<AgentDto> agentPage = rawPage.map(a -> a.getRole().canBeManagedBy(actorRole)
+                ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
         // Comptes dont ce visiteur peut affecter zone / communes / quartiers (bouton "Affecter").
         model.addAttribute("territoryEditable", rawPage.getContent().stream()
                 .filter(a -> canEditTerritory(actor, a))
@@ -93,6 +101,7 @@ public class AgentAdminController {
         model.addAttribute("actorRole", actorRole);
         model.addAttribute("actorId", actor.getId());
         model.addAttribute("roles", actorRole.assignableRoles());
+        model.addAttribute("changeableRoles", actorRole.changeableRoles());
         model.addAttribute("zones", zoneService.listVisibleTo(actor));
         model.addAttribute("supervisors", agentService.listSupervisors().stream().map(AgentDto::from).toList());
         // Un superviseur n'affecte un agent qu'à SES propres chefs d'équipe ; un ADMIN-tier (seul
@@ -114,7 +123,8 @@ public class AgentAdminController {
         // plus), donc on l'envoie en entier côté client plutôt que d'ajouter un endpoint de
         // recherche. "role" est la valeur de l'enum (ex. "AGENT") pour correspondre directement à
         // l'attribut value des <option> du select Rôle, ou "" si non renseigné/reconnu.
-        model.addAttribute("staffSuggestions", staffMemberRepository.findAll().stream()
+        model.addAttribute("staffSuggestions", (actorRole.assignableRoles().isEmpty()
+                ? List.<StaffMember>of() : staffMemberRepository.findAll()).stream()
                 .map(s -> Map.of(
                         "fullName", s.getFullName(),
                         "email", s.getEmail() == null ? "" : s.getEmail(),
@@ -212,13 +222,14 @@ public class AgentAdminController {
             @PathVariable UUID id,
             @RequestParam boolean active,
             Authentication authentication,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
         try {
             Agent target = agentService.getAgent(id);
             requireCanManage(authentication, target);
             if (!active && target.getUsername().equals(authentication.getName())) {
                 redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas désactiver votre propre compte.");
-                return "redirect:/dashboard/agents";
+                return backToList(request);
             }
             agentService.setActive(id, active);
             redirectAttributes.addFlashAttribute("success",
@@ -226,7 +237,7 @@ public class AgentAdminController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return backToList(request);
     }
 
     @PostMapping("/{id}/username")
@@ -234,6 +245,7 @@ public class AgentAdminController {
             @PathVariable UUID id,
             @RequestParam(required = false) String username,
             Authentication authentication,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
         try {
             Agent target = agentService.getAgent(id);
@@ -248,7 +260,7 @@ public class AgentAdminController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return backToList(request);
     }
 
     @PostMapping("/{id}/role")
@@ -256,23 +268,32 @@ public class AgentAdminController {
             @PathVariable UUID id,
             @RequestParam AgentRole role,
             Authentication authentication,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
         try {
             Agent target = agentService.getAgent(id);
-            requireCanManage(authentication, target);
-            requireCanManage(authentication, role);
+            if (actor(authentication).getRole().isReadOnly()) {
+                // SUPER_SUPERVISEUR : seulement superviseur, chef d'équipe et agent.
+                AgentRole actorRole = actor(authentication).getRole();
+                if (!target.getRole().roleCanBeChangedBy(actorRole) || !role.roleCanBeChangedBy(actorRole)) {
+                    throw new IllegalArgumentException("Vous ne pouvez changer que le rôle des superviseurs, chefs d'équipe et agents.");
+                }
+            } else {
+                requireCanManage(authentication, target);
+                requireCanManage(authentication, role);
+            }
             // Changer son propre rôle ferait perdre l'accès à la gestion des comptes (ou au
             // tableau de bord), et on ne pourrait plus revenir en arrière soi-même.
             if (role != target.getRole() && target.getUsername().equals(authentication.getName())) {
                 redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas changer votre propre rôle.");
-                return "redirect:/dashboard/agents";
+                return backToList(request);
             }
             agentService.changeRole(id, role);
-            redirectAttributes.addFlashAttribute("success", "Rôle mis à jour pour " + target.getUsername() + " : " + role);
+            redirectAttributes.addFlashAttribute("success", "Rôle mis à jour pour " + target.getUsername() + " : " + role.label());
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return backToList(request);
     }
 
     // zoneId vide = retirer l'affectation (zone seule ; les communes/quartiers se choisissent sur
@@ -507,6 +528,7 @@ public class AgentAdminController {
             @PathVariable UUID id,
             @RequestParam(required = false) UUID superviseurId,
             Authentication authentication,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
         try {
             Agent actor = actor(authentication);
@@ -526,7 +548,7 @@ public class AgentAdminController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return backToList(request);
     }
 
     @PostMapping("/{id}/reset-password")
@@ -534,6 +556,7 @@ public class AgentAdminController {
             @PathVariable UUID id,
             @RequestParam String newPassword,
             Authentication authentication,
+            HttpServletRequest request,
             RedirectAttributes redirectAttributes) {
         try {
             Agent target = agentService.getAgent(id);
@@ -549,7 +572,7 @@ public class AgentAdminController {
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return backToList(request);
     }
 
     // Suppression définitive — réservée à l'ADMIN/SUPER_ADMIN (cf. SecurityConfig, qui restreint
@@ -595,6 +618,32 @@ public class AgentAdminController {
         if (!roleInvolved.canBeManagedBy(actor(authentication).getRole())) {
             throw new IllegalArgumentException("Vous n'avez pas les droits pour gérer ce rôle.");
         }
+    }
+
+    // Retour à la liste telle qu'elle était affichée (recherche, page) après une action sur une
+    // ligne. Seuls ces deux paramètres sont repris, jamais l'adresse elle-même.
+    private static String backToList(HttpServletRequest request) {
+        UriComponentsBuilder target = UriComponentsBuilder.fromPath("/dashboard/agents");
+        String referer = request.getHeader("Referer");
+        if (referer != null) {
+            try {
+                var from = UriComponentsBuilder.fromUriString(referer).build();
+                if ("/dashboard/agents".equals(from.getPath())) {
+                    String page = from.getQueryParams().getFirst("page");
+                    String search = from.getQueryParams().getFirst("search");
+                    if (page != null && page.matches("\\d{1,6}")) {
+                        target.queryParam("page", page);
+                    }
+                    if (search != null && !search.isBlank()) {
+                        target.queryParam("search", UriUtils.encode(
+                                URLDecoder.decode(search, StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+                    }
+                }
+            } catch (IllegalArgumentException ignored) {
+                // en-tête illisible : liste complète
+            }
+        }
+        return "redirect:" + target.build(true).toUriString();
     }
 
     private Agent actor(Authentication authentication) {

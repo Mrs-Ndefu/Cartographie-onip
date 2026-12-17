@@ -27,7 +27,8 @@
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
-         th:href="@{/dashboard/agents}" class="link-btn">Gérer les agents</a>
+         th:href="@{/dashboard/agents}" class="link-btn"
+         th:text="${currentAgent.role.isReadOnly()} ? 'Comptes' : 'Gérer les agents'">Gérer les agents</a>
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
       </div>
@@ -106,7 +107,7 @@
               <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
             <input type="search" name="search" class="table-search-input"
-                   placeholder="Chef de foyer ou code foyer…" th:value="${search}">
+                   placeholder="Chef, code foyer ou matricule de l'agent…" th:value="${search}">
           </div>
           <select name="zoneId" id="zone-filter" class="filter-select" title="Zone d'affectation">
             <option value="">Toutes les zones</option>
@@ -207,7 +208,7 @@
                       th:title="'Précision GPS au-delà de ' + ${gpsCible} + ' m : le point peut être sur une parcelle voisine'"
                       th:text="${h.location != null and h.location.precision != null} ? 'GPS ±' + ${T(java.lang.Math).ceil(h.location.precision).intValue()} + ' m' : 'GPS ?'">GPS ±8 m</span>
               </td>
-              <td th:text="${h.agentUsername ?: '—'}">-</td>
+              <td><span th:text="${h.agentUsername ?: '—'}">-</span><span th:if="${h.agentMatricule != null and h.agentMatricule != h.agentUsername}" class="agent-matricule" th:text="${h.agentMatricule}">ONIP-00001</span></td>
               <td class="cell-date" th:text="${#temporals.format(h.updatedAt, 'dd/MM/yyyy HH:mm')}">-</td>
               <td class="col-actions">
                 <div class="d-flex gap-1">
@@ -495,7 +496,8 @@
           + '<td>' + escapeHtml(addr) + '</td>'
           + '<td>' + escapeHtml(quartierCell) + '</td>'
           + '<td><span class="status-badge ' + statusClass + '">' + statusLabel + '</span>' + gpsBadge(h) + '</td>'
-          + '<td>' + escapeHtml(h.agentUsername || '—') + '</td>'
+          + '<td>' + escapeHtml(h.agentUsername || '—')
+          +   (h.agentMatricule && h.agentMatricule !== h.agentUsername ? '<span class="agent-matricule">' + escapeHtml(h.agentMatricule) + '</span>' : '') + '</td>'
           + '<td class="cell-date">' + formatDate(h.updatedAt) + '</td>'
           + '<td class="col-actions">'
           +   '<div class="d-flex gap-1">'
@@ -517,6 +519,7 @@
       }
 
       var debounceTimer;
+      var searchSeq = 0; // une réponse en retard ne remplace pas celle de la dernière saisie
       searchInput.addEventListener('input', function () {
         clearTimeout(debounceTimer);
         var term = searchInput.value.trim();
@@ -548,9 +551,11 @@
           if (dateFrom) params.set('dateFrom', dateFrom);
           if (dateTo) params.set('dateTo', dateTo);
 
+          var seq = ++searchSeq;
           fetch('/dashboard/households/search?' + params.toString())
             .then(function (res) { return res.json(); })
             .then(function (results) {
+              if (seq !== searchSeq) return;
               if (paginationNav) paginationNav.style.display = 'none';
               if (countEl) {
                 countEl.textContent = results.length + ' résultat' + (results.length !== 1 ? 's' : '');

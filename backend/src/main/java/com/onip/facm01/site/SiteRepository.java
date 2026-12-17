@@ -37,11 +37,13 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
     // incompletes=true : seulement les fiches signalées par la cloche (PENDING_INCOMPLETE).
     @Query("""
             SELECT s FROM Site s
+            LEFT JOIN s.agent ag
             WHERE s.archived = :archived
               AND (:search = ''
                    OR LOWER(s.nomSite) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(s.ville) LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(s.commune) LIKE LOWER(CONCAT('%', :search, '%')))
+                   OR LOWER(s.commune) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
               AND (:province = '' OR UPPER(s.province) = UPPER(:province))
               AND (:ville = '' OR UPPER(s.ville) = UPPER(:ville))
               AND (:commune = '' OR UPPER(s.commune) = UPPER(:commune))

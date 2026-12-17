@@ -18,7 +18,8 @@
     <nav class="topbar-nav">
       <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
-         th:href="@{/dashboard/agents}" class="link-btn">Gérer les agents</a>
+         th:href="@{/dashboard/agents}" class="link-btn"
+         th:text="${currentAgent.role.isReadOnly()} ? 'Comptes' : 'Gérer les agents'">Gérer les agents</a>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/zones/sites}" class="link-btn">Sites</a>

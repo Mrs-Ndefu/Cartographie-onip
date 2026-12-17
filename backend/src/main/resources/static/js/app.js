@@ -203,6 +203,68 @@ document.addEventListener('click', function (e) {
   }
 })();
 
+// Recherche au fil de la saisie (form.js-live-search) : dès la première lettre, la page est relue
+// avec les mêmes filtres et seules les lignes, le total et la pagination du tableau sont remplacés —
+// le curseur reste dans le champ. L'adresse suit, pour qu'un rechargement garde la recherche.
+(function () {
+  document.querySelectorAll('form.js-live-search').forEach(function (form) {
+    var input = form.querySelector('input[name="search"]');
+    var card = form.closest('.table-card');
+    if (!input || !card) return;
+    var timer = null;
+    var pending = null;
+
+    function swap(selector, fresh) {
+      var oldEl = card.querySelector(selector);
+      var newEl = fresh.querySelector(selector);
+      if (oldEl && newEl) oldEl.replaceWith(newEl);
+      else if (oldEl) oldEl.remove();
+      else if (newEl) card.appendChild(newEl);
+    }
+
+    function run() {
+      var params = new URLSearchParams();
+      new FormData(form).forEach(function (value, key) {
+        value = String(value).trim();
+        if (value) params.set(key, value);
+      });
+      var query = params.toString();
+      var url = new URL(form.action).pathname + (query ? '?' + query : '');
+      if (pending) pending.abort();
+      pending = new AbortController();
+      fetch(url, { signal: pending.signal, credentials: 'same-origin' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        })
+        .then(function (text) {
+          var doc = new DOMParser().parseFromString(text, 'text/html');
+          var freshForm = doc.querySelector('form.js-live-search');
+          if (!freshForm) { location.href = url; return; } // session expirée : page de connexion
+          var fresh = freshForm.closest('.table-card');
+          swap('tbody', fresh);
+          swap('.table-card-count', fresh);
+          swap('.table-card-footer', fresh);
+          history.replaceState(history.state, '', url);
+        })
+        .catch(function () { /* réseau coupé ou saisie suivante : Entrée recharge la page */ });
+    }
+
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(run, 200);
+    });
+  });
+})();
+
+// Enregistrement dès le choix dans la liste (select.js-autosave, ex. responsable d'un compte).
+document.addEventListener('change', function (e) {
+  var select = e.target.closest && e.target.closest('select.js-autosave');
+  if (!select || !select.form) return;
+  select.form.requestSubmit();
+  select.disabled = true; // après l'envoi : évite un double enregistrement
+});
+
 // Bouton « Actualiser » ajouté en tête de la barre du haut de chaque page du tableau de bord (pas
 // d'actualisation automatique) : recharge la page en gardant la position de défilement (cf.
 // ci-dessus). Si un formulaire a été modifié sans être envoyé, on demande confirmation avant de
@@ -213,7 +275,8 @@ document.addEventListener('click', function (e) {
 
   var dirty = false;
   document.addEventListener('input', function (e) {
-    if (e.target && e.target.closest && e.target.closest('form')) dirty = true;
+    var form = e.target && e.target.closest && e.target.closest('form');
+    if (form && form.method !== 'get') dirty = true; // une recherche n'est pas une saisie à perdre
   }, true);
   document.addEventListener('submit', function () { dirty = false; }, true);
 

@@ -7,6 +7,11 @@ import java.util.List;
 public enum AgentRole {
     SUPER_ADMIN,
     ADMIN,
+    // Consultation seule de tout le tableau de bord (toutes les zones) : voit les foyers, le
+    // repérage, les zones, les comptes, les statistiques et les performances, mais n'enregistre,
+    // ne modifie, ne valide et ne supprime rien — sauf son propre profil et le rôle des superviseurs,
+    // chefs d'équipe et agents (cf. roleCanBeChangedBy). Le blocage est fait par SecurityConfig ; les can*() ci-dessous ne font que masquer les boutons.
+    SUPER_SUPERVISEUR,
     SUPERVISEUR,
     // Rôle intermédiaire entre le superviseur et l'agent : le superviseur crée un chef d'équipe
     // et lui affecte des agents (cf. Agent.superviseur, réutilisé pour ce niveau aussi — un
@@ -25,6 +30,7 @@ public enum AgentRole {
         return switch (this) {
             case SUPER_ADMIN -> "Super admin";
             case ADMIN -> "Admin";
+            case SUPER_SUPERVISEUR -> "Super-superviseur";
             case SUPERVISEUR -> "Superviseur";
             case CHEF_EQUIPE -> "Chef d'équipe";
             case DIRECTION_GENERALE -> "Direction générale";
@@ -48,12 +54,22 @@ public enum AgentRole {
         return this == ADMIN || this == SUPER_ADMIN;
     }
 
+    // API REST : voit toutes les fiches, pas seulement les siennes.
+    public boolean canSeeAllRecords() {
+        return isAdminTier() || isReadOnly();
+    }
+
+    // Compte de consultation : aucune écriture (hors changement de rôle, cf. changeableRoles), et jamais de mot de passe généré affiché.
+    public boolean isReadOnly() {
+        return this == SUPER_SUPERVISEUR;
+    }
+
     // Tableau de bord des ménages (liste, carte, détail, ménages retirés). Le SUPER_ADMIN voit
     // tout mais ne pose aucune action sur les ménages ; la DIRECTION_GENERALE n'a accès qu'à la
     // page de statistiques ; le CHEF_EQUIPE n'y a pas accès du tout (rôle structurel, cf. plus
     // haut) — sa seule page est "Gérer les agents" (cf. AgentRole.homePath, SecurityConfig).
     public boolean canViewHouseholds() {
-        return this == SUPER_ADMIN || this == ADMIN || this == SUPERVISEUR;
+        return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR;
     }
 
     // Modifier les champs d'un ménage (formulaire d'édition) : réservé à l'ADMIN et au
@@ -112,11 +128,11 @@ public enum AgentRole {
     // Page cachée des performances (superviseurs, chefs d'équipe, agents) : ADMIN, SUPER_ADMIN et
     // DIRECTION_GENERALE, par la ligne « Voir les performances » de leur profil.
     public boolean canViewPerformances() {
-        return isAdminTier() || this == DIRECTION_GENERALE;
+        return isAdminTier() || this == DIRECTION_GENERALE || this == SUPER_SUPERVISEUR;
     }
 
     public boolean canAccessAgents() {
-        return this == SUPER_ADMIN || this == ADMIN || this == SUPERVISEUR;
+        return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR;
     }
 
     // Page d'accueil après connexion au tableau de bord web (cf. SecurityConfig#dashboardFilterChain,
@@ -136,12 +152,26 @@ public enum AgentRole {
     // CHEF_EQUIPE (plus directement des AGENT) ; un CHEF_EQUIPE crée des AGENT.
     public List<AgentRole> assignableRoles() {
         return switch (this) {
-            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
-            case ADMIN -> List.of(SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
+            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
+            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
             case SUPERVISEUR -> List.of(CHEF_EQUIPE);
             case CHEF_EQUIPE -> List.of(AGENT);
-            case DIRECTION_GENERALE, AGENT -> List.of();
+            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, AGENT -> List.of();
         };
+    }
+
+    // Rôles qu'un SUPER_SUPERVISEUR peut attribuer, et dont il peut changer les titulaires : le
+    // superviseur et son équipe — jamais un compte admin-tier, Direction générale ou son propre rôle.
+    private static final List<AgentRole> TEAM_ROLES = List.of(SUPERVISEUR, CHEF_EQUIPE, AGENT);
+
+    // Rôles proposés par « Changer le rôle » (la création de compte reste sur assignableRoles).
+    public List<AgentRole> changeableRoles() {
+        return this == SUPER_SUPERVISEUR ? TEAM_ROLES : assignableRoles();
+    }
+
+    // Changer le rôle d'un compte (this = rôle actuel, ou nouveau rôle demandé).
+    public boolean roleCanBeChangedBy(AgentRole actorRole) {
+        return actorRole == SUPER_SUPERVISEUR ? TEAM_ROLES.contains(this) : canBeManagedBy(actorRole);
     }
 
     // Un compte de ce rôle (this = la cible) peut-il être géré (activer/désactiver, changer de

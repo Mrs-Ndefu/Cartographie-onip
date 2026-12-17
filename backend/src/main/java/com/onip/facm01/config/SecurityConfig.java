@@ -8,6 +8,9 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -18,6 +21,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -71,11 +75,25 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        // SUPER_SUPERVISEUR (consultation seule) : peut gérer son propre profil, mais
+                        // aucune autre écriture par l'API (synchronisation, photos, suppressions...).
+                        .requestMatchers("/api/me", "/api/me/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/**").access(notReadOnly())
+                        .requestMatchers(HttpMethod.PUT, "/api/**").access(notReadOnly())
+                        .requestMatchers(HttpMethod.PATCH, "/api/**").access(notReadOnly())
+                        .requestMatchers(HttpMethod.DELETE, "/api/**").access(notReadOnly())
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         (req, res, ex) -> res.sendError(401, "Non authentifié")));
         return http.build();
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> notReadOnly() {
+        return (authentication, context) -> new AuthorizationDecision(authentication.get().isAuthenticated()
+                && !(authentication.get() instanceof AnonymousAuthenticationToken)
+                && authentication.get().getAuthorities().stream()
+                .noneMatch(a -> a.getAuthority().equals("ROLE_SUPER_SUPERVISEUR")));
     }
 
     @Bean
@@ -87,6 +105,9 @@ public class SecurityConfig {
                 // - SUPER_ADMIN : voit tout, ne pose aucune action sur les ménages ; garde la
                 //   gestion des comptes.
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
+                // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
+                //   des règles GET, plus son propre profil et le changement de rôle d'un superviseur,
+                //   chef d'équipe ou agent (cf. AgentRole.roleCanBeChangedBy).
                 // - SUPERVISEUR : voit, modifie et restaure les ménages ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
@@ -98,11 +119,11 @@ public class SecurityConfig {
                         // Contours de la carte : chiffres agrégés par zone, aussi pour la carte de la
                         // page Statistiques de la Direction générale.
                         .requestMatchers(HttpMethod.GET, "/dashboard/boundaries/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DIRECTION_GENERALE")
-                        .requestMatchers("/dashboard/stats", "/dashboard/stats/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/stats", "/dashboard/stats/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/archive")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/restore")
@@ -129,17 +150,22 @@ public class SecurityConfig {
                         // Historique des superviseurs et de leurs équipes : page cachée de l'ADMIN et de
                         // la Direction générale (cf. AgentRole.canViewPerformances).
                         .requestMatchers("/dashboard/historique/superviseurs")
-                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "DIRECTION_GENERALE")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPER_SUPERVISEUR", "DIRECTION_GENERALE")
                         // Import du personnel et suppression d'un compte : réservés à l'ADMIN/SUPER_ADMIN,
                         // donc listés avant la règle générale sur /dashboard/agents/** (ouverte en plus
                         // au SUPERVISEUR, qui ne doit pouvoir que désactiver ses agents, pas les supprimer).
                         .requestMatchers(HttpMethod.POST,
                                 "/dashboard/agents/import-staff", "/dashboard/agents/create-all", "/dashboard/agents/*/delete")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/role")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
+                        // Liste des comptes seulement, pas les pages d'affectation.
+                        .requestMatchers(HttpMethod.GET, "/dashboard/agents")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard", "/dashboard/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR")
                         .anyRequest().denyAll())
                 .formLogin(form -> form
                         .loginPage("/login")

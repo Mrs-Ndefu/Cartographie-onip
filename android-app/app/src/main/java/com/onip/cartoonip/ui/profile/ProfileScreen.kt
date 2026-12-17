@@ -215,6 +215,7 @@ private fun ProfileAvatar(photoDataUrl: String?, initial: Char?) {
 private val ROLE_LABELS = mapOf(
     "AGENT" to "Agent",
     "CHEF_EQUIPE" to "Chef d'équipe",
+    "SUPER_SUPERVISEUR" to "Super-superviseur",
     "SUPERVISEUR" to "Superviseur",
     "ADMIN" to "Administrateur",
     "SUPER_ADMIN" to "Super administrateur",

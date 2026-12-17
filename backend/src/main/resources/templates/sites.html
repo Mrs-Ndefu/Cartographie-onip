@@ -49,7 +49,7 @@
            th:text="${incompletes} ? '← Toutes les fiches' : 'Incomplètes (' + ${countSitesIncomplets} + ')'">Incomplètes</a>
         <a th:href="${retirees} ? @{/dashboard/sites} : @{/dashboard/sites(retirees=true)}" class="link-btn"
            th:text="${retirees} ? '← Fiches actives' : 'Fiches retirées'">Fiches retirées</a>
-        <form id="site-filters" th:action="@{/dashboard/sites}" method="get" class="table-search-form" role="search">
+        <form id="site-filters" th:action="@{/dashboard/sites}" method="get" class="table-search-form js-live-search" role="search">
           <input type="hidden" name="retirees" th:if="${retirees}" value="true">
           <input type="hidden" name="incompletes" th:if="${incompletes}" value="true">
           <svg class="table-search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -57,7 +57,7 @@
             <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
           <input type="search" name="search" class="table-search-input"
-                 placeholder="Nom du site, ville ou commune…" th:value="${search}">
+                 placeholder="Site, ville, commune ou matricule…" th:value="${search}">
           <button type="submit" class="visually-hidden">Rechercher</button>
         </form>
         </div>
@@ -141,7 +141,7 @@
                 <span th:if="${s.validation.name() == 'VALIDE'}" class="status-badge status-complet status-badge-sm">Validée</span>
                 <span th:if="${s.validation.name() == 'REJETE'}" class="status-badge status-a-verifier status-badge-sm">Rejetée</span>
               </td>
-              <td th:text="${s.agentUsername ?: '-'}">-</td>
+              <td><span th:text="${s.agentUsername ?: '-'}">-</span><span th:if="${s.agentMatricule != null and s.agentMatricule != s.agentUsername}" class="agent-matricule" th:text="${s.agentMatricule}">ONIP-00001</span></td>
               <td class="cell-date" th:text="${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">-</td>
               <td class="col-actions">
                 <div class="d-flex gap-1 justify-content-end">
