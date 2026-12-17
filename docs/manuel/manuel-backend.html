@@ -117,7 +117,7 @@
   <tr><th style="width:20%">Rôle</th><th>Tableau de bord web</th><th>Application mobile</th></tr>
   <tr><td><strong>Super admin</strong></td><td>Voit tout ; gère tous les comptes, y compris les administrateurs. Ne modifie pas les foyers.</td><td>—</td></tr>
   <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
-  <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents.</td><td>—</td></tr>
+  <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents, et choisir le <strong>superviseur</strong> d'un chef d'équipe.</td><td>—</td></tr>
   <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; historique de ses équipes.</td><td>—</td></tr>
   <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
   <tr><td><strong>Agent</strong></td><td>Pas d'accès.</td><td>Adressage des foyers.</td></tr>
@@ -247,11 +247,11 @@
 <h3>La liste des comptes</h3>
 <p>Pour chaque compte : nom, e-mail, <strong>matricule</strong>, rôle, zone(s), responsable, statut (actif ou désactivé), date de création. La recherche accepte un nom, un e-mail ou un matricule. Selon vos droits :</p>
 <ul>
-  <li><strong>Responsable</strong> : rattacher un agent à son chef d'équipe, ou un chef d'équipe à son superviseur. Le choix dans la liste est <strong>enregistré tout de suite</strong>, sans bouton à cliquer ;</li>
+  <li><strong>Responsable</strong> : rattacher un agent à son chef d'équipe, ou un chef d'équipe à son superviseur. Le choix dans la liste est <strong>enregistré tout de suite</strong>, sans bouton à cliquer. Le super-superviseur choisit seulement le superviseur d'un chef d'équipe ;</li>
   <li><strong>✎ Affecter</strong> : zone(s), communes et quartiers d'un chef d'équipe ou d'un agent (voir 2.9) ;</li>
   <li><strong>Zones encadrées</strong> : zones d'un superviseur (voir 2.8) ;</li>
   <li><strong>Gérer</strong> : <strong>changer l'e-mail</strong> (pour ajouter l'e-mail d'une personne qui n'en avait pas ; vide = connexion par matricule seulement), changer le rôle, réinitialiser le mot de passe (le dernier mot de passe généré y est consultable), désactiver ou réactiver, supprimer (administrateur) ;</li>
-  <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : un administrateur doit ensuite la rattacher. Si elle n'a plus de zone, la page pour lui en choisir une s'ouvre aussitôt.</li>
+  <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : il faut ensuite la rattacher (pour un agent : l'administrateur ou le superviseur). Si elle n'a plus de zone, la page pour lui en choisir une s'ouvre aussitôt.</li>
 </ul>
 <figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier » de l'administrateur), comptes avec leur matricule.</figcaption></figure>
 
@@ -353,6 +353,7 @@
   <li>Consulter le tableau de bord, les fiches, les zones et les statistiques ; ouvrir les <strong>Performances</strong> depuis son profil.</li>
   <li>Si besoin, changer le rôle d'un superviseur ou d'un membre de son équipe : menu <strong>Comptes</strong> → <strong>Rôle</strong>.</li>
   <li>Lui affecter ensuite sa zone : <strong>✎ Affecter</strong> pour un chef d'équipe ou un agent, <strong>Zones encadrées</strong> pour un superviseur.</li>
+  <li>Choisir le superviseur d'un chef d'équipe, colonne <strong>Responsable</strong>.</li>
 </ol>
 </div>
 <div class="avoid">

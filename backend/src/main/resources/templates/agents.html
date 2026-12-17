@@ -213,7 +213,7 @@
                     </optgroup>
                   </select>
                 </form>
-                <form th:if="${a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignSupervisors()}"
+                <form th:if="${a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignChefsToSupervisors()}"
                       th:action="@{/dashboard/agents/{id}/superviseur(id=${a.id})}" method="post" class="agents-inline-form">
                   <select name="superviseurId" class="form-select form-select-sm js-autosave" aria-label="Superviseur">
                     <option value="">— Aucun —</option>
@@ -221,7 +221,7 @@
                             th:selected="${a.superviseurId != null and s.id == a.superviseurId}">Superviseur</option>
                   </select>
                 </form>
-                <span th:unless="${(a.role.name() == 'AGENT' and (actorRole.canAssignSupervisors() or actorRole.name() == 'SUPERVISEUR')) or (a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignSupervisors())}"
+                <span th:unless="${(a.role.name() == 'AGENT' and (actorRole.canAssignSupervisors() or actorRole.name() == 'SUPERVISEUR')) or (a.role.name() == 'CHEF_EQUIPE' and actorRole.canAssignChefsToSupervisors())}"
                       class="agent-muted" th:text="${a.superviseurName ?: '—'}">—</span>
               </td>
               <td>
@@ -290,7 +290,7 @@
                       </select>
                       <button type="submit" class="btn btn-sm btn-outline-primary">Changer le rôle</button>
                     </form>
-                    <p class="agent-muted small mb-0">Un changement de rôle détache la personne de son responsable et de son équipe. Vérifiez ensuite sa zone.</p>
+                    <p class="agent-muted small mb-0">Un changement de rôle détache la personne de son responsable et de son équipe. Vérifiez ensuite sa zone et son responsable.</p>
                   </div>
                 </details>
                 <span th:unless="${a.role.canBeManagedBy(actorRole) or (actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole))}" class="agent-muted"

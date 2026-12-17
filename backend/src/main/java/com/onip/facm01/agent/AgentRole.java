@@ -9,8 +9,9 @@ public enum AgentRole {
     ADMIN,
     // Consultation seule de tout le tableau de bord (toutes les zones) : voit les foyers, le
     // repérage, les zones, les comptes, les statistiques et les performances, mais n'enregistre,
-    // ne modifie, ne valide et ne supprime rien — sauf son propre profil, et le rôle et les zones des
-    // superviseurs, chefs d'équipe et agents (cf. roleCanBeChangedBy, canAssignAnyZone). Le blocage est fait par SecurityConfig ; les can*() ci-dessous ne font que masquer les boutons.
+    // ne modifie, ne valide et ne supprime rien — sauf son propre profil, le rôle et les zones des
+    // superviseurs, chefs d'équipe et agents, et le superviseur d'un chef d'équipe (cf.
+    // roleCanBeChangedBy, canAssignAnyZone, canAssignChefsToSupervisors). Le blocage est fait par SecurityConfig ; les can*() ci-dessous ne font que masquer les boutons.
     SUPER_SUPERVISEUR,
     SUPERVISEUR,
     // Rôle intermédiaire entre le superviseur et l'agent : le superviseur crée un chef d'équipe
@@ -112,6 +113,12 @@ public enum AgentRole {
     // (cf. AgentAdminController#create), mais ne peut pas réaffecter un compte existant ici.
     public boolean canAssignSupervisors() {
         return isAdminTier();
+    }
+
+    // Choisir le superviseur responsable d'un chef d'équipe. Le SUPER_SUPERVISEUR s'arrête là : le chef
+    // d'équipe d'un agent reste choisi par l'ADMIN ou le superviseur.
+    public boolean canAssignChefsToSupervisors() {
+        return isAdminTier() || this == SUPER_SUPERVISEUR;
     }
 
     // Les zones d'affectation sont définies à l'avance par l'ADMIN ; SUPER_ADMIN et SUPERVISEUR

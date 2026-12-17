@@ -19,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -89,7 +90,7 @@ class SuperSuperviseurReadOnlyTest {
             // Aucun formulaire d'écriture rendu (le JS du tableau de bord contient un gabarit de
             // formulaire, protégé par canRemove : seul le HTML hors scripts est contrôlé).
             assertThat(html.replaceAll("(?s)<script.*?</script>", "")
-                    .replaceAll("<form action=\"/dashboard/agents/[0-9a-f-]{36}/role\" method=\"post\"", ""))
+                    .replaceAll("<form action=\"/dashboard/agents/[0-9a-f-]{36}/(role|superviseur)\" method=\"post\"", ""))
                     .as(path).doesNotContain("method=\"post\"");
             assertThat(html).as(path).doesNotContain(SECRET);
         }
@@ -161,6 +162,44 @@ class SuperSuperviseurReadOnlyTest {
         assertThat(after.getSupervisedZones()).isEmpty();
     }
 
+    // Responsable : seulement le superviseur d'un chef d'équipe, jamais le chef d'un agent.
+    @Test
+    void choosesOnlySupervisorOfChef() throws Exception {
+        var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
+        Agent sup = account(AgentRole.SUPERVISEUR);
+        Agent chef = account(AgentRole.CHEF_EQUIPE);
+        Agent agent = account(AgentRole.AGENT);
+
+        assign(me, chef, sup);
+        assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur().getId()).isEqualTo(sup.getId());
+        assign(me, agent, chef);
+        assertThat(agentRepository.findById(agent.getId()).orElseThrow().getSuperviseur()).isNull();
+        assign(me, agent, sup);
+        assertThat(agentRepository.findById(agent.getId()).orElseThrow().getSuperviseur()).isNull();
+        assign(me, sup, sup);
+        assertThat(agentRepository.findById(sup.getId()).orElseThrow().getSuperviseur()).isNull();
+        // Un chef d'équipe n'est pas rattaché à un autre chef : le superviseur en place reste.
+        assign(me, chef, account(AgentRole.CHEF_EQUIPE));
+        assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur().getId()).isEqualTo(sup.getId());
+
+        String chefRow = mvc.perform(get("/dashboard/agents").param("search", chef.getUsername()).with(me))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(chefRow).contains("/dashboard/agents/" + chef.getId() + "/superviseur");
+        String agentRow = mvc.perform(get("/dashboard/agents").param("search", agent.getUsername()).with(me))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(agentRow).contains(agent.getUsername()).doesNotContain("/superviseur\"");
+    }
+
+    private Agent account(AgentRole role) {
+        return agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Compte " + role, role));
+    }
+
+    private void assign(RequestPostProcessor me, Agent target, Agent responsable) throws Exception {
+        mvc.perform(post("/dashboard/agents/" + target.getId() + "/superviseur")
+                        .param("superviseurId", responsable.getId().toString()).with(me).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+    }
+
     // Recherche par matricule de l'agent, et retour à la même recherche après une action.
     @Test
     void searchByMatricule() throws Exception {
@@ -204,9 +243,10 @@ class SuperSuperviseurReadOnlyTest {
                 for (String pattern : info.getPatternValues()) {
                     if (pattern.startsWith("/api/auth") || pattern.startsWith("/api/me")
                             || pattern.startsWith("/dashboard/profile")
-                            // Exceptions vérifiées par changesOnlyTeamRoles et assignsZones.
+                            // Exceptions vérifiées par changesOnlyTeamRoles, assignsZones et
+                            // choosesOnlySupervisorOfChef.
                             || List.of("/dashboard/agents/{id}/role", "/dashboard/agents/{id}/territoire",
-                                    "/dashboard/agents/{id}/zones").contains(pattern)) {
+                                    "/dashboard/agents/{id}/zones", "/dashboard/agents/{id}/superviseur").contains(pattern)) {
                         continue;
                     }
                     String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());

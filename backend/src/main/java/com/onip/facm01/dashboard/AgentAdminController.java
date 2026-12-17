@@ -547,7 +547,9 @@ public class AgentAdminController {
             if (actor.getRole() == AgentRole.SUPERVISEUR) {
                 // Ses chefs d'équipe, ou un chef libre qu'il rattache alors à son équipe.
                 agentService.assignAgentToChefForSupervisor(id, superviseurId, actor);
-            } else if (!actor.getRole().canAssignSupervisors()) {
+            } else if (actor.getRole().isReadOnly() && target.getRole() != AgentRole.CHEF_EQUIPE) {
+                throw new IllegalArgumentException("Vous ne pouvez choisir que le superviseur d'un chef d'équipe.");
+            } else if (!actor.getRole().canAssignSupervisors() && !actor.getRole().canAssignChefsToSupervisors()) {
                 throw new IllegalArgumentException("Vous n'avez pas les droits pour affecter ce compte à un encadrant.");
             } else {
                 agentService.assignSupervisor(id, superviseur);
