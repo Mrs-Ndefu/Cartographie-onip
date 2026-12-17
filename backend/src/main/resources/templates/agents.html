@@ -171,7 +171,7 @@
                 <!-- Superviseur : zones qu'il encadre, attribuées par l'ADMIN. -->
                 <th:block th:if="${a.role.name() == 'SUPERVISEUR'}">
                   <span class="agent-muted" th:text="${a.supervisedZoneLabels.isEmpty()} ? '—' : ${#strings.listJoin(a.supervisedZoneLabels, ' · ')}">—</span>
-                  <a th:if="${actorRole.isAdminTier()}" th:href="@{/dashboard/agents/{id}/zones(id=${a.id})}"
+                  <a th:if="${actorRole.canAssignAnyZone()}" th:href="@{/dashboard/agents/{id}/zones(id=${a.id})}"
                      class="agent-assign-link">Zones encadrées</a>
                 </th:block>
                 <!-- Chef d'équipe / agent : zone, puis communes et quartiers confiés (vides = toute la
@@ -279,8 +279,8 @@
                     </form>
                   </div>
                 </details>
-                <!-- Super-superviseur : seule action possible, changer le rôle d'un superviseur ou
-                     d'un membre de son équipe. -->
+                <!-- Super-superviseur : changer le rôle d'un superviseur ou d'un membre de son
+                     équipe (et leurs zones, colonne Zone). -->
                 <details class="agent-manage" th:if="${actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole)}">
                   <summary class="btn btn-sm btn-outline-secondary">Rôle</summary>
                   <div class="agent-manage-panel">
@@ -290,7 +290,7 @@
                       </select>
                       <button type="submit" class="btn btn-sm btn-outline-primary">Changer le rôle</button>
                     </form>
-                    <p class="agent-muted small mb-0">Un changement de rôle détache la personne de son responsable et de son équipe.</p>
+                    <p class="agent-muted small mb-0">Un changement de rôle détache la personne de son responsable et de son équipe. Vérifiez ensuite sa zone.</p>
                   </div>
                 </details>
                 <span th:unless="${a.role.canBeManagedBy(actorRole) or (actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole))}" class="agent-muted"

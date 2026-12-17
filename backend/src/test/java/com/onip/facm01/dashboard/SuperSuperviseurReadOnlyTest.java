@@ -8,6 +8,8 @@ import com.onip.facm01.household.Household;
 import com.onip.facm01.household.HouseholdMember;
 import com.onip.facm01.household.HouseholdRepository;
 import com.onip.facm01.household.HouseholdStatus;
+import com.onip.facm01.zone.Zone;
+import com.onip.facm01.zone.ZoneRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // SUPER_SUPERVISEUR : consulte tout le tableau de bord, n'écrit nulle part — sauf son profil et le
-// rôle d'un superviseur, chef d'équipe ou agent.
+// rôle et les zones d'un superviseur, chef d'équipe ou agent.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -51,6 +53,8 @@ class SuperSuperviseurReadOnlyTest {
     AgentRepository agentRepository;
     @Autowired
     HouseholdRepository householdRepository;
+    @Autowired
+    ZoneRepository zoneRepository;
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping mappings;
@@ -100,8 +104,7 @@ class SuperSuperviseurReadOnlyTest {
         UUID id = UUID.randomUUID();
         for (String path : List.of("/dashboard/households/" + household.getId() + "/edit",
                 "/dashboard/households/" + household.getId() + "/edit-form", "/dashboard/sites/" + id + "/edit",
-                "/dashboard/zones/sites/new", "/dashboard/zones/sites/" + id + "/edit", "/dashboard/zones/" + id + "/quartiers",
-                "/dashboard/agents/" + id + "/territoire", "/dashboard/agents/" + id + "/zones")) {
+                "/dashboard/zones/sites/new", "/dashboard/zones/sites/" + id + "/edit", "/dashboard/zones/" + id + "/quartiers")) {
             mvc.perform(get(path).with(user(LOGIN).roles("SUPER_SUPERVISEUR"))).andExpect(status().isForbidden());
         }
     }
@@ -121,6 +124,41 @@ class SuperSuperviseurReadOnlyTest {
                 agentRepository.delete(target);
             }
         }
+    }
+
+    // Après un changement de rôle qui laisse sans zone : page d'affectation, puis zone enregistrée.
+    @Test
+    void assignsZones() throws Exception {
+        Zone zone = zoneRepository.save(new Zone(UUID.randomUUID(), "SS-" + UUID.randomUUID().toString().substring(0, 4),
+                "Kinshasa", "Kinshasa", List.of("Gombe")));
+        var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
+        Agent target = agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Cible", AgentRole.AGENT));
+        String base = "/dashboard/agents/" + target.getId();
+
+        mvc.perform(post(base + "/role").param("role", "SUPERVISEUR").with(me).with(csrf())).andExpect(redirectedUrl(base + "/zones"));
+        assertThat(mvc.perform(get(base + "/zones").flashAttr("success", "CHOISIR-ZONE").with(me)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("CHOISIR-ZONE", zone.getCode());
+        mvc.perform(post(base + "/zones").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
+        assertThat(agentRepository.findById(target.getId()).orElseThrow().supervisesZone(zone.getId())).isTrue();
+
+        mvc.perform(post(base + "/role").param("role", "AGENT").with(me).with(csrf())).andExpect(redirectedUrl(base + "/territoire"));
+        assertThat(mvc.perform(get(base + "/territoire").flashAttr("success", "CHOISIR-ZONE").with(me)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("CHOISIR-ZONE", zone.getCode());
+        mvc.perform(post(base + "/territoire").param("zoneId", zone.getId().toString()).with(me).with(csrf()));
+        assertThat(agentRepository.findById(target.getId()).orElseThrow().worksInZone(zone.getId())).isTrue();
+
+        // Zone conservée : simple retour à la liste ; le chef d'équipe se réaffecte aussi.
+        mvc.perform(post(base + "/role").param("role", "CHEF_EQUIPE").with(me).with(csrf())).andExpect(redirectedUrl("/dashboard/agents"));
+        mvc.perform(post(base + "/territoire").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
+        assertThat(agentRepository.findById(target.getId()).orElseThrow().worksInZone(zone.getId())).isTrue();
+
+        // Un compte admin ne reçoit pas de zone par ce biais.
+        Agent admin = agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Admin", AgentRole.ADMIN));
+        mvc.perform(post("/dashboard/agents/" + admin.getId() + "/territoire").param("zoneId", zone.getId().toString()).with(me).with(csrf()));
+        mvc.perform(post("/dashboard/agents/" + admin.getId() + "/zones").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
+        Agent after = agentRepository.findById(admin.getId()).orElseThrow();
+        assertThat(after.getZone()).isNull();
+        assertThat(after.getSupervisedZones()).isEmpty();
     }
 
     // Recherche par matricule de l'agent, et retour à la même recherche après une action.
@@ -166,8 +204,9 @@ class SuperSuperviseurReadOnlyTest {
                 for (String pattern : info.getPatternValues()) {
                     if (pattern.startsWith("/api/auth") || pattern.startsWith("/api/me")
                             || pattern.startsWith("/dashboard/profile")
-                            // Seule exception, vérifiée par changesOnlyTeamRoles.
-                            || pattern.equals("/dashboard/agents/{id}/role")) {
+                            // Exceptions vérifiées par changesOnlyTeamRoles et assignsZones.
+                            || List.of("/dashboard/agents/{id}/role", "/dashboard/agents/{id}/territoire",
+                                    "/dashboard/agents/{id}/zones").contains(pattern)) {
                         continue;
                     }
                     String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());

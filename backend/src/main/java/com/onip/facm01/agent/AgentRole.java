@@ -9,8 +9,8 @@ public enum AgentRole {
     ADMIN,
     // Consultation seule de tout le tableau de bord (toutes les zones) : voit les foyers, le
     // repérage, les zones, les comptes, les statistiques et les performances, mais n'enregistre,
-    // ne modifie, ne valide et ne supprime rien — sauf son propre profil et le rôle des superviseurs,
-    // chefs d'équipe et agents (cf. roleCanBeChangedBy). Le blocage est fait par SecurityConfig ; les can*() ci-dessous ne font que masquer les boutons.
+    // ne modifie, ne valide et ne supprime rien — sauf son propre profil, et le rôle et les zones des
+    // superviseurs, chefs d'équipe et agents (cf. roleCanBeChangedBy, canAssignAnyZone). Le blocage est fait par SecurityConfig ; les can*() ci-dessous ne font que masquer les boutons.
     SUPER_SUPERVISEUR,
     SUPERVISEUR,
     // Rôle intermédiaire entre le superviseur et l'agent : le superviseur crée un chef d'équipe
@@ -59,7 +59,7 @@ public enum AgentRole {
         return isAdminTier() || isReadOnly();
     }
 
-    // Compte de consultation : aucune écriture (hors changement de rôle, cf. changeableRoles), et jamais de mot de passe généré affiché.
+    // Compte de consultation : aucune écriture (hors rôle et zones des équipes), et jamais de mot de passe généré affiché.
     public boolean isReadOnly() {
         return this == SUPER_SUPERVISEUR;
     }
@@ -158,6 +158,12 @@ public enum AgentRole {
             case CHEF_EQUIPE -> List.of(AGENT);
             case SUPER_SUPERVISEUR, DIRECTION_GENERALE, AGENT -> List.of();
         };
+    }
+
+    // Affecter n'importe quelle zone à un superviseur, chef d'équipe ou agent. Le SUPER_SUPERVISEUR
+    // en a besoin : changer un rôle peut laisser la personne sans zone, donc bloquée sur le terrain.
+    public boolean canAssignAnyZone() {
+        return isAdminTier() || this == SUPER_SUPERVISEUR;
     }
 
     // Rôles qu'un SUPER_SUPERVISEUR peut attribuer, et dont il peut changer les titulaires : le

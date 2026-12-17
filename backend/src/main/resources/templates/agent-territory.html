@@ -28,6 +28,7 @@
   </header>
 
   <section class="agents-messages">
+    <div th:if="${success}" class="alert alert-success py-2" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 alert-persistent" th:text="${error}">-</div>
   </section>
 

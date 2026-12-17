@@ -106,8 +106,8 @@ public class SecurityConfig {
                 //   gestion des comptes.
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
                 // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
-                //   des règles GET, plus son propre profil et le changement de rôle d'un superviseur,
-                //   chef d'équipe ou agent (cf. AgentRole.roleCanBeChangedBy).
+                //   des règles GET, plus son propre profil, et le rôle et les zones d'un superviseur,
+                //   chef d'équipe ou agent (cf. AgentRole.roleCanBeChangedBy, canAssignAnyZone).
                 // - SUPERVISEUR : voit, modifie et restaure les ménages ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
@@ -159,7 +159,8 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/role")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
-                        // Liste des comptes seulement, pas les pages d'affectation.
+                        .requestMatchers("/dashboard/agents/*/territoire", "/dashboard/agents/*/zones")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/agents")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")

@@ -271,7 +271,7 @@ public class AgentService {
         return agentRepository.save(agent);
     }
 
-    // Zones encadrées par un superviseur (ADMIN-tier uniquement, vérifié par l'appelant).
+    // Zones encadrées par un superviseur (AgentRole.canAssignAnyZone, vérifié par l'appelant).
     @Transactional
     public Agent setSupervisedZones(UUID id, List<Zone> zones) {
         Agent agent = getAgent(id);
@@ -298,7 +298,7 @@ public class AgentService {
     /**
      * Affecte une zone et, dans cette zone, des communes et quartiers (vides = toute la zone) à un
      * CHEF_EQUIPE ou un AGENT :
-     * - ADMIN / SUPER_ADMIN : n'importe quelle zone ;
+     * - ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR : n'importe quelle zone ;
      * - SUPERVISEUR : un membre de son équipe, dans une des zones qu'il encadre ;
      * - CHEF_EQUIPE (depuis l'app) : un de ses agents, dans sa propre zone et parmi les communes /
      *   quartiers qui lui sont confiés.
@@ -316,7 +316,7 @@ public class AgentService {
             throw new IllegalArgumentException("Seuls les chefs d'équipe et les agents reçoivent des quartiers.");
         }
         switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN -> { }
+            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> { }
             case SUPERVISEUR -> {
                 if (!isInTeamOf(target, actor)) {
                     throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");
@@ -360,7 +360,7 @@ public class AgentService {
     /**
      * Zones d'un chef d'équipe (une ou plusieurs ; la première devient sa zone principale) et,
      * dans ces zones, communes / quartiers confiés (vides = toutes ses zones) :
-     * ADMIN / SUPER_ADMIN, ou son superviseur dans les zones qu'il encadre.
+     * ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR, ou son superviseur dans les zones qu'il encadre.
      */
     @Transactional
     public Agent assignChefZones(UUID targetId, List<Zone> zones, List<String> communes, List<String> quartiers, Agent actor) {
@@ -372,7 +372,7 @@ public class AgentService {
             throw new IllegalArgumentException("Seul un chef d'équipe peut avoir plusieurs zones.");
         }
         switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN -> { }
+            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> { }
             case SUPERVISEUR -> {
                 if (!isInTeamOf(target, actor)) {
                     throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");

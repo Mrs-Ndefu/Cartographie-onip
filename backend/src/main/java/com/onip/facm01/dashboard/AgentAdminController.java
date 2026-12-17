@@ -288,8 +288,18 @@ public class AgentAdminController {
                 redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas changer votre propre rôle.");
                 return backToList(request);
             }
-            agentService.changeRole(id, role);
-            redirectAttributes.addFlashAttribute("success", "Rôle mis à jour pour " + target.getUsername() + " : " + role.label());
+            AgentRole previous = target.getRole();
+            Agent saved = agentService.changeRole(id, role);
+            String message = "Rôle mis à jour pour " + saved.getUsername() + " : " + role.label();
+            // Le nouveau rôle peut laisser la personne sans zone : le super-superviseur passe alors
+            // directement à la page où la choisir.
+            boolean supervisor = role == AgentRole.SUPERVISEUR;
+            boolean noZone = supervisor ? saved.getSupervisedZones().isEmpty() : saved.getWorkZones().isEmpty();
+            if (role != previous && noZone && actor(authentication).getRole().isReadOnly()) {
+                redirectAttributes.addFlashAttribute("success", message + ". Choisissez maintenant sa zone.");
+                return "redirect:/dashboard/agents/" + id + (supervisor ? "/zones" : "/territoire");
+            }
+            redirectAttributes.addFlashAttribute("success", message);
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
@@ -430,13 +440,13 @@ public class AgentAdminController {
         }
     }
 
-    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN uniquement.
+    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR uniquement.
     @GetMapping("/{id}/zones")
     public String supervisedZonesForm(@PathVariable UUID id, Authentication authentication, Model model,
                                       RedirectAttributes redirectAttributes) {
         Agent actor = actor(authentication);
         Agent target = agentService.getAgent(id);
-        if (!actor.getRole().isAdminTier() || target.getRole() != AgentRole.SUPERVISEUR) {
+        if (!actor.getRole().canAssignAnyZone() || target.getRole() != AgentRole.SUPERVISEUR) {
             redirectAttributes.addFlashAttribute("error", "Seul un administrateur attribue les zones d'un superviseur.");
             return "redirect:/dashboard/agents";
         }
@@ -469,7 +479,7 @@ public class AgentAdminController {
             RedirectAttributes redirectAttributes) {
         try {
             Agent actor = actor(authentication);
-            if (!actor.getRole().isAdminTier()) {
+            if (!actor.getRole().canAssignAnyZone()) {
                 throw new IllegalArgumentException("Seul un administrateur attribue les zones d'un superviseur.");
             }
             List<Zone> zones = zoneIds == null ? List.of() : zoneIds.stream().map(zoneService::get).toList();
@@ -482,14 +492,14 @@ public class AgentAdminController {
         return "redirect:/dashboard/agents";
     }
 
-    // ADMIN / SUPER_ADMIN : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
+    // ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
     // d'équipe et leurs agents). Le CHEF_EQUIPE passe par l'app mobile.
     private static boolean canEditTerritory(Agent actor, Agent target) {
         if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
             return false;
         }
         return switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN -> true;
+            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> true;
             case SUPERVISEUR -> AgentService.isInTeamOf(target, actor);
             default -> false;
         };

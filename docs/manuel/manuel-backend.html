@@ -117,7 +117,7 @@
   <tr><th style="width:20%">Rôle</th><th>Tableau de bord web</th><th>Application mobile</th></tr>
   <tr><td><strong>Super admin</strong></td><td>Voit tout ; gère tous les comptes, y compris les administrateurs. Ne modifie pas les foyers.</td><td>—</td></tr>
   <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
-  <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le rôle des superviseurs, chefs d'équipe et agents.</td><td>—</td></tr>
+  <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents.</td><td>—</td></tr>
   <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; historique de ses équipes.</td><td>—</td></tr>
   <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
   <tr><td><strong>Agent</strong></td><td>Pas d'accès.</td><td>Adressage des foyers.</td></tr>
@@ -251,16 +251,16 @@
   <li><strong>✎ Affecter</strong> : zone(s), communes et quartiers d'un chef d'équipe ou d'un agent (voir 2.9) ;</li>
   <li><strong>Zones encadrées</strong> : zones d'un superviseur (voir 2.8) ;</li>
   <li><strong>Gérer</strong> : <strong>changer l'e-mail</strong> (pour ajouter l'e-mail d'une personne qui n'en avait pas ; vide = connexion par matricule seulement), changer le rôle, réinitialiser le mot de passe (le dernier mot de passe généré y est consultable), désactiver ou réactiver, supprimer (administrateur) ;</li>
-  <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : un administrateur doit ensuite la rattacher.</li>
+  <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : un administrateur doit ensuite la rattacher. Si elle n'a plus de zone, la page pour lui en choisir une s'ouvre aussitôt.</li>
 </ul>
 <figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier » de l'administrateur), comptes avec leur matricule.</figcaption></figure>
 
-<h2>2.8 Zones encadrées d'un superviseur (administrateur)</h2>
+<h2>2.8 Zones encadrées d'un superviseur (administrateur, super-superviseur)</h2>
 <p>Sur la ligne d'un superviseur, cliquez sur <strong>Zones encadrées</strong>, cochez une ou plusieurs zones, puis <strong>Enregistrer</strong>. Le superviseur ne verra que ces zones (pages Zones, Sites et listes déroulantes) et ne pourra affecter son équipe qu'à l'intérieur.</p>
 <figure><img class="web" src="img/web-supervisor-zones.png" style="max-height:62mm"><figcaption>Choix des zones encadrées par un superviseur.</figcaption></figure>
 
 <h2>2.9 Affecter zones, communes et quartiers</h2>
-<p>Bouton <strong>✎ Affecter</strong> sur la ligne d'un chef d'équipe ou d'un agent. Le superviseur l'utilise pour son équipe ; l'administrateur pour tout le monde.</p>
+<p>Bouton <strong>✎ Affecter</strong> sur la ligne d'un chef d'équipe ou d'un agent. Le superviseur l'utilise pour son équipe ; l'administrateur et le super-superviseur pour tout le monde.</p>
 <ol class="steps">
   <li><strong>Zone(s)</strong> : un agent a <strong>une seule</strong> zone (liste déroulante) ; un chef d'équipe peut en avoir <strong>plusieurs</strong>. Pour un chef d'équipe, l'administrateur voit d'abord les <strong>zones affectées par son superviseur</strong>, puis « Ajouter une zone ». Décocher une zone la retire au chef une fois l'affectation enregistrée.</li>
   <li><strong>Communes et quartiers</strong> : une carte par commune. Cocher la commune coche tous ses quartiers ; on peut aussi cliquer quartier par quartier. La recherche et « Tout cocher / Tout décocher » aident pour les grandes zones. <strong>Rien de coché = toute la zone.</strong></li>
@@ -352,6 +352,7 @@
 <ol class="steps">
   <li>Consulter le tableau de bord, les fiches, les zones et les statistiques ; ouvrir les <strong>Performances</strong> depuis son profil.</li>
   <li>Si besoin, changer le rôle d'un superviseur ou d'un membre de son équipe : menu <strong>Comptes</strong> → <strong>Rôle</strong>.</li>
+  <li>Lui affecter ensuite sa zone : <strong>✎ Affecter</strong> pour un chef d'équipe ou un agent, <strong>Zones encadrées</strong> pour un superviseur.</li>
 </ol>
 </div>
 <div class="avoid">

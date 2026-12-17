@@ -23,7 +23,7 @@ def toc(parts):
         out+=f'  <div class="part">{p}</div>\n'+''.join(f'  <div>{x}</div>\n' for x in subs)
     return out+'</div>\n\n'
 def toc_from(html):  # titres h2 numérotés d'une section
-    return [re.sub(r'\s*\((administrateur|chef d\'équipe|administrateur, Direction générale)\)','',h) if not h.endswith("(chef d'équipe)") or 'Mon équipe' not in h else h
+    return [re.sub(r'\s*\((administrateur|chef d\'équipe|administrateur, Direction générale|administrateur, super-superviseur)\)','',h) if not h.endswith("(chef d'équipe)") or 'Mon équipe' not in h else h
             for h in re.findall(r'<h2>(\d+\.\d+ [^<]+)</h2>',html)]
 def cover(titre,sub,box,public):
     return f'''<section class="cover">
