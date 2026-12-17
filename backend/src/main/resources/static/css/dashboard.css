@@ -3811,3 +3811,23 @@ a.zone-sites-count:hover {
     padding: 10px 1rem;
   }
 }
+
+/* Barre de progression du chargement des pages (cf. progress.js). */
+.page-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 3000;
+  background: linear-gradient(90deg, var(--brand), #38b6ff);
+  box-shadow: 0 0 8px rgba(56, 182, 255, 0.7);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.page-progress[hidden] { display: none; }
+.page-progress.is-done {
+  opacity: 0;
+  transition: transform 0.18s ease-out, opacity 0.12s ease-in 0.18s;
+}
