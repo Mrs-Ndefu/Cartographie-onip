@@ -1043,3 +1043,85 @@ document.addEventListener('change', function (e) {
   update();
   window.addEventListener('resize', update);
 })();
+
+// Pagination sans rechargement (tous les tableaux paginés : foyers, archives, comptes, repérage,
+// sites d'une zone, liste des foyers des Statistiques) : un clic sur un numéro ou une flèche relit
+// la page demandée et ne remplace que les lignes, le total et la pagination du tableau. On reste
+// sur le tableau ; s'il commence plus haut que l'écran, on remonte juste à son début. L'adresse
+// suit, pour qu'un rechargement garde la page. Sans réseau, le lien s'ouvre normalement.
+(function () {
+  var CARDS = '.table-card, .js-live-card';
+
+  function cardKey(card) {
+    if (card.id) return { id: card.id };
+    var others = Array.prototype.filter.call(document.querySelectorAll(CARDS), function (c) { return !c.id; });
+    return { index: others.indexOf(card) };
+  }
+
+  function findCard(doc, key) {
+    if (key.id) return doc.getElementById(key.id);
+    var others = Array.prototype.filter.call(doc.querySelectorAll(CARDS), function (c) { return !c.id; });
+    return others[key.index] || null;
+  }
+
+  // Remplace le contenu (et non l'élément) : les scripts des pages gardent leurs références.
+  function swapContent(card, fresh, selector) {
+    var oldEl = card.querySelector(selector);
+    var newEl = fresh.querySelector(selector);
+    if (oldEl && newEl) {
+      oldEl.innerHTML = newEl.innerHTML;
+      oldEl.style.display = '';
+    } else if (oldEl) {
+      oldEl.innerHTML = '';
+    } else if (newEl) {
+      card.appendChild(newEl);
+    }
+  }
+
+  // Hauteur des barres collées en haut (en-tête, filtres des Statistiques) au-dessus du tableau.
+  function stickyOffset() {
+    var h = 0;
+    document.querySelectorAll('.topbar, .stats-filters').forEach(function (el) {
+      var style = getComputedStyle(el);
+      if (style.position === 'sticky' || style.position === 'fixed') h = Math.max(h, el.getBoundingClientRect().bottom);
+    });
+    return h + 8;
+  }
+
+  var pending = null;
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest && e.target.closest('.table-card-footer a.page-link');
+    if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var item = link.closest('.page-item');
+    if (item && (item.classList.contains('disabled') || item.classList.contains('active'))) { e.preventDefault(); return; }
+    var card = link.closest(CARDS);
+    var href = link.getAttribute('href');
+    if (!card || !href || href.charAt(0) === '#') return;
+    e.preventDefault();
+    var url = new URL(href, location.href);
+    var key = cardKey(card);
+    if (pending) pending.abort();
+    pending = new AbortController();
+    var current = pending;
+    card.classList.add('is-searching');
+    fetch(url.pathname + url.search, { signal: pending.signal, credentials: 'same-origin' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then(function (text) {
+        var doc = new DOMParser().parseFromString(text, 'text/html');
+        var fresh = findCard(doc, key);
+        if (!fresh || !fresh.querySelector('tbody')) { location.href = url.href; return; } // session expirée…
+        swapContent(card, fresh, 'tbody');
+        swapContent(card, fresh, '.table-card-count');
+        swapContent(card, fresh, '.table-card-footer');
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        var offset = stickyOffset();
+        var top = card.getBoundingClientRect().top;
+        if (top < offset) window.scrollBy(0, top - offset);
+      })
+      .catch(function (err) { if (!err || err.name !== 'AbortError') location.href = url.href; })
+      .finally(function () { if (pending === current) card.classList.remove('is-searching'); });
+  });
+})();
