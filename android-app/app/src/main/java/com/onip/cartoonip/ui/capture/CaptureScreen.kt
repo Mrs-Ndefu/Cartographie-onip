@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
@@ -628,61 +629,62 @@ private fun VilleCommuneFields(
     }
 }
 
+private const val OTHER_RELATION = "Autre lien (à préciser)"
+
+/**
+ * Lien avec le chef : choix dans la liste, ou « Autre lien (à préciser) » en tête de liste, qui
+ * ouvre juste en dessous une case à remplir librement (comme pour le quartier). Un lien saisi
+ * ainsi est proposé dans la liste pour les foyers suivants (cf. RelationOptions).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RelationDropdown(value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    var newRelation by remember { mutableStateOf("") }
-    // Liste fixe + liens ajoutés sur ce téléphone, relue à chaque ouverture du menu.
+    // Liste fixe + liens déjà saisis sur ce téléphone, relue à chaque ouverture du menu.
     val options = remember(expanded) { RELATION_OPTIONS + RelationOptions.custom(context) }
+    var other by remember {
+        mutableStateOf(value.isNotBlank() && options.none { it.equals(value, ignoreCase = true) })
+    }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = value.ifBlank { "Lien avec le chef" },
+            value = if (other) OTHER_RELATION else value,
             onValueChange = {},
             readOnly = true,
             label = { Text("Lien avec le chef") },
+            placeholder = { Text("Choisir dans la liste") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(text = { Text(option) }, onClick = { onChange(option); expanded = false })
-            }
             DropdownMenuItem(
-                text = { Text("Autre lien (à préciser)…", color = MaterialTheme.colorScheme.primary) },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                onClick = { newRelation = ""; adding = true; expanded = false },
+                text = { Text(OTHER_RELATION, color = MaterialTheme.colorScheme.primary) },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                onClick = {
+                    if (!other) onChange("")
+                    other = true
+                    expanded = false
+                },
             )
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(option) }, onClick = {
+                    other = false
+                    onChange(option)
+                    expanded = false
+                })
+            }
         }
     }
-    if (adding) {
-        val cleaned = RelationOptions.clean(newRelation)
-        AlertDialog(
-            onDismissRequest = { adding = false },
-            title = { Text("Autre lien avec le chef") },
-            text = {
-                OutlinedTextField(
-                    value = newRelation,
-                    onValueChange = { if (it.length <= RelationOptions.MAX_LENGTH) newRelation = it },
-                    label = { Text("Lien (ex. Cousin/Cousine, Oncle/Tante)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    supportingText = { Text("Il sera proposé dans la liste pour les prochains membres.") },
-                )
-            },
-            confirmButton = {
-                TextButton(enabled = cleaned != null, onClick = {
-                    cleaned?.let {
-                        val relation = RelationOptions.find(context, it) ?: it
-                        RelationOptions.add(context, relation)
-                        onChange(relation)
-                    }
-                    adding = false
-                }) { Text("Ajouter") }
-            },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Annuler") } },
+    if (other) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { if (it.length <= RelationOptions.MAX_LENGTH) onChange(it) },
+            label = { Text("Préciser le lien") },
+            placeholder = { Text("Ex. Cousin/Cousine, Oncle/Tante") },
+            supportingText = { Text("Il sera proposé dans la liste pour les foyers suivants.") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
     }
 }

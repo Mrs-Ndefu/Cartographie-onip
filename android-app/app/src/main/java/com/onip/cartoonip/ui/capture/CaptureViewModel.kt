@@ -397,7 +397,10 @@ class CaptureViewModel : ViewModel() {
                             prenom = it.prenom.trim(),
                             dateNaissance = it.dateNaissance.trim(),
                             sexe = it.sexe,
-                            relation = it.relation,
+                            // Lien saisi librement : nettoyé, et écrit comme dans la liste s'il y est.
+                            relation = RelationOptions.clean(it.relation)
+                                ?.let { r -> RelationOptions.find(AppContainer.appContext, r) ?: r }
+                                .orEmpty(),
                         )
                     },
                 latitude = state.latitude,
@@ -412,6 +415,10 @@ class CaptureViewModel : ViewModel() {
             // Enregistré sur l'appareil, en attente : l'envoi au serveur se fait depuis l'accueil
             // ou le Journal, après saisie du mot de passe (cf. SecureSync).
             AppContainer.captureStore.upsert(household)
+            // Liens saisis à la main : proposés dans la liste pour les foyers suivants.
+            household.membres.forEach { m ->
+                if (m.relation.isNotBlank()) RelationOptions.add(AppContainer.appContext, m.relation)
+            }
 
             update { copy(isSaving = false, savedCode = household.codeMenage) }
             onDone(household.codeMenage)
