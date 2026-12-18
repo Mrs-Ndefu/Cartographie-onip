@@ -67,7 +67,7 @@
     <div><strong>Tableau de bord web :</strong> <span class="k">https://172.16.0.214/dashboard</span></div>
     <div><strong>Connexion :</strong> e-mail ou matricule ONIP (ex. <span class="k">ONIP-00012</span>)</div>
     <div><strong>Téléchargement de l'application :</strong> <span class="k">http://172.16.0.214:8000</span></div>
-    <div><strong>Version décrite :</strong> application 2.4 — décembre 2026</div>
+    <div><strong>Version décrite :</strong> application 2.6 — décembre 2026</div>
   </div>
   <p style="margin-top:6mm;font-size:9.5pt"><strong>Pour qui :</strong> administrateurs, super-superviseurs, superviseurs, chefs d'équipe (gestion de leurs agents) et Direction générale.</p>
   <p style="margin-top:6mm;color:#5b6673;font-size:8.5pt">Les captures d'écran de ce manuel ont été prises sur un environnement de test : les noms, zones et chiffres qui y figurent sont fictifs.</p>
@@ -121,7 +121,7 @@
   <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; historique de ses équipes.</td><td>—</td></tr>
   <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
   <tr><td><strong>Agent</strong></td><td>Pas d'accès.</td><td>Adressage des foyers.</td></tr>
-  <tr><td><strong>Direction générale</strong></td><td>Statistiques par lieu (de la RDC au quartier), carte avec filtres, population et page Performances.</td><td>—</td></tr>
+  <tr><td><strong>Direction générale</strong></td><td>Statistiques par lieu (de la RDC au quartier), <strong>liste complète des foyers</strong> (fiches en lecture seule), carte avec filtres, population, cloche des éléments incomplets et page Performances.</td><td>—</td></tr>
 </table>
 <div class="note"><strong>Zones, communes et quartiers.</strong> Une <strong>zone</strong> regroupe une province, une ville et une ou plusieurs communes, avec leurs quartiers. Le superviseur encadre une ou plusieurs zones. Le chef d'équipe travaille dans une ou plusieurs zones. L'agent travaille dans une seule zone. On peut en plus confier à chacun <strong>certaines communes et certains quartiers</strong> : son application ne lui proposera alors que ceux-là.</div>
 
@@ -187,7 +187,7 @@
   <li><strong>« Ouvrir l'original »</strong> affiche la photo seule dans un nouvel onglet, pour zoomer ou l'enregistrer.</li>
 </ul>
 <h3>Précision GPS des foyers</h3>
-<p>La précision visée sur le terrain est de <strong>3 mètres</strong>, pour ne pas placer un foyer sur la parcelle voisine. Dans la liste, un foyer moins précis porte une étiquette orange (ex. <strong>« GPS ±7 m »</strong>, ou « GPS ? » si la précision n'est pas connue). Le filtre <strong>« GPS &gt; 3 m »</strong>, sous le filtre Statut, liste les foyers à contrôler.</p>
+<p>La précision visée sur le terrain est de <strong>3 mètres</strong>, pour ne pas placer un foyer sur la parcelle voisine. Depuis la version 2.6 de l'application, un foyer ne peut plus être enregistré avec une précision <strong>au-delà de 5 mètres</strong> ; entre 3 et 5 m, il est accepté avec un avertissement. Dans la liste, un foyer moins précis porte une étiquette orange (ex. <strong>« GPS ±7 m »</strong>, ou « GPS ? » si la précision n'est pas connue). Le filtre <strong>« GPS &gt; 3 m »</strong>, sous le filtre Statut, liste les foyers à contrôler.</p>
 
 <h2>2.4 Les fiches de repérage de sites</h2>
 <p>Menu <strong>Repérage</strong> : la liste des fiches envoyées par les chefs d'équipe, avec des filtres (province, ville, commune, quartier, statut) et une recherche par nom de site, ville, commune ou matricule de l'agent. Chaque fiche porte un avis (favorable, sous réserve, défavorable) et un statut.</p>
@@ -245,7 +245,7 @@
 <div class="note"><strong>Personne absente du fichier du personnel</strong> (nouvelle recrue, renfort…). Normalement, le nom (et l'e-mail s'il est saisi) doivent figurer dans le fichier importé. L'<strong>administrateur</strong> peut cocher <strong>« Personne hors du fichier du personnel »</strong>, sous le formulaire, pour créer le compte sans cette vérification. Les superviseurs et chefs d'équipe n'ont pas cette case.</div>
 <p>Le bouton <strong>« Créer tous les comptes »</strong> crée d'un coup les comptes de toutes les personnes du fichier qui n'en ont pas encore ; les mots de passe générés sont ensuite consultables dans « Gérer ».</p>
 <h3>La liste des comptes</h3>
-<p>Pour chaque compte : nom, e-mail, <strong>matricule</strong>, rôle, zone(s), responsable, statut (actif ou désactivé), date de création. La recherche accepte un nom, un e-mail ou un matricule. Selon vos droits :</p>
+<p>Pour chaque compte : nom, e-mail, <strong>matricule</strong>, rôle, zone(s), responsable, statut (actif ou désactivé), <strong>application</strong> et date de création. La recherche accepte un nom, un e-mail ou un matricule. Selon vos droits :</p>
 <ul>
   <li><strong>Responsable</strong> : rattacher un agent à son chef d'équipe, ou un chef d'équipe à son superviseur. Le choix dans la liste est <strong>enregistré tout de suite</strong>, sans bouton à cliquer. Le super-superviseur choisit seulement le superviseur d'un chef d'équipe ;</li>
   <li><strong>✎ Affecter</strong> : zone(s), communes et quartiers d'un chef d'équipe ou d'un agent (voir 2.9) ;</li>
@@ -253,6 +253,10 @@
   <li><strong>Gérer</strong> : <strong>changer l'e-mail</strong> (pour ajouter l'e-mail d'une personne qui n'en avait pas ; vide = connexion par matricule seulement), changer le rôle, réinitialiser le mot de passe (le dernier mot de passe généré y est consultable), désactiver ou réactiver, supprimer (administrateur) ;</li>
   <li><strong>Rôle</strong> (super-superviseur) : changer le rôle d'un superviseur, d'un chef d'équipe ou d'un agent. La personne est alors détachée de son responsable et de son équipe : il faut ensuite la rattacher (pour un agent : l'administrateur ou le superviseur). Si elle n'a plus de zone, la page pour lui en choisir une s'ouvre aussitôt.</li>
 </ul>
+<h3>Tablettes à mettre à jour</h3>
+<p>La colonne <strong>« Application »</strong> indique, pour chaque compte qui s'est connecté depuis l'application mobile, la <strong>version</strong> utilisée, l'<strong>adresse du serveur</strong> et la <strong>date de la dernière connexion</strong>. La version est en <strong>vert</strong> si elle est à jour, en <strong>orange</strong> sinon ; un tiret signifie que la personne ne s'est pas encore connectée depuis la mise en place de ce suivi.</p>
+<p>En haut de la page, l'encadré <strong>« Tablettes à mettre à jour »</strong> liste les comptes dont la tablette utilise une ancienne version de l'application ou l'ancienne adresse du serveur, avec la dernière connexion et <strong>ce qu'il faut faire</strong> (installer la nouvelle version, ou se reconnecter avec la nouvelle adresse). Chaque responsable n'y voit que son équipe. L'encadré disparaît quand toutes les tablettes sont à jour.</p>
+<div class="note">Une tablette n'apparaît qu'après s'être connectée au serveur : la liste se remplit au fil des connexions des agents.</div>
 <figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier » de l'administrateur), comptes avec leur matricule.</figcaption></figure>
 
 <h2>2.8 Zones encadrées d'un superviseur (administrateur, super-superviseur)</h2>
@@ -286,7 +290,7 @@
 <p>C'est la page d'accueil de la Direction générale ; l'administrateur et le superviseur y accèdent aussi (lien « Statistiques »). Tous les chiffres portent sur les foyers et fiches <strong>non retirés</strong>.</p>
 
 <h3>La barre de filtres, en haut</h3>
-<p>Les filtres sont regroupés dans une barre <strong>fixée en haut de la page</strong> (elle reste visible quand on fait défiler) : <strong>zone, province, ville, commune, quartier, statut</strong> (complet / incomplet) et <strong>période d'enregistrement</strong> (« enregistré du … au … »). Ils s'appliquent à <strong>toute la page</strong> : indicateurs, graphiques, tableau, classement des quartiers, carte et population. Choisir une zone impose sa province et sa ville. <strong>« Effacer les filtres »</strong> revient à toute la RDC.</p>
+<p>Les filtres sont regroupés dans une barre <strong>fixée en haut de la page</strong> (elle reste visible quand on fait défiler) : <strong>zone, province, ville, commune, quartier, statut</strong> (complet / incomplet / à vérifier) et <strong>période d'enregistrement</strong> (« enregistré du … au … »). Ils s'appliquent à <strong>toute la page</strong> : indicateurs, graphiques, tableau, classement des quartiers, carte et population. Choisir une zone impose sa province et sa ville. <strong>« Effacer les filtres »</strong> revient à toute la RDC.</p>
 <figure><img class="web" src="img/web-stats-filtres.png"><figcaption>Barre de filtres : ici, la commune de Limete (Kinshasa).</figcaption></figure>
 <div class="note">Les deux grands chiffres du haut, <strong>Total foyers</strong> et <strong>Population totale</strong>, portent toujours sur <strong>toute la RDC</strong> : ils ne changent pas avec les filtres. Les chiffres du lieu et des filtres choisis sont dans les cases en dessous (ex. « Foyers (selon les filtres) »). Les grands nombres sont abrégés : <span class="k">K</span> = mille, <span class="k">M</span> = million, <span class="k">Md</span> = milliard (le nombre exact s'affiche au survol) ; les tableaux donnent toujours le nombre exact.</div>
 
@@ -305,9 +309,22 @@
 <p>Pour savoir <strong>quels quartiers ont enregistré le plus de foyers</strong> : les quartiers du lieu et des filtres choisis, du plus grand nombre de foyers au plus petit (les 30 premiers à l'écran), avec leur commune, ville, province, population, personnes par foyer, % de fiches complètes et dernier enregistrement. Un clic sur un quartier ouvre ses chiffres. <strong>« Exporter le classement (CSV) »</strong> donne la liste complète.</p>
 <figure><img class="web" src="img/web-stats-quartiers.png" style="max-height:70mm"><figcaption>Classement des quartiers pour toute la RDC.</figcaption></figure>
 
+<h3>Liste des foyers</h3>
+<p>Sous le classement des quartiers, la <strong>liste des foyers</strong> du lieu et des filtres choisis, du plus récent au plus ancien, <strong>20 par page</strong> : code, chef de foyer, commune, quartier, adresse, nombre de personnes, statut, <strong>agent</strong> (son nom, avec son e-mail en dessous s'il en a un) et date d'enregistrement.</p>
+<ul>
+  <li><strong>Recherche</strong> : les résultats s'affichent dès la première lettre (code du foyer, nom d'un membre, commune, quartier, avenue, nom, e-mail ou matricule de l'agent) ;</li>
+  <li><strong>Filtres de la liste</strong> : zone, province, ville, commune, quartier, statut, <strong>agent</strong>, <strong>précision GPS</strong> (foyers au-delà de 3 m) et dates. Ils reprennent ceux du haut de la page ; « Effacer les filtres » les vide ;</li>
+  <li>Le texte au-dessus de la liste indique la position (ex. « Foyers 1 à 20 sur 26 ») ; les numéros de page en bas passent d'une page à l'autre ;</li>
+  <li>Un clic sur le <strong>code</strong> ouvre la fiche du foyer. Pour la Direction générale, la fiche est en <strong>lecture seule</strong> (lien « ← Statistiques » pour revenir à la liste) ;</li>
+  <li><strong>« Exporter la liste (CSV) »</strong> télécharge tous les foyers de la liste filtrée, pas seulement la page affichée.</li>
+</ul>
+
+<h3>Cloche de notifications</h3>
+<p>La <strong>cloche</strong> en haut de la page indique le nombre de foyers incomplets en attente (et, pour l'administrateur et le superviseur, les fiches de repérage à traiter). Un clic ouvre un petit menu ; <strong>« Consulter les foyers »</strong> affiche la liste des foyers filtrée sur les incomplets. La Direction générale y a aussi accès.</p>
+
 <h3>Carte</h3>
 <p>Foyers (orange) et sites de repérage (vert), selon les filtres du haut ; choix « Tout / Adressage / Repérage », vue globale par province et contours administratifs avec leurs chiffres.</p>
-<div class="note">Pour la <strong>Direction générale</strong>, les points de la carte n'indiquent ni le nom du chef de foyer, ni le code du foyer, et n'ouvrent aucune fiche : seuls le statut et la province sont affichés.</div>
+<div class="note">La <strong>Direction générale</strong> voit sur la carte le code et le chef de chaque foyer, et peut ouvrir sa fiche en lecture seule.</div>
 <figure><img class="web" src="img/web-stats-map.png" style="max-height:90mm"><figcaption>Carte filtrée sur la commune de Limete (Kinshasa).</figcaption></figure>
 
 <h3>Population</h3>
@@ -330,7 +347,7 @@
   <tr><td>Mot de passe oublié</td><td>L'administrateur (ou le responsable) le réinitialise : « Gérer les agents » → Gérer → Réinitialiser.</td></tr>
   <tr><td>Compte bloqué</td><td>Le chef d'équipe le débloque dans Mon équipe ; l'administrateur peut aussi réactiver le compte depuis le web.</td></tr>
   <tr><td>Le terrain demande de corriger une fiche déjà envoyée</td><td>Une fiche envoyée ne se modifie plus sur le téléphone. L'administrateur la corrige depuis le tableau de bord (fiche du foyer → Modifier, voir 2.3).</td></tr>
-  <tr><td>Foyer signalé « GPS &gt; 3 m »</td><td>L'agent a enregistré malgré une précision insuffisante. Filtrez la liste avec « GPS &gt; 3 m » (voir 2.2), contrôlez la position sur la carte et, si besoin, faites refaire le relevé. Conseil à donner à l'agent : se placer à découvert, devant l'entrée de la parcelle, et attendre quelques secondes avant de relever la position.</td></tr>
+  <tr><td>Foyer signalé « GPS &gt; 3 m »</td><td>L'agent a enregistré avec une précision entre 3 et 5 m (au-delà de 5 m, l'application refuse l'enregistrement). Filtrez la liste avec « GPS &gt; 3 m » (voir 2.2), contrôlez la position sur la carte et, si besoin, faites refaire le relevé. Conseil à donner à l'agent : se placer à découvert, devant l'entrée de la parcelle, et attendre quelques secondes avant de relever la position.</td></tr>
   <tr><td>Photo de profil refusée sur le web</td><td>Utilisez une image JPEG, PNG ou WebP de moins de 2 Mo (les photos HEIC d'iPhone ne s'affichent pas dans les navigateurs).</td></tr>
   <tr><td>Alerte de sécurité dans le navigateur</td><td>Installez le certificat ONIP (voir 1.3) ou cliquez sur « Continuer ».</td></tr>
   <tr><td>Une page web s'affiche mal</td><td>Rechargez avec Ctrl + F5.</td></tr>
@@ -378,6 +395,7 @@
 <ol class="steps">
   <li>Consulter les <strong>Statistiques</strong> : choisir dans la barre du haut un lieu, une zone, un statut ou une période ; toute la page suit (chiffres, tableau, classement des quartiers, carte, population). Exporter en CSV si besoin.</li>
   <li>Repérer avec le <strong>classement des quartiers</strong> ceux qui ont enregistré le plus de foyers.</li>
+  <li>Parcourir la <strong>liste des foyers</strong> (recherche, filtres, 20 par page) et ouvrir une fiche en lecture seule ; la <strong>cloche</strong> mène aux foyers incomplets.</li>
   <li>Ouvrir <strong>Performances</strong> pour suivre les superviseurs et leurs équipes.</li>
 </ol>
 </div>

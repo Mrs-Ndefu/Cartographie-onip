@@ -290,7 +290,7 @@ public class GeoStatsService {
 
     /** Un foyer de la liste de la page Statistiques. */
     public record Foyer(UUID id, String code, String chef, String commune, String quartier, String adresse,
-                        long personnes, String statut, String agent, Instant cree) {
+                        long personnes, String statut, String agent, Instant cree, String agentEmail) {
         public String statutTexte() {
             return switch (statut == null ? "" : statut) {
                 case "COMPLET" -> "Complet";
@@ -378,7 +378,7 @@ public class GeoStatsService {
     }
 
     // Recherche : code, nom d'un membre (chef compris), commune, quartier, avenue, numéro, agent
-    // (matricule — « onip12 » ou « 12 » retrouvent ONIP-00012 —, ou identifiant).
+    // (matricule — « onip12 » ou « 12 » retrouvent ONIP-00012 —, identifiant ou nom).
     private static String searchWhere(String recherche, List<Object> args) {
         String text = recherche == null ? "" : recherche.trim();
         if (text.isEmpty()) {
@@ -391,10 +391,11 @@ public class GeoStatsService {
         }
         args.add(matricule);
         args.add(like);
+        args.add(like);
         return " AND (h.code_menage ILIKE ? OR h.commune ILIKE ? OR h.quartier ILIKE ? OR h.rue ILIKE ? OR h.numero ILIKE ?"
                 + " OR EXISTS (SELECT 1 FROM household_members m WHERE m.household_id = h.id"
                 + " AND (CONCAT_WS(' ', m.nom, m.postnom, m.prenom) ILIKE ? OR CONCAT_WS(' ', m.prenom, m.nom) ILIKE ?))"
-                + " OR a.matricule ILIKE ? OR a.username ILIKE ?)";
+                + " OR a.matricule ILIKE ? OR a.username ILIKE ? OR a.full_name ILIKE ?)";
     }
 
     /** Tous les foyers selon les filtres et la recherche, au format CSV. */
@@ -402,24 +403,25 @@ public class GeoStatsService {
         List<Object> args = new ArrayList<>();
         String where = householdWhere(f, args) + listeWhere(liste, args);
         StringBuilder out = new StringBuilder("\uFEFF");
-        out.append("Code;Chef de foyer;Province;Ville;Commune;Quartier;Adresse;Personnes;Statut;Agent;Enregistré le\n");
+        out.append("Code;Chef de foyer;Province;Ville;Commune;Quartier;Adresse;Personnes;Statut;Agent;E-mail de l'agent;Enregistré le\n");
         jdbc.query(FOYER_SELECT + where + " ORDER BY h.created_at DESC, h.code_menage", rs -> {
             out.append(String.join(";", csvText(rs.getString(2)), csvText(rs.getString(3)), csvText(rs.getString(11)),
                     csvText(rs.getString(12)), csvText(rs.getString(4)), csvText(rs.getString(5)), csvText(rs.getString(6)),
                     String.valueOf(rs.getLong(7)), csvText(foyer(rs).statutTexte()), csvText(rs.getString(9)),
-                    csvText(foyer(rs).creeTexte()))).append('\n');
+                    csvText(rs.getString(13)), csvText(foyer(rs).creeTexte()))).append('\n');
         }, args.toArray());
         return out.toString();
     }
 
     // Chef (fiche « chef » des membres), adresse rue + numéro, nombre de personnes (chef compris),
-    // agent (matricule, sinon identifiant).
+    // agent : son nom (sinon son identifiant) et son e-mail s'il en a un.
     private static final String FOYER_SELECT = "SELECT h.id, h.code_menage, "
             + "(SELECT TRIM(CONCAT_WS(' ', m.nom, m.postnom, m.prenom)) FROM household_members m "
             + "WHERE m.household_id = h.id AND m.chef = true LIMIT 1), "
             + "h.commune, h.quartier, TRIM(CONCAT_WS(' ', h.rue, h.numero)), "
             + "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id), h.status, "
-            + "COALESCE(a.matricule, a.username), h.created_at, h.province, h.ville "
+            + "COALESCE(NULLIF(TRIM(a.full_name), ''), a.username), h.created_at, h.province, h.ville, "
+            + "CASE WHEN a.username LIKE '%@%' THEN a.username END "
             + "FROM households h LEFT JOIN agents a ON a.id = h.agent_id WHERE h.archived = false";
 
     private List<Foyer> foyerRows(String whereAndOrder, List<Object> args) {
@@ -429,7 +431,7 @@ public class GeoStatsService {
     private static Foyer foyer(java.sql.ResultSet rs) throws java.sql.SQLException {
         Timestamp cree = rs.getTimestamp(10);
         return new Foyer(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9), cree == null ? null : cree.toInstant());
+                rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9), cree == null ? null : cree.toInstant(), rs.getString(13));
     }
 
     /** Tableau des subdivisions au format CSV (séparateur « ; », lisible directement par Excel en français). */

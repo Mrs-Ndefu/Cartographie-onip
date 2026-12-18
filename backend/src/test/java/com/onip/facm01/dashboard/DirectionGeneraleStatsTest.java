@@ -57,6 +57,8 @@ class DirectionGeneraleStatsTest {
         household.setCodeMenage("DG" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         household.setStatus(HouseholdStatus.BROUILLON);
         household.setAddress(new AddressEmbeddable("KINSHASA", "KINSHASA", commune, "QUARTIER DG", "AVENUE TEST", "12", null, null, null));
+        String agentLogin = "liste-" + UUID.randomUUID().toString().substring(0, 6) + "@test.local";
+        household.setAgent(agentRepository.save(new Agent(UUID.randomUUID(), agentLogin, "x", "Kabila Agent Liste", AgentRole.AGENT)));
         household.setCreatedAt(Instant.now());
         household.setUpdatedAt(Instant.now());
         household.replaceMembers(List.of(
@@ -72,6 +74,12 @@ class DirectionGeneraleStatsTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("Liste des foyers", household.getCodeMenage(), "MULUMBA KAZADI JEAN", "AVENUE TEST 12",
                 "/dashboard/households/" + household.getId(), "Foyers 1 à 1 sur 1", "Incomplet");
+        // Colonne Agent : nom et e-mail de l'agent (plus le matricule seul).
+        assertThat(html).contains("Kabila Agent Liste", "@test.local");
+        String parNom = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).param("search", "kabila agent").with(user(LOGIN).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(parNom).contains("Foyers 1 à 1 sur 1");
         // Cloche : les foyers renvoient à la liste des incomplets de la page Statistiques.
         assertThat(html).contains("pending-notif-bell", "/dashboard/stats?statut=incomplet#foyers")
                 .doesNotContain("/dashboard/sites?incompletes=true");

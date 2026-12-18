@@ -314,7 +314,7 @@
             <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
           <input type="search" name="search" class="table-search-input" aria-label="Rechercher un foyer"
-                 placeholder="Code, nom, commune, quartier, avenue ou matricule…" th:value="${liste.search}">
+                 placeholder="Code, nom, commune, quartier, avenue, nom ou matricule de l’agent…" th:value="${liste.search}">
         </div>
         <button type="submit" class="visually-hidden">Rechercher</button>
       </form>
@@ -342,7 +342,7 @@
               <td th:text="${#strings.isEmpty(f.adresse)} ? '—' : ${f.adresse}">ADRESSE</td>
               <td class="num" th:data-value="${f.personnes}" th:text="${f.personnes}">0</td>
               <td th:text="${f.statutTexte()}">Complet</td>
-              <td th:text="${f.agent} ?: '—'">ONIP-00001</td>
+              <td><span th:text="${f.agent} ?: '—'">Nom de l'agent</span><span th:if="${f.agentEmail != null}" class="agent-email d-block" th:text="${f.agentEmail}">e-mail</span></td>
               <td class="num" th:data-value="${f.cree != null ? f.cree.toEpochMilli() : 0}" th:text="${f.creeTexte()}">—</td>
             </tr>
             <tr th:if="${foyers.lignes.isEmpty()}"><td colspan="9" class="geo-empty"
