@@ -68,7 +68,7 @@ class LoginViewModel : ViewModel() {
             } catch (e: IOException) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Impossible de joindre le serveur. Vérifiez l'adresse et la connexion réseau.",
+                    error = "Impossible de joindre le serveur. Vérifiez la connexion réseau (Wi-Fi ou données mobiles).",
                 )
             }
         }

@@ -16,9 +16,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -29,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.onip.cartoonip.ui.common.PasswordField
 import com.onip.cartoonip.R
+import com.onip.cartoonip.data.SessionManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,14 +70,6 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
             textAlign = TextAlign.Center,
         )
 
-        OutlinedTextField(
-            value = uiState.baseUrl,
-            onValueChange = viewModel::onBaseUrlChange,
-            label = { Text("Adresse du serveur (ex: https://adressage.onip.gouv.cd)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        )
         OutlinedTextField(
             value = uiState.username,
             onValueChange = viewModel::onUsernameChange,
@@ -118,6 +115,32 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
             } else {
                 Text("Se connecter")
             }
+        }
+
+        // Adresse du serveur : remplie d'office (adresse ONIP), donc masquée pour éviter une
+        // modification par erreur. Affichée d'elle-même si une autre adresse est en place.
+        val isDefaultServer = uiState.baseUrl.trim().trimEnd('/') == SessionManager.DEFAULT_BASE_URL
+        var showServer by rememberSaveable { mutableStateOf(false) }
+        if (showServer || !isDefaultServer) {
+            OutlinedTextField(
+                value = uiState.baseUrl,
+                onValueChange = viewModel::onBaseUrlChange,
+                label = { Text("Adresse du serveur") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            )
+            if (!isDefaultServer) {
+                TextButton(
+                    onClick = { viewModel.onBaseUrlChange(SessionManager.DEFAULT_BASE_URL) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Rétablir l'adresse ONIP") }
+            }
+        } else {
+            TextButton(
+                onClick = { showServer = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) { Text("Paramètres du serveur") }
         }
     }
 }
