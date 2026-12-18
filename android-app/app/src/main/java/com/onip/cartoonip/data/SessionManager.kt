@@ -40,11 +40,23 @@ class SessionManager(context: Context) {
         context.getSharedPreferences("carto_onip_session_legacy", Context.MODE_PRIVATE)
     }
 
+    // Passage du serveur local (adresse IP du bureau) au serveur public : les téléphones qui
+    // gardent l'ancienne adresse basculent seuls sur la nouvelle, session et fiches en attente
+    // comprises (même serveur, même base, mêmes jetons).
+    init {
+        val edit = prefs.edit()
+        listOf(KEY_BASE_URL, KEY_LAST_BASE_URL).forEach { key ->
+            val url = prefs.getString(key, null)?.trim()?.trimEnd('/')
+            if (url != null && LEGACY_BASE_URLS.contains(url)) edit.putString(key, DEFAULT_BASE_URL)
+        }
+        edit.commit()
+    }
+
     private val _session = MutableStateFlow(loadSession())
     val session: StateFlow<Session?> = _session.asStateFlow()
 
     var lastBaseUrl: String
-        get() = prefs.getString(KEY_LAST_BASE_URL, "") ?: ""
+        get() = prefs.getString(KEY_LAST_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
         set(value) = prefs.edit().putString(KEY_LAST_BASE_URL, value).apply()
 
     // Identifiant de l'agent dont la session vient d'expirer : l'écran de connexion le
@@ -183,6 +195,11 @@ class SessionManager(context: Context) {
     }
 
     companion object {
+        /** Adresse du serveur ONIP proposée à la connexion. */
+        const val DEFAULT_BASE_URL = "https://adressage.onip.gouv.cd"
+        private val LEGACY_BASE_URLS = setOf(
+            "https://172.16.0.214", "http://172.16.0.214", "http://172.16.0.214:8080",
+        )
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_ZONE_CODE = "zone_code"
         private const val KEY_EXPIRED_USERNAME = "expired_username"

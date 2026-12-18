@@ -77,6 +77,6 @@ class LoginViewModel : ViewModel() {
     private fun normalizeUrl(input: String): String {
         val trimmed = input.trim().trimEnd('/')
         if (trimmed.isBlank()) return trimmed
-        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "https://$trimmed"
     }
 }

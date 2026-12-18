@@ -4,6 +4,7 @@ import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.ChangePasswordRequest
 import com.onip.cartoonip.data.model.HouseholdSyncRequest
+import com.onip.cartoonip.data.model.LatestAppDto
 import com.onip.cartoonip.data.model.LoginRequest
 import com.onip.cartoonip.data.model.LoginResponse
 import com.onip.cartoonip.data.model.SiteSyncRequest
@@ -69,10 +70,16 @@ interface TeamApi {
     suspend fun active(@Path("id") id: String, @Body request: ActiveRequest): AgentDto
 }
 
+interface AppApi {
+    @GET("api/app/latest")
+    suspend fun latest(): LatestAppDto
+}
+
 class ApiServices(retrofit: Retrofit) {
     val auth: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
     val households: HouseholdApi by lazy { retrofit.create(HouseholdApi::class.java) }
     val agent: AgentApi by lazy { retrofit.create(AgentApi::class.java) }
     val sites: SiteApi by lazy { retrofit.create(SiteApi::class.java) }
     val team: TeamApi by lazy { retrofit.create(TeamApi::class.java) }
+    val app: AppApi by lazy { retrofit.create(AppApi::class.java) }
 }

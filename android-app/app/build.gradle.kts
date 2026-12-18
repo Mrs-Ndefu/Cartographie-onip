@@ -18,8 +18,8 @@ android {
         applicationId = "com.onip.cartoonip"
         minSdk = 21
         targetSdk = 35
-        versionCode = 17
-        versionName = "2.6"
+        versionCode = 18
+        versionName = "2.7"
     }
 
     signingConfigs {
@@ -55,6 +55,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.VERSION_CODE / VERSION_NAME : envoyés au serveur, comparés à la dernière version.
+        buildConfig = true
     }
 
     composeOptions {

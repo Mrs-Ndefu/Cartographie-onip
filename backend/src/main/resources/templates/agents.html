@@ -124,6 +124,47 @@
       </form>
     </div>
 
+    <!-- Tablettes avec une ancienne version de l'app ou l'ancienne adresse du serveur
+         (cf. MobileAppTracker) : à mettre à jour au retour des agents. -->
+    <div class="table-card app-outdated-card" id="tablettes" th:if="${!outdatedDevices.isEmpty()}">
+      <div class="table-card-header">
+        <div>
+          <h2>Tablettes à mettre à jour</h2>
+          <span class="table-card-count">
+            <span th:text="${outdatedDevices.size()} + ' appareil(s) avec une ancienne version de l’application ou l’ancienne adresse du serveur. Dernière version : ' + ${latestApp.versionName} + ', à installer depuis '">texte</span>
+            <a th:href="${latestApp.downloadUrl}" th:text="${latestApp.downloadUrl}">lien</a>.
+          </span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="households-table">
+          <thead>
+            <tr>
+              <th>Compte</th>
+              <th>Rôle</th>
+              <th>Version</th>
+              <th>Adresse utilisée</th>
+              <th>Dernière connexion</th>
+              <th>À faire</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="d : ${outdatedDevices}">
+              <td>
+                <span class="agent-name" th:text="${d.fullName}">Nom</span>
+                <span class="agent-email d-block" th:text="${d.matricule}">ONIP-00001</span>
+              </td>
+              <td><span class="agent-role-badge" th:text="${d.roleLabel}">Rôle</span></td>
+              <td><span class="app-badge app-badge-old" th:text="${d.usage.version}">2.6</span></td>
+              <td th:text="${d.usage.host} ?: '—'">adresse</td>
+              <td class="cell-date" th:text="${d.usage.seenText()}">date</td>
+              <td th:text="${d.usage.reason}">à faire</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="table-card">
       <div class="table-card-header">
         <div>
@@ -150,6 +191,7 @@
               <th>Zone</th>
               <th>Responsable</th>
               <th>Statut</th>
+              <th>Application</th>
               <th>Créé le</th>
               <th class="col-actions">Actions</th>
             </tr>
@@ -227,6 +269,15 @@
               <td>
                 <span th:if="${a.active}" class="status-badge status-complet">Actif</span>
                 <span th:unless="${a.active}" class="status-badge status-desactive">Désactivé</span>
+              </td>
+              <td th:with="u=${appUsage[a.id]}">
+                <span th:if="${u == null}" class="agent-muted">—</span>
+                <th:block th:if="${u != null}">
+                  <span class="app-badge" th:classappend="${u.outdated} ? 'app-badge-old'" th:text="${u.version}"
+                        th:title="${u.reason}">2.7</span>
+                  <span class="agent-email d-block" th:text="${u.host}">adresse</span>
+                  <span class="agent-email d-block" th:text="${u.seenText()}">date</span>
+                </th:block>
               </td>
               <td class="cell-date" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy')}">-</td>
               <td class="col-actions">

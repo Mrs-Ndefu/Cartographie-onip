@@ -68,7 +68,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
         OutlinedTextField(
             value = uiState.baseUrl,
             onValueChange = viewModel::onBaseUrlChange,
-            label = { Text("Adresse du serveur (ex: https://172.16.0.214)") },
+            label = { Text("Adresse du serveur (ex: https://adressage.onip.gouv.cd)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),

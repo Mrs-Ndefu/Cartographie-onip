@@ -119,3 +119,10 @@ data class ZoneSiteOption(
 )
 
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+/** Dernière version publiée de l'app (GET api/app/latest). */
+data class LatestAppDto(
+    val versionCode: Int,
+    val versionName: String,
+    val downloadUrl: String,
+)

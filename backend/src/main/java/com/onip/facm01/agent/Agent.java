@@ -113,6 +113,20 @@ public class Agent {
     @Column(name = "quartier", nullable = false)
     private Set<String> assignedQuartiers = new LinkedHashSet<>();
 
+    // Dernier usage de l'app mobile (version, adresse du serveur, date), écrit uniquement par
+    // MobileAppTracker : jamais réécrit par l'entité (insertable/updatable = false).
+    @Column(name = "app_version_code", insertable = false, updatable = false)
+    private Integer appVersionCode;
+
+    @Column(name = "app_version_name", insertable = false, updatable = false)
+    private String appVersionName;
+
+    @Column(name = "app_host", insertable = false, updatable = false)
+    private String appHost;
+
+    @Column(name = "app_seen_at", insertable = false, updatable = false)
+    private Instant appSeenAt;
+
     protected Agent() {
     }
 
@@ -161,6 +175,22 @@ public class Agent {
 
     public void setGeneratedPassword(String generatedPassword) {
         this.generatedPassword = generatedPassword;
+    }
+
+    public Integer getAppVersionCode() {
+        return appVersionCode;
+    }
+
+    public String getAppVersionName() {
+        return appVersionName;
+    }
+
+    public String getAppHost() {
+        return appHost;
+    }
+
+    public Instant getAppSeenAt() {
+        return appSeenAt;
     }
 
     public String getFullName() {

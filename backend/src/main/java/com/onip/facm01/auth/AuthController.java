@@ -1,5 +1,8 @@
 package com.onip.facm01.auth;
 
+import com.onip.facm01.agent.MobileAppTracker;
+import jakarta.servlet.http.HttpServletRequest;
+
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.agent.dto.AgentDto;
@@ -28,8 +31,11 @@ public class AuthController {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
 
+    private final MobileAppTracker mobileAppTracker;
+
     public AuthController(AuthenticationManager authenticationManager, AgentRepository agentRepository,
-                          JwtService jwtService, PasswordEncoder passwordEncoder) {
+                          JwtService jwtService, PasswordEncoder passwordEncoder, MobileAppTracker mobileAppTracker) {
+        this.mobileAppTracker = mobileAppTracker;
         this.authenticationManager = authenticationManager;
         this.agentRepository = agentRepository;
         this.jwtService = jwtService;
@@ -37,7 +43,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.username(), request.password()));
@@ -55,6 +61,7 @@ public class AuthController {
         Agent agent = agentRepository.findByLogin(request.username())
                 .orElseThrow(() -> new IllegalStateException("Agent introuvable après authentification"));
 
+        mobileAppTracker.record(agent.getId(), httpRequest);
         String token = jwtService.generateToken(agent.getId(), agent.getUsername(), agent.getRole().name());
         return ResponseEntity.ok(new LoginResponse(token, jwtService.getExpirationMinutes(), AgentDto.from(agent)));
     }

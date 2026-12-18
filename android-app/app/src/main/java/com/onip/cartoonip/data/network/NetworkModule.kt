@@ -1,5 +1,6 @@
 package com.onip.cartoonip.data.network
 
+import com.onip.cartoonip.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -24,6 +25,9 @@ fun buildRetrofit(baseUrl: String, tokenProvider: () -> String?, onUnauthorized:
             val token = tokenProvider()
             val request = chain.request().newBuilder().apply {
                 token?.let { header("Authorization", "Bearer $it") }
+                // Version de l'app : le tableau de bord repère les tablettes à mettre à jour.
+                header("X-App-Version-Code", BuildConfig.VERSION_CODE.toString())
+                header("X-App-Version-Name", BuildConfig.VERSION_NAME)
             }.build()
             val response = chain.proceed(request)
             if (token != null && response.code == 401) onUnauthorized()

@@ -34,11 +34,14 @@ public class AgentSelfController {
     private final AgentService agentService;
     private final AgentRepository agentRepository;
     private final ZoneSiteService zoneSiteService;
+    private final MobileAppTracker mobileAppTracker;
 
-    public AgentSelfController(AgentService agentService, AgentRepository agentRepository, ZoneSiteService zoneSiteService) {
+    public AgentSelfController(AgentService agentService, AgentRepository agentRepository, ZoneSiteService zoneSiteService,
+                               MobileAppTracker mobileAppTracker) {
         this.agentService = agentService;
         this.agentRepository = agentRepository;
         this.zoneSiteService = zoneSiteService;
+        this.mobileAppTracker = mobileAppTracker;
     }
 
     // Compte bloqué (par son chef d'équipe ou un ADMIN) : 401, l'app ferme alors la session
@@ -49,6 +52,8 @@ public class AgentSelfController {
         if (!agent.isActive()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        // Version et adresse de l'app relevées à chaque ouverture de l'accueil.
+        mobileAppTracker.record(agent.getId(), request);
         return ResponseEntity.ok(AgentDto.from(agent));
     }
 

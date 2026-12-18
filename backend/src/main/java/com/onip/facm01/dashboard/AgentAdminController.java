@@ -1,5 +1,8 @@
 package com.onip.facm01.dashboard;
 
+import java.util.HashMap;
+import com.onip.facm01.agent.MobileAppTracker;
+
 import java.nio.charset.StandardCharsets;
 import java.net.URLDecoder;
 import org.springframework.web.util.UriUtils;
@@ -52,13 +55,16 @@ public class AgentAdminController {
     private final ZoneService zoneService;
     private final StaffImportService staffImportService;
     private final StaffMemberRepository staffMemberRepository;
+    private final MobileAppTracker mobileAppTracker;
 
     public AgentAdminController(
             AgentService agentService,
             AgentRepository agentRepository,
             ZoneService zoneService,
             StaffImportService staffImportService,
-            StaffMemberRepository staffMemberRepository) {
+            StaffMemberRepository staffMemberRepository,
+            MobileAppTracker mobileAppTracker) {
+        this.mobileAppTracker = mobileAppTracker;
         this.agentService = agentService;
         this.agentRepository = agentRepository;
         this.zoneService = zoneService;
@@ -94,6 +100,26 @@ public class AgentAdminController {
                 .filter(a -> canEditTerritory(actor, a))
                 .map(Agent::getId)
                 .collect(Collectors.toSet()));
+        // Application mobile : version et adresse utilisées par chaque compte de la page, et
+        // tablettes à mettre à jour parmi tous les comptes visibles par ce visiteur.
+        Map<UUID, MobileAppTracker.Usage> appUsage = new HashMap<>();
+        rawPage.getContent().forEach(a -> {
+            MobileAppTracker.Usage u = mobileAppTracker.usage(a);
+            if (u != null) appUsage.put(a.getId(), u);
+        });
+        model.addAttribute("appUsage", appUsage);
+        PageRequest everyone = PageRequest.of(0, 5000);
+        List<Agent> visible = switch (actorRole) {
+            case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), "", everyone).getContent();
+            case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), "", everyone).getContent();
+            default -> agentService.listAgents("", everyone).getContent();
+        };
+        model.addAttribute("outdatedDevices", visible.stream()
+                .map(a -> new OutdatedDevice(a.getFullName(), a.getMatricule(), a.getRole().label(), mobileAppTracker.usage(a)))
+                .filter(d -> d.usage() != null && d.usage().outdated())
+                .sorted(Comparator.comparing((OutdatedDevice d) -> d.usage().seenAt()).reversed())
+                .toList());
+        model.addAttribute("latestApp", mobileAppTracker.latest());
         model.addAttribute("agents", agentPage.getContent());
         model.addAttribute("page", agentPage);
         model.addAttribute("search", search);
@@ -661,5 +687,9 @@ public class AgentAdminController {
     private Agent actor(Authentication authentication) {
         return agentRepository.findByUsername(authentication.getName())
                 .orElseThrow(() -> new IllegalArgumentException("Compte introuvable"));
+    }
+
+    /** Compte dont la tablette utilise une ancienne version de l'app ou l'ancienne adresse. */
+    public record OutdatedDevice(String fullName, String matricule, String roleLabel, MobileAppTracker.Usage usage) {
     }
 }

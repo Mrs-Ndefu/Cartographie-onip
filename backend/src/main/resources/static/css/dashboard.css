@@ -3846,3 +3846,17 @@ a.zone-sites-count:hover {
 .stats-filters.foyers-filters { position: static; z-index: auto; background: none; backdrop-filter: none;
   border: 0; padding: 0; margin: 4px 0 10px; }
 .foyers-filters .foyers-search { margin-top: 10px; }
+
+/* Comptes : version de l'application mobile (cf. MobileAppTracker). */
+.app-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #1f7a3d;
+  background: #e3f4e8;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.app-badge.app-badge-old { color: #9a5b00; background: #fff1d6; }
+.app-outdated-card { border-left: 4px solid #e0a020; }

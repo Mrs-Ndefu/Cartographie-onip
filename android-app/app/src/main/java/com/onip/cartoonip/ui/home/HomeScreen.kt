@@ -1,5 +1,7 @@
 package com.onip.cartoonip.ui.home
 
+import com.onip.cartoonip.BuildConfig
+import com.onip.cartoonip.data.model.LatestAppDto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -90,6 +94,12 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         runCatching { AppContainer.api().agent.me() }.getOrNull()?.let { AppContainer.applyAgent(it) }
         // Chef d'équipe : équipe gardée sur l'appareil pour « Mon équipe » hors connexion.
         if (AppContainer.agentRole.value == "CHEF_EQUIPE") AppContainer.refreshTeamCache()
+    }
+    // Nouvelle version de l'app publiée sur le serveur : bandeau avec le lien de téléchargement.
+    var latestApp by remember { mutableStateOf<LatestAppDto?>(null) }
+    LaunchedEffect(Unit) {
+        latestApp = runCatching { AppContainer.api().app.latest() }.getOrNull()
+            ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE && it.downloadUrl.startsWith("https://") }
     }
 
     // Filtre Province / Ville / Commune / Quartier : compteurs et envoi limités à ce lieu.
@@ -143,6 +153,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 sitesPending = sitesPending,
                 onSend = { showSend = true },
             )
+            latestApp?.let { UpdateAvailableCard(it) }
             if (blockedNoZone) NoZoneWarning()
             val blockedMessage = "Vous n'êtes affecté à aucune zone : contactez votre superviseur."
             HomeActionCard(
@@ -312,6 +323,37 @@ private fun DetailRow(label: String, synced: Int, pending: Int) {
 }
 
 /** Bandeau affiché à l'agent / chef d'équipe sans zone : la saisie est bloquée. */
+@Composable
+private fun UpdateAvailableCard(latest: LatestAppDto) {
+    val uriHandler = LocalUriHandler.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(24.dp))
+                Text(
+                    "Nouvelle version disponible : ${latest.versionName}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            Text(
+                "Vous utilisez la version ${BuildConfig.VERSION_NAME}. Envoyez d'abord vos fiches, puis installez la mise à jour : vos fiches et votre connexion sont conservées.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            Button(onClick = { runCatching { uriHandler.openUri(latest.downloadUrl) } }) {
+                Text("Télécharger la mise à jour")
+            }
+        }
+    }
+}
+
 @Composable
 private fun NoZoneWarning() {
     Card(

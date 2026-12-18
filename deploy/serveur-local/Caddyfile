@@ -1,7 +1,7 @@
 {
-	# Pas de nom de domaine : certificat émis par l'autorité interne de Caddy
-	# (racine dans le volume caddy-data, valable 10 ans ; certificats renouvelés automatiquement).
-	local_certs
+	# Accès par adresse IP (bureau) : certificat émis par l'autorité interne de Caddy (tls internal,
+	# racine dans le volume caddy-data, valable 10 ans). Le nom de domaine public reçoit un
+	# certificat Let's Encrypt, obtenu et renouvelé seul (ports 80 et 443 ouverts depuis Internet).
 	skip_install_trust
 	# Connexions par adresse IP : pas de SNI envoyé par le client.
 	default_sni 172.16.0.214
@@ -17,4 +17,24 @@ https://172.16.0.214 {
 		file_server
 	}
 	reverse_proxy backend:8080
+}
+
+# Nom de domaine public : application mobile, tableau de bord et téléchargement de l'APK
+# (https://adressage.onip.gouv.cd/apk/adressage.apk, fichiers du dossier ~/carto-onip/apk).
+adressage.onip.gouv.cd {
+	encode gzip
+	redir /apk /apk/
+	handle_path /apk/* {
+		root * /srv/apk
+		header *.apk Content-Type application/vnd.android.package-archive
+		file_server
+	}
+	handle {
+		reverse_proxy backend:8080
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
 }
