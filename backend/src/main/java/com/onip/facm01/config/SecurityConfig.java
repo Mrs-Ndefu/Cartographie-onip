@@ -112,7 +112,8 @@ public class SecurityConfig {
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
                 //   agents" (crée/gère les AGENT qui lui sont affectés) et son profil.
-                // - DIRECTION_GENERALE : uniquement la page de statistiques.
+                // - DIRECTION_GENERALE : la page de statistiques, et les fiches des foyers (et leurs
+                //   photos) en lecture, ouvertes depuis la liste des foyers de cette page.
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login").permitAll()
@@ -121,6 +122,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/dashboard/boundaries/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/stats", "/dashboard/stats/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")

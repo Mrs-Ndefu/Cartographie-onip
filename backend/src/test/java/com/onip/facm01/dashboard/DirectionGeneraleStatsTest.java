@@ -1,0 +1,104 @@
+package com.onip.facm01.dashboard;
+
+import com.onip.facm01.agent.Agent;
+import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.household.AddressEmbeddable;
+import com.onip.facm01.household.Household;
+import com.onip.facm01.household.HouseholdMember;
+import com.onip.facm01.household.HouseholdRepository;
+import com.onip.facm01.household.HouseholdStatus;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Direction générale : liste des foyers et cloche sur la page Statistiques, fiches en lecture seule,
+// le reste du tableau de bord fermé.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class DirectionGeneraleStatsTest {
+
+    private static final String LOGIN = "dg@test.local";
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    AgentRepository agentRepository;
+    @Autowired
+    HouseholdRepository householdRepository;
+
+    private Household household;
+    private String commune;
+
+    @BeforeEach
+    void setUp() {
+        if (agentRepository.findByUsername(LOGIN).isEmpty()) {
+            agentRepository.save(new Agent(UUID.randomUUID(), LOGIN, "x", "Direction Test", AgentRole.DIRECTION_GENERALE));
+        }
+        commune = "DGTEST" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        household = new Household(UUID.randomUUID());
+        household.setCodeMenage("DG" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        household.setStatus(HouseholdStatus.BROUILLON);
+        household.setAddress(new AddressEmbeddable("KINSHASA", "KINSHASA", commune, "QUARTIER DG", "AVENUE TEST", "12", null, null, null));
+        household.setCreatedAt(Instant.now());
+        household.setUpdatedAt(Instant.now());
+        household.replaceMembers(List.of(
+                new HouseholdMember(UUID.randomUUID(), household, true, -1, "MULUMBA", "KAZADI", "JEAN", null, null, null),
+                new HouseholdMember(UUID.randomUUID(), household, false, 0, "MULUMBA", null, "MARIE", null, null, "Oncle/Tante")));
+        household = householdRepository.save(household);
+    }
+
+    @Test
+    void statsPageListsHouseholdsWithBell() throws Exception {
+        String html = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).with(user(LOGIN).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("Liste des foyers", household.getCodeMenage(), "MULUMBA KAZADI JEAN", "AVENUE TEST 12",
+                "/dashboard/households/" + household.getId(), "1 foyer(s)", "Incomplet");
+        // Cloche : les foyers renvoient à la liste des incomplets de la page Statistiques.
+        assertThat(html).contains("pending-notif-bell", "/dashboard/stats?statut=incomplet#foyers")
+                .doesNotContain("/dashboard/sites?incompletes=true");
+
+        String csv = mvc.perform(get("/dashboard/stats/foyers.csv").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).with(user(LOGIN).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).contains("Code;Chef de foyer", household.getCodeMenage() + ";MULUMBA KAZADI JEAN;KINSHASA;KINSHASA;"
+                + commune + ";QUARTIER DG;AVENUE TEST 12;2;Incomplet");
+    }
+
+    @Test
+    void readsHouseholdButCannotAct() throws Exception {
+        var dg = user(LOGIN).roles("DIRECTION_GENERALE");
+        String html = mvc.perform(get("/dashboard/households/" + household.getId()).with(dg))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains(household.getCodeMenage(), "← Statistiques", "Oncle/Tante")
+                .doesNotContain("← Tableau de bord");
+        assertThat(html.replaceAll("(?s)<script.*?</script>", "")).doesNotContain("method=\"post\"");
+
+        for (String path : List.of("/dashboard", "/dashboard/archives", "/dashboard/sites",
+                "/dashboard/households/" + household.getId() + "/edit")) {
+            mvc.perform(get(path).with(dg)).andExpect(status().isForbidden());
+        }
+        for (String action : List.of("validate", "reject", "archive")) {
+            mvc.perform(post("/dashboard/households/" + household.getId() + "/" + action).with(dg).with(csrf()))
+                    .andExpect(status().isForbidden());
+        }
+    }
+}

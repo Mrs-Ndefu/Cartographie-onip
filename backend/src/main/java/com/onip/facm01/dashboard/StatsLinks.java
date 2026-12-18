@@ -19,6 +19,12 @@ public record StatsLinks(String zoneId, String statut, String dateFrom, String d
         return url("/dashboard/stats", province, ville, commune, quartier, true);
     }
 
+    /** Page [page] de la liste des foyers du lieu, filtres gardés, ouverte sur la liste. */
+    public String foyersPage(String province, String ville, String commune, String quartier, int page) {
+        String url = url("/dashboard/stats", province, ville, commune, quartier, true);
+        return url + (url.contains("?") ? "&" : "?") + "foyersPage=" + page + "#foyers";
+    }
+
     public String export(String path, String province, String ville, String commune, String quartier) {
         return url(path, province, ville, commune, quartier, true);
     }

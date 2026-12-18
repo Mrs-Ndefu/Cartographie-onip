@@ -27,6 +27,7 @@
       </div>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
       <!-- Direction générale : les performances sont visibles dans son menu (pour l'admin, la page
            reste accessible seulement par son profil). -->
       <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
@@ -238,6 +239,62 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; chaque code ouvre la fiche. -->
+    <div class="chart-card geo-table-card" id="foyers">
+      <div class="geo-card-head">
+        <div>
+          <h2 th:text="'Liste des foyers — ' + ${placeLabel}">Liste des foyers</h2>
+          <p class="geo-card-note" th:text="${foyers.total == 0} ? 'Aucun foyer pour ces filtres.'
+             : (${foyers.pages > 1} ? |${foyers.total} foyer(s), du plus récent au plus ancien — page ${foyers.page + 1} sur ${foyers.pages}.|
+             : |${foyers.total} foyer(s), du plus récent au plus ancien.|)">Liste</p>
+        </div>
+        <a th:if="${foyers.total > 0}" class="link-btn" th:href="${links.export('/dashboard/stats/foyers.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter la liste (CSV)</a>
+      </div>
+      <div class="table-scroll" th:if="${foyers.total > 0}">
+        <table class="households-table geo-table">
+          <thead>
+            <tr>
+              <th data-sort="text">Code</th>
+              <th data-sort="text">Chef de foyer</th>
+              <th data-sort="text">Commune</th>
+              <th data-sort="text">Quartier</th>
+              <th data-sort="text">Adresse</th>
+              <th data-sort="num" class="num">Personnes</th>
+              <th data-sort="text">Statut</th>
+              <th data-sort="text">Agent</th>
+              <th data-sort="num" class="num">Enregistré le</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="f : ${foyers.lignes}">
+              <td class="cell-code"><a th:href="@{/dashboard/households/{id}(id=${f.id})}" th:text="${f.code}">KG01-XXXXXX</a></td>
+              <td th:text="${f.chef} ?: '—'">CHEF</td>
+              <td th:text="${f.commune} ?: '—'">COMMUNE</td>
+              <td th:text="${f.quartier} ?: '—'">QUARTIER</td>
+              <td th:text="${#strings.isEmpty(f.adresse)} ? '—' : ${f.adresse}">ADRESSE</td>
+              <td class="num" th:data-value="${f.personnes}" th:text="${f.personnes}">0</td>
+              <td th:text="${f.statutTexte()}">Complet</td>
+              <td th:text="${f.agent} ?: '—'">ONIP-00001</td>
+              <td class="num" th:data-value="${f.cree != null ? f.cree.toEpochMilli() : 0}" th:text="${f.creeTexte()}">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav th:if="${foyers.pages > 1}" aria-label="Pages de la liste des foyers" class="table-card-footer">
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item" th:classappend="${foyers.page == 0} ? 'disabled'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, foyers.page - 1)}">Précédent</a>
+          </li>
+          <li class="page-item" th:each="i : ${#numbers.sequence(0, foyers.pages - 1)}" th:classappend="${i == foyers.page} ? 'active'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, i)}" th:text="${i + 1}">1</a>
+          </li>
+          <li class="page-item" th:classappend="${foyers.page + 1 >= foyers.pages} ? 'disabled'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, foyers.page + 1)}">Suivant</a>
+          </li>
+        </ul>
+      </nav>
     </div>
 
     <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres. -->

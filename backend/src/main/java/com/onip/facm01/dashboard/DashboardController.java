@@ -175,6 +175,7 @@ public class DashboardController {
             @RequestParam(required = false) UUID zoneId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(defaultValue = "0") int foyersPage,
             Authentication authentication,
             Model model) {
         addCurrentAgent(authentication, model);
@@ -183,6 +184,12 @@ public class DashboardController {
         GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
         model.addAttribute("geo", geo);
         model.addAttribute("criteria", criteria);
+        // Liste des foyers du lieu (mêmes filtres), 50 par page, avec lien vers chaque fiche.
+        model.addAttribute("foyers", geoStatsService.foyers(criteria, foyersPage));
+        // Cloche de notification (fragments/notif-bell.html), aussi pour la Direction générale.
+        model.addAttribute("countIncomplet", householdRepository.countByArchivedFalse()
+                - householdRepository.countByStatusAndArchivedFalse(HouseholdStatus.COMPLET));
+        model.addAttribute("countSitesIncomplets", siteService.countPendingIncomplete());
         // Total foyers et population : toujours toute la RDC, quels que soient les filtres.
         long[] totals = geoStatsService.globalTotals();
         model.addAttribute("totalFoyers", totals[0]);
@@ -198,9 +205,8 @@ public class DashboardController {
         model.addAttribute("majorite", DemographicsService.MAJORITE);
 
         // Carte des foyers et des sites (la même que celle du tableau de bord), mêmes filtres. La
-        // Direction générale n'a pas accès aux fiches : points sans code ni nom du chef de foyer.
-        boolean anonymous = agentRepository.findByUsername(authentication.getName())
-                .map(a -> a.getRole() == AgentRole.DIRECTION_GENERALE).orElse(true);
+        // Direction générale voit les foyers comme les autres rôles (code, chef, fiche en lecture).
+        boolean anonymous = false;
         HouseholdFilter mapFilter = filter("", criteria.province(), criteria.ville(), criteria.commune(),
                 criteria.quartier(), criteria.statut(), zone == null ? null : zone.getId(), dateFrom, dateTo);
         List<HouseholdService.MapPoint> points = householdService.mapPoints(mapFilter);
@@ -245,7 +251,7 @@ public class DashboardController {
     }
 
     // Tableau du lieu choisi (avec les filtres), ou classement des quartiers, en CSV (Excel).
-    @GetMapping({"/dashboard/stats/export.csv", "/dashboard/stats/quartiers.csv"})
+    @GetMapping({"/dashboard/stats/export.csv", "/dashboard/stats/quartiers.csv", "/dashboard/stats/foyers.csv"})
     public ResponseEntity<byte[]> statsCsv(
             jakarta.servlet.http.HttpServletRequest request,
             @RequestParam(required = false) String province,
@@ -259,11 +265,13 @@ public class DashboardController {
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
         GeoStatsService.Criteria criteria = statsCriteria(province, ville, commune, quartier, statut, zone, dateFrom, dateTo);
         boolean ranking = request.getRequestURI().endsWith("/quartiers.csv");
+        boolean foyers = request.getRequestURI().endsWith("/foyers.csv");
         GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
-        String what = ranking ? "classement-quartiers" : "statistiques-" + geo.childLevel().plural;
+        String what = foyers ? "foyers" : ranking ? "classement-quartiers" : "statistiques-" + geo.childLevel().plural;
         String name = (what + "-" + geo.place()).toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".csv";
-        String body = ranking ? geoStatsService.quartiersCsv(criteria) : geoStatsService.csv(geo);
+        String body = foyers ? geoStatsService.foyersCsv(criteria)
+                : ranking ? geoStatsService.quartiersCsv(criteria) : geoStatsService.csv(geo);
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"" + name + "\"")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))

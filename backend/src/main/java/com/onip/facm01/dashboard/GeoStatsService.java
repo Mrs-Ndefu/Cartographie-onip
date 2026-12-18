@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Statistiques de la page Statistiques, pour un lieu (toute la RDC, une province, une ville ou une
@@ -282,6 +283,82 @@ public class GeoStatsService {
                     (long) o[4], (long) o[5], (long) o[6], (Instant) o[7]));
         }
         return result;
+    }
+
+    /** Foyers affichés par page dans la liste de la page Statistiques (l'export les contient tous). */
+    public static final int FOYERS_PAR_PAGE = 50;
+
+    /** Un foyer de la liste de la page Statistiques. */
+    public record Foyer(UUID id, String code, String chef, String commune, String quartier, String adresse,
+                        long personnes, String statut, String agent, Instant cree) {
+        public String statutTexte() {
+            return switch (statut == null ? "" : statut) {
+                case "COMPLET" -> "Complet";
+                case "A_VERIFIER" -> "À vérifier";
+                default -> "Incomplet";
+            };
+        }
+
+        public String creeTexte() {
+            return cree == null ? "—" : cree.atZone(DashboardService.ZONE).format(DATE_HEURE);
+        }
+    }
+
+    /** Une page de la liste des foyers ([page] commence à 0). */
+    public record Foyers(List<Foyer> lignes, long total, int page, int pages) {
+    }
+
+    private static final DateTimeFormatter DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.FRENCH);
+
+    /** Foyers non retirés selon les filtres de la page, du plus récent au plus ancien. */
+    public Foyers foyers(Criteria f, int page) {
+        List<Object> args = new ArrayList<>();
+        String where = householdWhere(f, args);
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM households h WHERE h.archived = false" + where,
+                Long.class, args.toArray());
+        long count = total == null ? 0 : total;
+        int pages = (int) Math.max(1, (count + FOYERS_PAR_PAGE - 1) / FOYERS_PAR_PAGE);
+        int p = Math.min(Math.max(page, 0), pages - 1);
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(FOYERS_PAR_PAGE);
+        pageArgs.add((long) p * FOYERS_PAR_PAGE);
+        return new Foyers(foyerRows(where + " ORDER BY h.created_at DESC, h.code_menage LIMIT ? OFFSET ?", pageArgs),
+                count, p, pages);
+    }
+
+    /** Tous les foyers selon les filtres, au format CSV. */
+    public String foyersCsv(Criteria f) {
+        List<Object> args = new ArrayList<>();
+        String where = householdWhere(f, args);
+        StringBuilder out = new StringBuilder("\uFEFF");
+        out.append("Code;Chef de foyer;Province;Ville;Commune;Quartier;Adresse;Personnes;Statut;Agent;Enregistré le\n");
+        jdbc.query(FOYER_SELECT + where + " ORDER BY h.created_at DESC, h.code_menage", rs -> {
+            out.append(String.join(";", csvText(rs.getString(2)), csvText(rs.getString(3)), csvText(rs.getString(11)),
+                    csvText(rs.getString(12)), csvText(rs.getString(4)), csvText(rs.getString(5)), csvText(rs.getString(6)),
+                    String.valueOf(rs.getLong(7)), csvText(foyer(rs).statutTexte()), csvText(rs.getString(9)),
+                    csvText(foyer(rs).creeTexte()))).append('\n');
+        }, args.toArray());
+        return out.toString();
+    }
+
+    // Chef (fiche « chef » des membres), adresse rue + numéro, nombre de personnes (chef compris),
+    // agent (matricule, sinon identifiant).
+    private static final String FOYER_SELECT = "SELECT h.id, h.code_menage, "
+            + "(SELECT TRIM(CONCAT_WS(' ', m.nom, m.postnom, m.prenom)) FROM household_members m "
+            + "WHERE m.household_id = h.id AND m.chef = true LIMIT 1), "
+            + "h.commune, h.quartier, TRIM(CONCAT_WS(' ', h.rue, h.numero)), "
+            + "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id), h.status, "
+            + "COALESCE(a.matricule, a.username), h.created_at, h.province, h.ville "
+            + "FROM households h LEFT JOIN agents a ON a.id = h.agent_id WHERE h.archived = false";
+
+    private List<Foyer> foyerRows(String whereAndOrder, List<Object> args) {
+        return jdbc.query(FOYER_SELECT + whereAndOrder, (rs, n) -> foyer(rs), args.toArray());
+    }
+
+    private static Foyer foyer(java.sql.ResultSet rs) throws java.sql.SQLException {
+        Timestamp cree = rs.getTimestamp(10);
+        return new Foyer(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9), cree == null ? null : cree.toInstant());
     }
 
     /** Tableau des subdivisions au format CSV (séparateur « ; », lisible directement par Excel en français). */
