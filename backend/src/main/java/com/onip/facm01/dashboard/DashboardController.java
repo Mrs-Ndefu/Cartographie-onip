@@ -176,6 +176,9 @@ public class DashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
             @RequestParam(defaultValue = "0") int foyersPage,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String agent,
+            @RequestParam(required = false) String gps,
             Authentication authentication,
             Model model) {
         addCurrentAgent(authentication, model);
@@ -185,7 +188,10 @@ public class DashboardController {
         model.addAttribute("geo", geo);
         model.addAttribute("criteria", criteria);
         // Liste des foyers du lieu (mêmes filtres), 50 par page, avec lien vers chaque fiche.
-        model.addAttribute("foyers", geoStatsService.foyers(criteria, foyersPage));
+        GeoStatsService.ListeFiltres liste = GeoStatsService.ListeFiltres.of(search, agent, gps);
+        model.addAttribute("foyers", geoStatsService.foyers(criteria, liste, foyersPage));
+        model.addAttribute("liste", liste);
+        model.addAttribute("agentsFoyers", geoStatsService.agentsAvecFoyers());
         // Cloche de notification (fragments/notif-bell.html), aussi pour la Direction générale.
         model.addAttribute("countIncomplet", householdRepository.countByArchivedFalse()
                 - householdRepository.countByStatusAndArchivedFalse(HouseholdStatus.COMPLET));
@@ -261,7 +267,10 @@ public class DashboardController {
             @RequestParam(required = false) String statut,
             @RequestParam(required = false) UUID zoneId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String agent,
+            @RequestParam(required = false) String gps) {
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
         GeoStatsService.Criteria criteria = statsCriteria(province, ville, commune, quartier, statut, zone, dateFrom, dateTo);
         boolean ranking = request.getRequestURI().endsWith("/quartiers.csv");
@@ -270,7 +279,7 @@ public class DashboardController {
         String what = foyers ? "foyers" : ranking ? "classement-quartiers" : "statistiques-" + geo.childLevel().plural;
         String name = (what + "-" + geo.place()).toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".csv";
-        String body = foyers ? geoStatsService.foyersCsv(criteria)
+        String body = foyers ? geoStatsService.foyersCsv(criteria, GeoStatsService.ListeFiltres.of(search, agent, gps))
                 : ranking ? geoStatsService.quartiersCsv(criteria) : geoStatsService.csv(geo);
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"" + name + "\"")

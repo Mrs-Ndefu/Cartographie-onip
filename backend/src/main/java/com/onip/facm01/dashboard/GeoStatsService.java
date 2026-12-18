@@ -285,8 +285,8 @@ public class GeoStatsService {
         return result;
     }
 
-    /** Foyers affichés par page dans la liste de la page Statistiques (l'export les contient tous). */
-    public static final int FOYERS_PAR_PAGE = 50;
+    /** Foyers par page dans la liste de la page Statistiques (l'export les contient tous). */
+    public static final int FOYERS_PAR_PAGE = 20;
 
     /** Un foyer de la liste de la page Statistiques. */
     public record Foyer(UUID id, String code, String chef, String commune, String quartier, String adresse,
@@ -304,32 +304,103 @@ public class GeoStatsService {
         }
     }
 
+    /**
+     * Filtres propres à la liste des foyers, en plus de ceux de la page : recherche, agent
+     * (identifiant du compte) et précision GPS (« imprecis » = au-delà de la cible ou inconnue).
+     */
+    public record ListeFiltres(String search, String agent, String gps) {
+        public static ListeFiltres of(String search, String agent, String gps) {
+            return new ListeFiltres(search == null ? "" : search.trim(), agent == null ? "" : agent.trim(),
+                    "imprecis".equals(gps) ? "imprecis" : "");
+        }
+
+        public boolean actifs() {
+            return !search.isEmpty() || !agent.isEmpty() || !gps.isEmpty();
+        }
+    }
+
+    /** Agent proposé dans le filtre de la liste (comptes ayant enregistré au moins un foyer). */
+    public record AgentOption(String id, String label) {
+    }
+
+    public List<AgentOption> agentsAvecFoyers() {
+        return jdbc.query("SELECT a.id, COALESCE(a.matricule, a.username), a.full_name FROM agents a "
+                        + "WHERE EXISTS (SELECT 1 FROM households h WHERE h.agent_id = a.id AND h.archived = false) "
+                        + "ORDER BY a.full_name",
+                (rs, n) -> new AgentOption(rs.getString(1), rs.getString(3) + " (" + rs.getString(2) + ")"));
+    }
+
     /** Une page de la liste des foyers ([page] commence à 0). */
-    public record Foyers(List<Foyer> lignes, long total, int page, int pages) {
+    public record Foyers(List<Foyer> lignes, long total, int page, int pages, int taille, String recherche) {
+        public int premier() {
+            return total == 0 ? 0 : page * taille + 1;
+        }
+
+        public int dernier() {
+            return page * taille + lignes.size();
+        }
     }
 
     private static final DateTimeFormatter DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.FRENCH);
 
-    /** Foyers non retirés selon les filtres de la page, du plus récent au plus ancien. */
-    public Foyers foyers(Criteria f, int page) {
+    /**
+     * Foyers non retirés selon les filtres de la page et la [recherche], du plus récent au plus
+     * ancien, par pages de [FOYERS_PAR_PAGE].
+     */
+    public Foyers foyers(Criteria f, ListeFiltres liste, int page) {
+        String recherche = liste.search();
+        int size = FOYERS_PAR_PAGE;
         List<Object> args = new ArrayList<>();
-        String where = householdWhere(f, args);
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM households h WHERE h.archived = false" + where,
-                Long.class, args.toArray());
+        String where = householdWhere(f, args) + listeWhere(liste, args);
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM households h LEFT JOIN agents a ON a.id = h.agent_id "
+                + "WHERE h.archived = false" + where, Long.class, args.toArray());
         long count = total == null ? 0 : total;
-        int pages = (int) Math.max(1, (count + FOYERS_PAR_PAGE - 1) / FOYERS_PAR_PAGE);
+        int pages = (int) Math.max(1, (count + size - 1) / size);
         int p = Math.min(Math.max(page, 0), pages - 1);
         List<Object> pageArgs = new ArrayList<>(args);
-        pageArgs.add(FOYERS_PAR_PAGE);
-        pageArgs.add((long) p * FOYERS_PAR_PAGE);
+        pageArgs.add(size);
+        pageArgs.add((long) p * size);
         return new Foyers(foyerRows(where + " ORDER BY h.created_at DESC, h.code_menage LIMIT ? OFFSET ?", pageArgs),
-                count, p, pages);
+                count, p, pages, size, recherche == null ? "" : recherche.trim());
     }
 
-    /** Tous les foyers selon les filtres, au format CSV. */
-    public String foyersCsv(Criteria f) {
+    private static String listeWhere(ListeFiltres liste, List<Object> args) {
+        StringBuilder sql = new StringBuilder(searchWhere(liste.search(), args));
+        if (!liste.agent().isEmpty()) {
+            sql.append(" AND CAST(h.agent_id AS VARCHAR) = ?");
+            args.add(liste.agent());
+        }
+        if (!liste.gps().isEmpty()) {
+            sql.append(" AND (h.gps_precision IS NULL OR h.gps_precision > ?)");
+            args.add(com.onip.facm01.household.HouseholdFilter.GPS_PRECISION_CIBLE);
+        }
+        return sql.toString();
+    }
+
+    // Recherche : code, nom d'un membre (chef compris), commune, quartier, avenue, numéro, agent
+    // (matricule — « onip12 » ou « 12 » retrouvent ONIP-00012 —, ou identifiant).
+    private static String searchWhere(String recherche, List<Object> args) {
+        String text = recherche == null ? "" : recherche.trim();
+        if (text.isEmpty()) {
+            return "";
+        }
+        String like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String matricule = "%" + com.onip.facm01.agent.Identifiers.searchTerm(text) + "%";
+        for (int i = 0; i < 7; i++) {
+            args.add(like);
+        }
+        args.add(matricule);
+        args.add(like);
+        return " AND (h.code_menage ILIKE ? OR h.commune ILIKE ? OR h.quartier ILIKE ? OR h.rue ILIKE ? OR h.numero ILIKE ?"
+                + " OR EXISTS (SELECT 1 FROM household_members m WHERE m.household_id = h.id"
+                + " AND (CONCAT_WS(' ', m.nom, m.postnom, m.prenom) ILIKE ? OR CONCAT_WS(' ', m.prenom, m.nom) ILIKE ?))"
+                + " OR a.matricule ILIKE ? OR a.username ILIKE ?)";
+    }
+
+    /** Tous les foyers selon les filtres et la recherche, au format CSV. */
+    public String foyersCsv(Criteria f, ListeFiltres liste) {
         List<Object> args = new ArrayList<>();
-        String where = householdWhere(f, args);
+        String where = householdWhere(f, args) + listeWhere(liste, args);
         StringBuilder out = new StringBuilder("\uFEFF");
         out.append("Code;Chef de foyer;Province;Ville;Commune;Quartier;Adresse;Personnes;Statut;Agent;Enregistré le\n");
         jdbc.query(FOYER_SELECT + where + " ORDER BY h.created_at DESC, h.code_menage", rs -> {
@@ -432,6 +503,8 @@ public class GeoStatsService {
         addIn(sql, "h.quartier", f.zoneQuartiers(), args);
         if ("complet".equals(f.statut())) {
             sql.append(" AND h.status = 'COMPLET'");
+        } else if ("a_verifier".equals(f.statut())) {
+            sql.append(" AND h.status = 'A_VERIFIER'");
         } else if ("incomplet".equals(f.statut())) {
             sql.append(" AND h.status <> 'COMPLET'");
         }

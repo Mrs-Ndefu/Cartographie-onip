@@ -71,7 +71,7 @@ class DirectionGeneraleStatsTest {
                         .param("commune", commune).with(user(LOGIN).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("Liste des foyers", household.getCodeMenage(), "MULUMBA KAZADI JEAN", "AVENUE TEST 12",
-                "/dashboard/households/" + household.getId(), "1 foyer(s)", "Incomplet");
+                "/dashboard/households/" + household.getId(), "Foyers 1 à 1 sur 1", "Incomplet");
         // Cloche : les foyers renvoient à la liste des incomplets de la page Statistiques.
         assertThat(html).contains("pending-notif-bell", "/dashboard/stats?statut=incomplet#foyers")
                 .doesNotContain("/dashboard/sites?incompletes=true");
@@ -81,6 +81,46 @@ class DirectionGeneraleStatsTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(csv).contains("Code;Chef de foyer", household.getCodeMenage() + ";MULUMBA KAZADI JEAN;KINSHASA;KINSHASA;"
                 + commune + ";QUARTIER DG;AVENUE TEST 12;2;Incomplet");
+    }
+
+    @Test
+    void searchesAndPagesByTwenty() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            Household h = new Household(UUID.randomUUID());
+            h.setCodeMenage("PG" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+            h.setStatus(HouseholdStatus.COMPLET);
+            h.setAddress(new AddressEmbeddable("KINSHASA", "KINSHASA", commune, "AUTRE", null, null, null, null, null));
+            h.setCreatedAt(Instant.now().minusSeconds(60L * (i + 1)));
+            h.setUpdatedAt(Instant.now());
+            householdRepository.save(h);
+        }
+        var dg = user(LOGIN).roles("DIRECTION_GENERALE");
+        String page1 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                .param("commune", commune).with(dg)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page1).contains("Foyers 1 à 20 sur 21", "js-live-search", "foyersPage=1#foyers")
+                .contains(household.getCodeMenage());
+        String page2 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).param("foyersPage", "1").with(dg))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page2).contains("Foyers 21 à 21 sur 21");
+
+        // Recherche : nom d'un membre (pas seulement le chef), sans tenir compte des majuscules.
+        String found = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).param("search", "marie").with(dg))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(found).contains("Foyers 1 à 1 sur 1", household.getCodeMenage(), "value=\"marie\"");
+        String none = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).param("search", "zzzz").with(dg))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(none).contains("Aucun foyer ne correspond à « zzzz ».");
+
+        // Tous les filtres au-dessus de la liste, dont l'agent et la précision GPS (liste seulement).
+        assertThat(page1).contains("foyers-filters", "name=\"agent\"", "name=\"gps\"", "Plus de 3 m (à contrôler)",
+                "value=\"a_verifier\"");
+        String gps = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).param("gps", "imprecis").param("statut", "complet").with(dg))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(gps).contains("Foyers 1 à 20 sur 20").doesNotContain(household.getCodeMenage() + "</a>");
     }
 
     @Test

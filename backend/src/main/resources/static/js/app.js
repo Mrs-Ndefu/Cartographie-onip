@@ -209,7 +209,8 @@ document.addEventListener('click', function (e) {
 (function () {
   document.querySelectorAll('form.js-live-search').forEach(function (form) {
     var input = form.querySelector('input[name="search"]');
-    var card = form.closest('.table-card');
+    // Carte du tableau : .table-card (listes du tableau de bord) ou .js-live-card (page Statistiques).
+    var card = form.closest('.table-card, .js-live-card');
     if (!input || !card) return;
     var timer = null;
     var pending = null;
@@ -243,7 +244,7 @@ document.addEventListener('click', function (e) {
           var doc = new DOMParser().parseFromString(text, 'text/html');
           var freshForm = doc.querySelector('form.js-live-search');
           if (!freshForm) { location.href = url; return; } // session expirée : page de connexion
-          var fresh = freshForm.closest('.table-card');
+          var fresh = freshForm.closest('.table-card, .js-live-card');
           swap('tbody', fresh);
           swap('.table-card-count', fresh);
           swap('.table-card-footer', fresh);
@@ -1029,4 +1030,16 @@ document.addEventListener('change', function (e) {
     else if (e.key === 'ArrowLeft' && multiple) show(index - 1);
     else if (e.key === 'ArrowRight' && multiple) show(index + 1);
   });
+})();
+
+// Hauteur de l'en-tête collant (.topbar), exposée en --topbar-h pour que la barre de filtres
+// des statistiques se colle juste en dessous au lieu de le recouvrir.
+(function () {
+  var topbar = document.querySelector('.topbar');
+  if (!topbar) return;
+  function update() {
+    document.documentElement.style.setProperty('--topbar-h', topbar.offsetHeight + 'px');
+  }
+  update();
+  window.addEventListener('resize', update);
 })();

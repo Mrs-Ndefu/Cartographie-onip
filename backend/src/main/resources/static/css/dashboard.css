@@ -171,7 +171,9 @@ h1, h2, h3 {
   box-shadow: var(--shadow);
   position: sticky;
   top: 0;
-  z-index: 10;
+  /* Au-dessus de la barre de filtres collante des statistiques (1100) et des cartes Leaflet,
+     pour que la fenêtre de la cloche de notification reste visible pendant le défilement. */
+  z-index: 1200;
 }
 
 .topbar-logo {
@@ -352,7 +354,7 @@ h1, h2, h3 {
   position: fixed;
   top: 1.25rem;
   right: 1.75rem;
-  z-index: 1050;
+  z-index: 1250;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -3752,10 +3754,11 @@ a.zone-sites-count:hover {
   font-size: 0.8rem;
 }
 
-/* Statistiques : filtres de toute la page, collés en haut pendant le défilement. */
+/* Statistiques : filtres de toute la page, collés sous l'en-tête pendant le défilement
+   (--topbar-h est mesuré par app.js). */
 .stats-filters {
   position: sticky;
-  top: 0;
+  top: var(--topbar-h, 0px);
   z-index: 1100;
   background: rgba(242, 244, 247, 0.96);
   backdrop-filter: blur(4px);
@@ -3834,3 +3837,12 @@ a.zone-sites-count:hover {
 
 /* Recherche en cours (form.js-live-search) : lignes estompées en attendant la réponse. */
 .is-searching tbody { opacity: 0.5; transition: opacity 0.1s 0.15s; }
+
+/* Liste des foyers de la page Statistiques : recherche au-dessus du tableau. */
+.foyers-search { margin: 4px 0 12px; max-width: 420px; }
+.js-live-card.is-searching tbody { opacity: 0.5; transition: opacity 0.1s 0.15s; }
+/* Filtres au-dessus de la liste des foyers : mêmes champs que la barre du haut, mais dans la carte
+   (pas collés en haut de l'écran). */
+.stats-filters.foyers-filters { position: static; z-index: auto; background: none; backdrop-filter: none;
+  border: 0; padding: 0; margin: 4px 0 10px; }
+.foyers-filters .foyers-search { margin-top: 10px; }

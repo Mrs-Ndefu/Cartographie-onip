@@ -75,6 +75,7 @@
           <option value="">Tous</option>
           <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
           <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
+          <option value="a_verifier" th:selected="${statut == 'a_verifier'}">À vérifier</option>
         </select></label>
       <label><span>Enregistré du</span>
         <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
@@ -241,18 +242,83 @@
       </div>
     </div>
 
-    <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; chaque code ouvre la fiche. -->
-    <div class="chart-card geo-table-card" id="foyers">
+    <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; recherche au fil de la
+         saisie (form.js-live-search, cf. app.js) et pagination ; chaque code ouvre la fiche. -->
+    <div class="chart-card geo-table-card js-live-card" id="foyers">
       <div class="geo-card-head">
         <div>
           <h2 th:text="'Liste des foyers — ' + ${placeLabel}">Liste des foyers</h2>
-          <p class="geo-card-note" th:text="${foyers.total == 0} ? 'Aucun foyer pour ces filtres.'
-             : (${foyers.pages > 1} ? |${foyers.total} foyer(s), du plus récent au plus ancien — page ${foyers.page + 1} sur ${foyers.pages}.|
-             : |${foyers.total} foyer(s), du plus récent au plus ancien.|)">Liste</p>
+          <p class="geo-card-note table-card-count" th:text="${foyers.total == 0}
+             ? (${#strings.isEmpty(foyers.recherche)} ? 'Aucun foyer pour ces filtres.' : |Aucun foyer ne correspond à « ${foyers.recherche} ».|)
+             : |Foyers ${foyers.premier()} à ${foyers.dernier()} sur ${foyers.total}, du plus récent au plus ancien.|">Liste</p>
         </div>
-        <a th:if="${foyers.total > 0}" class="link-btn" th:href="${links.export('/dashboard/stats/foyers.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter la liste (CSV)</a>
+        <a class="link-btn" th:href="${links.foyersExport(geo.province, geo.ville, geo.commune, criteria.quartier, liste)}">Exporter la liste (CSV)</a>
       </div>
-      <div class="table-scroll" th:if="${foyers.total > 0}">
+      <!-- Tous les filtres au-dessus de la liste. Zone, lieu, statut et période sont ceux de toute la
+           page (un changement recharge la page, ouverte sur la liste) ; agent et GPS ne portent que
+           sur la liste ; la recherche suit la saisie (js-live-search). -->
+      <form th:action="@{/dashboard/stats} + '#foyers'" method="get" class="stats-filters foyers-filters js-stats-filters js-live-search" role="search">
+    <div class="stats-filters-inner">
+      <label><span>Zone</span>
+        <select name="zoneId" class="filter-select" data-reset="province ville commune quartier">
+          <option value="">Toutes les zones</option>
+          <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}" th:selected="${zoneId != null and z.id == zoneId}">Zone</option>
+        </select></label>
+      <label><span>Province</span>
+        <select name="province" class="filter-select" data-reset="zoneId ville commune quartier">
+          <option value="">Toutes</option>
+          <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
+        </select></label>
+      <label><span>Ville</span>
+        <select name="ville" class="filter-select" data-reset="zoneId commune quartier" th:disabled="${geo.province == null}">
+          <option value="">Toutes</option>
+          <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
+        </select></label>
+      <label><span>Commune</span>
+        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${geo.ville == null or zoneId != null}">
+          <option value="">Toutes</option>
+          <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
+        </select></label>
+      <label><span>Quartier</span>
+        <select name="quartier" class="filter-select" th:disabled="${geo.commune == null}">
+          <option value="">Tous</option>
+          <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${criteria.quartier != null and #strings.equalsIgnoreCase(q, criteria.quartier)}">Quartier</option>
+        </select></label>
+      <label><span>Statut</span>
+        <select name="statut" class="filter-select">
+          <option value="">Tous</option>
+          <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
+          <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
+          <option value="a_verifier" th:selected="${statut == 'a_verifier'}">À vérifier</option>
+        </select></label>
+      <label><span>Agent</span>
+        <select name="agent" class="filter-select">
+          <option value="">Tous</option>
+          <option th:each="a : ${agentsFoyers}" th:value="${a.id}" th:text="${a.label}" th:selected="${a.id == liste.agent}">Agent</option>
+        </select></label>
+      <label><span>Précision GPS</span>
+        <select name="gps" class="filter-select">
+          <option value="">Toutes</option>
+          <option value="imprecis" th:selected="${liste.gps == 'imprecis'}">Plus de 3 m (à contrôler)</option>
+        </select></label>
+      <label><span>Enregistré du</span>
+        <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
+      <label><span>au</span>
+        <input type="date" name="dateTo" class="filter-date" th:value="${dateTo}"></label>
+      
+      <a th:if="${filtered or liste.actifs()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn stats-filters-reset">Effacer les filtres</a>
+        </div>
+        <div class="table-search-form foyers-search">
+          <svg class="table-search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <input type="search" name="search" class="table-search-input" aria-label="Rechercher un foyer"
+                 placeholder="Code, nom, commune, quartier, avenue ou matricule…" th:value="${liste.search}">
+        </div>
+        <button type="submit" class="visually-hidden">Rechercher</button>
+      </form>
+      <div class="table-scroll">
         <table class="households-table geo-table">
           <thead>
             <tr>
@@ -279,19 +345,31 @@
               <td th:text="${f.agent} ?: '—'">ONIP-00001</td>
               <td class="num" th:data-value="${f.cree != null ? f.cree.toEpochMilli() : 0}" th:text="${f.creeTexte()}">—</td>
             </tr>
+            <tr th:if="${foyers.lignes.isEmpty()}"><td colspan="9" class="geo-empty"
+                th:text="${#strings.isEmpty(foyers.recherche)} ? 'Aucun foyer pour ces filtres.' : 'Aucun foyer ne correspond à cette recherche.'">Aucun foyer.</td></tr>
           </tbody>
         </table>
       </div>
-      <nav th:if="${foyers.pages > 1}" aria-label="Pages de la liste des foyers" class="table-card-footer">
+      <nav th:if="${foyers.pages > 1}" aria-label="Pages de la liste des foyers" class="table-card-footer"
+           th:with="r=${liste}, pc=${foyers.page}, last=${foyers.pages - 1},
+                    from=${T(java.lang.Math).max(0, foyers.page - 2)}, to=${T(java.lang.Math).min(foyers.pages - 1, foyers.page + 2)}">
         <ul class="pagination pagination-sm mb-0">
-          <li class="page-item" th:classappend="${foyers.page == 0} ? 'disabled'">
-            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, foyers.page - 1)}">Précédent</a>
+          <li class="page-item" th:classappend="${pc == 0} ? 'disabled'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, r, pc - 1)}">Précédent</a>
           </li>
-          <li class="page-item" th:each="i : ${#numbers.sequence(0, foyers.pages - 1)}" th:classappend="${i == foyers.page} ? 'active'">
-            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, i)}" th:text="${i + 1}">1</a>
+          <li class="page-item" th:if="${from > 0}">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, r, 0)}">1</a>
           </li>
-          <li class="page-item" th:classappend="${foyers.page + 1 >= foyers.pages} ? 'disabled'">
-            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, foyers.page + 1)}">Suivant</a>
+          <li class="page-item disabled" th:if="${from > 1}"><span class="page-link">…</span></li>
+          <li class="page-item" th:each="i : ${#numbers.sequence(from, to)}" th:classappend="${i == pc} ? 'active'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, r, i)}" th:text="${i + 1}">1</a>
+          </li>
+          <li class="page-item disabled" th:if="${to < last - 1}"><span class="page-link">…</span></li>
+          <li class="page-item" th:if="${to < last}">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, r, last)}" th:text="${last + 1}">9</a>
+          </li>
+          <li class="page-item" th:classappend="${pc >= last} ? 'disabled'">
+            <a class="page-link" th:href="${links.foyersPage(geo.province, geo.ville, geo.commune, criteria.quartier, r, pc + 1)}">Suivant</a>
           </li>
         </ul>
       </nav>

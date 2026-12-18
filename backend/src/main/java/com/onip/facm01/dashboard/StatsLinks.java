@@ -19,10 +19,27 @@ public record StatsLinks(String zoneId, String statut, String dateFrom, String d
         return url("/dashboard/stats", province, ville, commune, quartier, true);
     }
 
-    /** Page [page] de la liste des foyers du lieu, filtres gardés, ouverte sur la liste. */
-    public String foyersPage(String province, String ville, String commune, String quartier, int page) {
+    /** Page [page] de la liste des foyers du lieu, filtres et recherche gardés, ouverte sur la liste. */
+    public String foyersPage(String province, String ville, String commune, String quartier,
+                             GeoStatsService.ListeFiltres liste, int page) {
+        List<String> extra = new ArrayList<>();
+        add(extra, "search", liste.search());
+        add(extra, "agent", liste.agent());
+        add(extra, "gps", liste.gps());
+        extra.add("foyersPage=" + page);
         String url = url("/dashboard/stats", province, ville, commune, quartier, true);
-        return url + (url.contains("?") ? "&" : "?") + "foyersPage=" + page + "#foyers";
+        return url + (url.contains("?") ? "&" : "?") + String.join("&", extra) + "#foyers";
+    }
+
+    /** Export de la liste des foyers : mêmes filtres et même recherche que la liste affichée. */
+    public String foyersExport(String province, String ville, String commune, String quartier,
+                               GeoStatsService.ListeFiltres liste) {
+        String url = url("/dashboard/stats/foyers.csv", province, ville, commune, quartier, true);
+        List<String> extra = new ArrayList<>();
+        add(extra, "search", liste.search());
+        add(extra, "agent", liste.agent());
+        add(extra, "gps", liste.gps());
+        return extra.isEmpty() ? url : url + (url.contains("?") ? "&" : "?") + String.join("&", extra);
     }
 
     public String export(String path, String province, String ville, String commune, String quartier) {
