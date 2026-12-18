@@ -70,6 +70,7 @@ import com.onip.cartoonip.data.model.ZoneSiteOption
 import com.onip.cartoonip.data.villesForProvince
 import com.onip.cartoonip.ui.common.QuartierField
 import com.onip.cartoonip.data.GPS_TARGET_PRECISION_METERS
+import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
 import com.onip.cartoonip.data.displayMeters
 import com.onip.cartoonip.ui.capture.gpsWarning
 
@@ -171,7 +172,11 @@ fun ReperageFormScreen(
                     )
                     if ((uiState.gpsPrecision ?: 0.0) > GPS_TARGET_PRECISION_METERS) {
                         Text(
-                            "Précision insuffisante : le site risque d'être placé sur la parcelle voisine. Placez-vous à découvert, devant l'entrée, et relevez à nouveau.",
+                            if ((uiState.gpsPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
+                                "Précision insuffisante (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : enregistrement impossible, le site serait placé sur une autre parcelle. Placez-vous à découvert, devant l'entrée, restez immobile et relevez à nouveau."
+                            } else {
+                                "Précision acceptable mais au-dessus de l'objectif : si possible, relevez à nouveau à découvert, devant l'entrée."
+                            },
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -237,7 +242,8 @@ fun ReperageFormScreen(
 
             Button(
                 onClick = { showSaveConfirm = true },
-                enabled = !uiState.saving,
+                // Position facultative pour un site, mais si elle est relevée : 5 m maximum.
+                enabled = !uiState.saving && (uiState.gpsPrecision ?: 0.0) <= GPS_MAX_PRECISION_METERS,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (uiState.saving) {

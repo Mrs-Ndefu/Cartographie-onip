@@ -99,7 +99,14 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
             arguments = listOf(navArgument("householdId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getString("householdId")
-            CaptureScreen(onNavigate = onNavigate, editId = id)
+            // Après « Mettre à jour », retour au Journal d'où la modification est partie (au lieu
+            // d'en empiler un nouveau, que la touche Retour ramenait sur la fiche modifiée).
+            CaptureScreen(
+                onNavigate = { route ->
+                    if (route != Routes.JOURNAL || !navController.popBackStack(Routes.JOURNAL, false)) onNavigate(route)
+                },
+                editId = id,
+            )
         }
         composable(Routes.JOURNAL) {
             JournalScreen(

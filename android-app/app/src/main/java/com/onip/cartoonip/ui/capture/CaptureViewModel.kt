@@ -6,6 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
 import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
+import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
+import com.onip.cartoonip.data.gpsAcceptable
+import com.onip.cartoonip.data.RelationOptions
 import com.onip.cartoonip.data.PhotoFiles
 import com.onip.cartoonip.data.generateCodeMenage
 import com.onip.cartoonip.data.provinceForVille
@@ -20,20 +23,9 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 
-// Mêmes options que l'app React (types/household.ts RELATION_OPTIONS) — lien du membre avec
-// le chef de foyer.
-val RELATION_OPTIONS = listOf(
-    "Époux/Épouse",
-    "Fils/Fille",
-    "Père/Mère",
-    "Frère/Sœur",
-    "Petit-fils/Petite-fille",
-    "Beau-fils/Belle-fille",
-    "Neveu/Nièce",
-    "Autre parent",
-    "Employé(e) de maison",
-    "Sans lien de parenté",
-)
+// Liste fixe des liens avec le chef de foyer (mêmes options que l'app React,
+// types/household.ts) ; l'agent peut en ajouter d'autres (cf. RelationOptions).
+val RELATION_OPTIONS = RelationOptions.STANDARD
 
 data class MemberInput(
     val key: String = UUID.randomUUID().toString(),
@@ -112,12 +104,17 @@ data class CaptureUiState(
 
     // Le GPS est obligatoire ; la photo de la fiche est recommandée mais pas bloquante (utile si
     // l'appareil photo est indisponible ou pour compléter plus tard).
-    val canSubmit get() = canGenerateCode && generatedCode != null && hasLocation && membersConsistent
+    // Position prise à l'instant et précise à 5 m ou mieux (cf. gpsAcceptable).
+    val canSubmit get() = canGenerateCode && generatedCode != null && hasLocation && membersConsistent &&
+        gpsAcceptable(locationPrecision, locationStale)
 
     // Ce qui bloque encore l'enregistrement, pour l'indiquer à l'agent sous le bouton grisé.
     val missingForSubmit: List<String>
         get() = buildList {
             if (!hasLocation) add("le GPS")
+            else if (!gpsAcceptable(locationPrecision, locationStale)) {
+                add("une position GPS relevée à l'instant, précise à ${GPS_MAX_PRECISION_METERS.toInt()} m ou mieux (relevez à nouveau)")
+            }
             if (chefNom.isBlank()) add("le nom du chef de foyer")
             if (province.isBlank()) add("la province")
             if (ville.isBlank()) add("la ville")
@@ -250,9 +247,16 @@ class CaptureViewModel : ViewModel() {
         _uiState.value = newState
     }
 
-    /** Recharge un foyer déjà enregistré localement pour le corriger. */
+    // Foyer déjà chargé dans ce formulaire : l'écran relance loadForEdit chaque fois qu'il
+    // réapparaît (retour de l'appareil photo, d'un autre écran) ; recharger la version
+    // enregistrée effacerait alors les corrections en cours.
+    private var loadedEditId: String? = null
+
+    /** Recharge un foyer déjà enregistré localement pour le corriger (une seule fois). */
     fun loadForEdit(householdId: String) {
+        if (loadedEditId == householdId) return
         val h = AppContainer.captureStore.get(householdId) ?: return
+        loadedEditId = householdId
         _uiState.value = CaptureUiState(
             householdId = h.id,
             chefNom = h.chefNom,

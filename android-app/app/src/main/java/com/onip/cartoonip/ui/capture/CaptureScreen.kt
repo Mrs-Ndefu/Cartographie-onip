@@ -88,6 +88,8 @@ import com.onip.cartoonip.data.model.MAX_HOUSEHOLD_PHOTOS
 import com.onip.cartoonip.ui.navigation.Routes
 import com.onip.cartoonip.ui.theme.OnipBlue
 import com.onip.cartoonip.data.GPS_TARGET_PRECISION_METERS
+import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
+import com.onip.cartoonip.data.RelationOptions
 import com.onip.cartoonip.data.displayMeters
 import kotlinx.coroutines.launch
 
@@ -178,9 +180,15 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    } else if ((uiState.locationPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
+                        Text(
+                            "Précision insuffisante (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : enregistrement impossible, le foyer serait placé sur une autre parcelle. Placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et relevez à nouveau.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     } else if ((uiState.locationPrecision ?: 0.0) > POOR_GPS_PRECISION_METERS) {
                         Text(
-                            "Précision insuffisante : le foyer risque d'être placé sur la parcelle voisine. Placez-vous à découvert, devant l'entrée de la parcelle, et relevez à nouveau.",
+                            "Précision acceptable mais au-dessus de l'objectif : si possible, relevez à nouveau à découvert, devant l'entrée de la parcelle.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -623,7 +631,12 @@ private fun VilleCommuneFields(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RelationDropdown(value: String, onChange: (String) -> Unit) {
+    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var newRelation by remember { mutableStateOf("") }
+    // Liste fixe + liens ajoutés sur ce téléphone, relue à chaque ouverture du menu.
+    val options = remember(expanded) { RELATION_OPTIONS + RelationOptions.custom(context) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = value.ifBlank { "Lien avec le chef" },
@@ -634,10 +647,43 @@ private fun RelationDropdown(value: String, onChange: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            RELATION_OPTIONS.forEach { option ->
+            options.forEach { option ->
                 DropdownMenuItem(text = { Text(option) }, onClick = { onChange(option); expanded = false })
             }
+            DropdownMenuItem(
+                text = { Text("Autre lien (à préciser)…", color = MaterialTheme.colorScheme.primary) },
+                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                onClick = { newRelation = ""; adding = true; expanded = false },
+            )
         }
+    }
+    if (adding) {
+        val cleaned = RelationOptions.clean(newRelation)
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text("Autre lien avec le chef") },
+            text = {
+                OutlinedTextField(
+                    value = newRelation,
+                    onValueChange = { if (it.length <= RelationOptions.MAX_LENGTH) newRelation = it },
+                    label = { Text("Lien (ex. Cousin/Cousine, Oncle/Tante)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    supportingText = { Text("Il sera proposé dans la liste pour les prochains membres.") },
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = cleaned != null, onClick = {
+                    cleaned?.let {
+                        val relation = RelationOptions.find(context, it) ?: it
+                        RelationOptions.add(context, relation)
+                        onChange(relation)
+                    }
+                    adding = false
+                }) { Text("Ajouter") }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text("Annuler") } },
+        )
     }
 }
 

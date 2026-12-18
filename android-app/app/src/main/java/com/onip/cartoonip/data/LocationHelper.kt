@@ -23,6 +23,18 @@ import kotlinx.coroutines.delay
  */
 const val GPS_TARGET_PRECISION_METERS = 3.0
 
+/**
+ * Précision maximale acceptée (mètres) : au-delà, la fiche ne peut pas être enregistrée — sur une
+ * petite parcelle, le point tomberait chez le voisin. Entre la cible et ce maximum, l'agent
+ * confirme l'enregistrement.
+ */
+const val GPS_MAX_PRECISION_METERS = 5.0
+
+/** Le relevé peut-il être enregistré ? Il doit être pris à l'instant (pas une ancienne position
+ * du téléphone) et précis à [GPS_MAX_PRECISION_METERS] ou mieux. */
+fun gpsAcceptable(precision: Double?, stale: Boolean = false): Boolean =
+    precision != null && !stale && precision <= GPS_MAX_PRECISION_METERS
+
 /** Arrondi au mètre supérieur pour l'affichage : « ±3 m » n'est montré que si on est vraiment à 3 m ou mieux. */
 fun displayMeters(precision: Double): Int = kotlin.math.ceil(precision).toInt()
 
@@ -48,7 +60,8 @@ data class GpsProgress(
                 (if (satellitesUsed > 0) ", $satellitesUsed utilisé(s)" else "") +
                 ". Sans internet, le premier relevé peut prendre 1 à 3 minutes : restez à l'extérieur, à découvert."
         } else {
-            "Position trouvée, affinage… précision ${displayMeters(bestAccuracyMeters.toDouble())} m, objectif ${GPS_TARGET_PRECISION_METERS.toInt()} m ($satellitesUsed satellite(s))."
+            "Position trouvée, affinage… précision ${displayMeters(bestAccuracyMeters.toDouble())} m, objectif ${GPS_TARGET_PRECISION_METERS.toInt()} m ($satellitesUsed satellite(s))." +
+                (if (bestAccuracyMeters > GPS_MAX_PRECISION_METERS) " Restez immobile, à découvert, loin des murs et des arbres." else "")
         }
 }
 
@@ -67,17 +80,15 @@ data class GpsProgress(
 object GpsWarmup {
     private const val RELEASE_GRACE_MS = 2 * 60_000L
     private const val MAX_WARM_MS = 10 * 60_000L
-    private const val FRESH_MS = 10_000L
 
     private val handler = Handler(Looper.getMainLooper())
     private var users = 0
     private var running = false
     private var manager: LocationManager? = null
 
-    @Volatile
-    private var latest: Location? = null
-
-    private val listener = LocationListener { location -> latest = location }
+    // Les relevés du préchauffage ne sont pas gardés (cf. LocationHelper.bestFix) : seule la
+    // puce allumée compte.
+    private val listener = LocationListener { }
     private val stopNow = Runnable { stop() }
 
     /** Une fiche s'ouvre (ou l'agent vient d'accorder l'autorisation) : démarre l'écoute. */
@@ -107,17 +118,13 @@ object GpsWarmup {
         }
     }
 
-    /** Relevé reçu pendant le préchauffage, s'il date de moins de [FRESH_MS]. */
-    fun freshFix(): Location? = latest?.takeIf {
-        SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos <= FRESH_MS * 1_000_000
-    }
-
     private fun start(context: Context) {
         if (running) return
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         if (!granted || !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) return
+        GpsAssist.refreshIfOnline(context)
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, listener, Looper.getMainLooper())
             manager = lm
@@ -131,7 +138,6 @@ object GpsWarmup {
         manager?.removeUpdates(listener)
         manager = null
         running = false
-        latest = null
     }
 }
 
@@ -182,15 +188,28 @@ class LocationHelper(private val context: Context) {
             .filter { manager.isProviderEnabled(it) }
         if (providers.isEmpty()) return null
 
-        // GPS préchauffé (cf. GpsWarmup) : on part de son dernier relevé ; s'il est assez précis,
-        // la position est rendue tout de suite, sinon on affine à partir de lui.
-        var best: Location? = GpsWarmup.freshFix()
-        var firstFixAt = if (best != null) SystemClock.elapsedRealtime() else 0L
+        // Seuls les relevés reçus après l'appui comptent : une position du préchauffage, même de
+        // quelques secondes, est celle d'où l'agent venait s'il marchait (parcelle voisine ou
+        // éloignée). Le préchauffage sert à avoir une puce déjà « chaude » : elle donne alors un
+        // nouveau relevé chaque seconde.
+        var best: Location? = null
+        var firstFixAt = 0L
+        var lastImprovementAt = SystemClock.elapsedRealtime()
         var visible = 0
         var used = 0
         val listener = LocationListener { location ->
             val current = best
-            if (current == null || location.accuracy < current.accuracy) best = location
+            // Hors ligne, le relevé « réseau » (antennes, wifi) est trop grossier pour une parcelle
+            // et ferait démarrer l'affinage trop tôt : seul le GPS compte dès qu'il en donne un.
+            val coarse = location.provider == LocationManager.NETWORK_PROVIDER &&
+                current?.provider == LocationManager.GPS_PROVIDER
+            if (!coarse && (current == null || location.accuracy < current.accuracy)) {
+                // « Amélioration » = au moins 0,5 m gagné (cf. GpsStopRule.STALL_MS).
+                if (current == null || current.accuracy - location.accuracy >= 0.5f) {
+                    lastImprovementAt = SystemClock.elapsedRealtime()
+                }
+                best = location
+            }
             if (firstFixAt == 0L) firstFixAt = SystemClock.elapsedRealtime()
         }
         val gnssCallback = object : GnssStatus.Callback() {
@@ -217,9 +236,13 @@ class LocationHelper(private val context: Context) {
             while (!stopRequested) {
                 val now = SystemClock.elapsedRealtime()
                 val current = best
-                if (current != null && current.accuracy <= targetAccuracyMeters) break
-                if (current == null && now - start >= firstFixWaitMs) break
-                if (current != null && firstFixAt != 0L && now - firstFixAt >= refineWaitMs) break
+                if (GpsStopRule.done(
+                        nowMs = now, startMs = start, firstFixAtMs = firstFixAt,
+                        lastImprovementAtMs = lastImprovementAt, bestAccuracy = current?.accuracy,
+                        targetAccuracy = targetAccuracyMeters, firstFixWaitMs = firstFixWaitMs,
+                        refineWaitMs = refineWaitMs,
+                    )
+                ) break
                 val elapsed = ((now - start) / 1000).toInt()
                 if (elapsed != lastReport) {
                     lastReport = elapsed

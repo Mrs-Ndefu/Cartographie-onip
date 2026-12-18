@@ -117,8 +117,14 @@ class ReperageFormViewModel : ViewModel() {
         )
     }
 
+    // Fiche déjà chargée : ne pas écraser les corrections en cours quand l'écran réapparaît
+    // (cf. CaptureViewModel.loadForEdit).
+    private var loadedEditId: String? = null
+
     fun loadForEdit(id: String) {
+        if (loadedEditId == id) return
         val site = AppContainer.siteStore.get(id) ?: return
+        loadedEditId = id
         _uiState.value = SiteFormState(
             siteId = site.id,
             isEditing = true,
