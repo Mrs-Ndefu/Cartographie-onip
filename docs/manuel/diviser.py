@@ -120,6 +120,7 @@ faq_app = (faq_app.replace('<td>Le responsable le retrouve dans « Gérer les ag
                            '<td>Demandez à votre responsable de vous affecter une zone, puis revenez sur l\'accueil avec le réseau du bureau.</td>')
                   .replace('Demandez au superviseur (web) ou au chef d\'équipe (Mon équipe) d\'en ajouter.', 'Demandez à votre chef d\'équipe ou à votre superviseur d\'en ajouter.')
                   .replace('Demandez la correction à l\'administrateur (tableau de bord).', 'Demandez la correction à votre chef d\'équipe ou à l\'administrateur, qui la fait sur le tableau de bord.'))
+faq_app = re.sub(r'voir 3\.(\d)', r'voir 2.\1', faq_app)
 for a in ['Gérer les agents','page « Affecter »','(web)','Le responsable le retrouve']: assert a not in faq_app, a
 aide_ce = blocs["Chef d'équipe"].replace('<li>Créer ses agents sur le web (« Gérer les agents ») et leur transmettre matricule et mot de passe.</li>',
    '<li>Ses agents sont créés sur le tableau de bord web (voir le manuel backend) : leur transmettre matricule et mot de passe.</li>')

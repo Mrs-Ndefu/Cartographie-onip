@@ -171,7 +171,7 @@
   <li><strong>Les compteurs</strong> : foyers complets, incomplets, retirés, enregistrés aujourd'hui, ce mois-ci et cette année ;</li>
   <li><strong>Le graphique</strong> des enregistrements des 12 derniers mois ;</li>
   <li><strong>La carte</strong> des foyers (orange) et des fiches de repérage (vert), avec les contours des provinces, villes, communes ou zones (liste « Contours »). Cliquer sur une province zoome dessus ; « Exporter les chiffres (CSV) » télécharge les chiffres du niveau affiché. La même carte figure aussi sur la page Statistiques (voir 2.12) ;</li>
-  <li><strong>La liste des foyers</strong>, avec des filtres (province, ville, commune, quartier, zone, statut, <strong>précision GPS</strong>), une <strong>recherche</strong> et le bouton « Voir la fiche ».</li>
+  <li><strong>La liste des foyers</strong>, avec des filtres (province, ville, commune, quartier, zone, statut, <strong>précision GPS</strong>), une <strong>recherche</strong> et le bouton « Voir la fiche » (icône en forme d'œil). La liste montre d'abord les foyers <strong>complets</strong> : changez le filtre Statut pour voir les autres.</li>
 </ul>
 <div class="tip"><strong>Recherche immédiate.</strong> Dans toutes les listes, les résultats s'affichent <strong>dès la première lettre tapée</strong>, sans appuyer sur Entrée. Pour les foyers, les archives et le repérage, on peut aussi taper le <strong>nom</strong>, l'<strong>e-mail</strong> ou le <strong>matricule de l'agent</strong> pour voir ses enregistrements : <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</div>
 <p>Le menu du haut donne accès aux autres pages : <strong>Archives</strong>, <strong>Zones</strong>, <strong>Repérage</strong>, <strong>Gérer les agents</strong>. La cloche signale les <strong>éléments incomplets</strong> en attente de traitement (pour un superviseur : seulement les foyers et fiches de repérage de <strong>son équipe</strong>, c'est-à-dire lui-même, ses chefs d'équipe et leurs agents) ; l'initiale ronde ouvre <strong>Mon profil</strong>.</p>
@@ -187,7 +187,9 @@
   <tr><td>Restaurer un foyer retiré (page Archives)</td><td>Admin, superviseur</td></tr>
 </table>
 <p>La colonne <strong>« Agent »</strong> des listes affiche le <strong>nom</strong> de la personne qui a enregistré la fiche, son <strong>e-mail</strong> et son matricule. Sans nom connu, l'e-mail est affiché.</p>
+<figure><img class="web" src="img/web-foyers.png"><figcaption>Liste des foyers : filtres, précision GPS au-delà de 3 m (en orange) et colonne « Agent » (données fictives).</figcaption></figure>
 <p>Quand plusieurs foyers occupent la <strong>même parcelle</strong> (appartements, annexes), ils partagent un seul relevé GPS : la carte les regroupe en un seul point avec leur nombre, et chaque fiche liste les <strong>« Autres foyers de la même parcelle »</strong>. La page Statistiques compte aussi les parcelles adressées.</p>
+<figure><img class="web" src="img/web-fiche-parcelle.png" style="max-height:95mm"><figcaption>Fiche d'un foyer, avec l'autre foyer de la même parcelle (données fictives).</figcaption></figure>
 <p>Un foyer est <strong>Complet</strong> quand tous ses champs obligatoires sont remplis, sinon <strong>Incomplet</strong>.</p>
 <h3>Photos de la fiche</h3>
 <p>Les photos prises par l'agent lors de l'adressage (jusqu'à 4) apparaissent dans la fiche du foyer, rubrique <strong>« Photos de la fiche »</strong>. <strong>Cliquez sur une photo</strong> pour l'afficher en grand :</p>
@@ -352,8 +354,14 @@
   <li>Connectez le téléphone au <strong>Wi-Fi du bureau</strong>.</li>
   <li>Ouvrez <span class="k">http://172.16.0.214:8000</span> dans le navigateur du téléphone et touchez <strong>Télécharger l'application</strong>.</li>
   <li>Ouvrez le fichier téléchargé. Si Android le demande, autorisez l'installation depuis cette source.</li>
-  <li>Les mises à jour s'installent de la même façon, <strong>par-dessus</strong> l'ancienne version, sans perte de données.</li>
 </ol>
+<h3>Mettre à jour l'application</h3>
+<ol class="steps">
+  <li>De préférence, <strong>envoyez d'abord vos fiches</strong> au serveur (voir 3.6).</li>
+  <li>Sur le Wi-Fi du bureau, téléchargez la nouvelle version comme ci-dessus et installez-la <strong>par-dessus</strong> l'ancienne. <strong>Ne désinstallez pas</strong> l'ancienne version : les fiches non envoyées seraient perdues.</li>
+  <li>Votre connexion et vos fiches, même non envoyées, sont conservées.</li>
+</ol>
+<p>À partir de la version 2.7, l'accueil affiche « Nouvelle version disponible » avec un bouton <strong>Télécharger la mise à jour</strong>. Les versions plus anciennes (2.6 et avant) ne préviennent pas : il faut les mettre à jour à la main, en suivant ces étapes.</p>
 <div class="warn">Si l'installation est refusée (« application non installée »), une ancienne version de test est présente : désinstallez-la d'abord. Attention, les fiches non envoyées de cette ancienne version seront perdues.</div>
 
 <h2>3.2 Se connecter</h2>
@@ -393,7 +401,8 @@
       <li><strong>3 m ou moins</strong> : parfait ;</li>
       <li><strong>entre 3 et 5 m</strong> : « Précision acceptable mais au-dessus de l'objectif » ; relevez à nouveau si possible ;</li>
       <li><strong>au-delà de 5 m</strong> : « Précision faible ». Vous <strong>pouvez enregistrer</strong>, mais le foyer risque d'être placé sur une autre parcelle : si possible, placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et touchez « Relever à nouveau ».</li>
-    </ul></li>
+    </ul>
+    Vous pouvez <strong>remplir la suite de la fiche pendant la recherche</strong> (voir « Combien de temps dure le relevé GPS ? » plus bas).</li>
   <li><strong>Adresse complète</strong> : province, ville, commune et quartier sont limités à votre zone et à vos quartiers ; complétez la rue et le numéro, et s'il y a lieu l'immeuble, l'étage et l'appartement.</li>
   <li><strong>Nombre de membres</strong>, puis le <strong>chef de foyer</strong> : nom, postnom, prénom, date de naissance (<strong>JJ-MM-AAAA</strong> : tapez seulement les chiffres), sexe. Ajoutez ensuite les autres membres et choisissez pour chacun son <strong>lien avec le chef de foyer</strong>. Si le lien ne figure pas dans la liste, choisissez <strong>« Autre lien (à préciser) »</strong>, en tête de liste, et tapez-le dans le champ « Préciser le lien » qui apparaît ; il sera ensuite proposé dans la liste pour les foyers suivants.</li>
   <li><strong>Code ménage</strong> : il est calculé tout seul à partir de la position GPS, du nom, postnom et prénom du chef de foyer et de l'adresse complète. Il se met à jour pendant la saisie, puis <strong>ne change plus une fois le foyer enregistré</strong>.</li>
@@ -401,7 +410,21 @@
   <li><strong>Enregistrer le foyer</strong> puis <strong>Oui</strong> : la fiche est gardée sur le téléphone. Si la précision GPS dépasse 3 m, un avertissement le rappelle et le bouton devient <strong>« Enregistrer quand même »</strong>. Le formulaire se vide alors et <strong>revient en haut</strong>, prêt pour le foyer suivant. La fiche part au serveur au prochain « Envoyer au serveur ».</li>
 </ol>
 <p>Les saisies sont automatiquement mises en majuscules. Une fiche incomplète peut être enregistrée et reprise plus tard depuis le <strong>Journal</strong>, <strong>tant qu'elle n'a pas été envoyée</strong> (voir 3.6).</p>
+<h3>Combien de temps dure le relevé GPS ?</h3>
+<p>L'application s'arrête toute seule : dès que 3 m sont atteints, ou quand la précision ne s'améliore plus. Les durées ci-dessous sont des <strong>maximums</strong>.</p>
+<table>
+  <tr><th style="width:52%">Situation</th><th>Durée maximale de la recherche</th></tr>
+  <tr><td>Première position par satellite trouvée : l'application l'affine</td><td>1 minute de plus</td></tr>
+  <tr><td>Wi-Fi ou données mobiles, mais presque aucun satellite capté (à l'intérieur)</td><td>40 secondes, puis « Position approximative »</td></tr>
+  <tr><td>Wi-Fi ou données mobiles, satellites captés mais pas encore de position</td><td>2 minutes</td></tr>
+  <tr><td>Aucun réseau, premier relevé</td><td>3 minutes</td></tr>
+</table>
+<div class="warn"><strong>Le GPS ne fonctionne pas à l'intérieur d'un bâtiment</strong>, même avec une bonne connexion internet. La position vient des satellites : il faut être dehors, à ciel ouvert. Une « position approximative » vient seulement du Wi-Fi ou du réseau mobile et peut être fausse de plusieurs dizaines de mètres : sortez et touchez « Relever à nouveau ».</div>
 <h3>Plusieurs foyers sur la même parcelle (appartements, annexes)</h3>
+<div class="phones">
+  <figure><img src="img/app-parcelle.png"><figcaption>Autre foyer : GPS et adresse déjà repris.</figcaption></figure>
+  <figure><img src="img/app-journal.png"><figcaption>Journal : deux foyers d'une même parcelle, en attente d'envoi.</figcaption></figure>
+</div>
 <p>Le GPS se relève <strong>une seule fois par parcelle</strong>, devant l'entrée, et non devant chaque appartement :</p>
 <ol class="steps">
   <li>Enregistrez le premier foyer avec le bouton <strong>« Enregistrer et ajouter un autre foyer sur cette parcelle »</strong>.</li>
@@ -411,6 +434,7 @@
 <p>Pour ajouter un foyer plus tard, ouvrez le <strong>Journal</strong> et touchez <strong>« + Foyer sur cette parcelle »</strong> sous un foyer de la parcelle (tant qu'il est encore sur ce téléphone). L'application refuse d'enregistrer deux fois le même chef au même emplacement.</p>
 <h3>Le Journal</h3>
 <p>Le Journal montre <strong>tous les foyers présents sur le téléphone</strong>, pas seulement ceux du jour. Un foyer <strong>non envoyé</strong> y reste et peut être modifié, même après plusieurs jours. Un foyer <strong>envoyé</strong> n'est plus modifiable et disparaît 24 h après l'envoi.</p>
+<p>Sous chaque foyer non envoyé, le <strong>crayon</strong> ouvre la fiche pour la modifier et la <strong>corbeille</strong> la supprime du téléphone.</p>
 
 <h2>3.5 Repérage de sites (chef d'équipe)</h2>
 <div class="phones">
@@ -466,7 +490,16 @@
   <tr><td>Se connecter la première fois, envoyer les données</td><td class="no">Non : réseau du bureau nécessaire</td></tr>
   <tr><td>Recevoir une nouvelle affectation</td><td class="no">Non : à la prochaine connexion</td></tr>
 </table>
-<div class="tip"><strong>GPS sans réseau.</strong> Sans internet, le premier relevé peut prendre 1 à 3 minutes (le téléphone cherche seul les satellites) ; la précision finale est la même qu'avec internet. Conseils : placez-vous à découvert devant l'entrée de la parcelle, et touchez « Relever à nouveau » si la précision reste au-dessus de 3 m (objectif). Quand le téléphone a internet, l'application télécharge les données d'aide des satellites, ce qui accélère les relevés suivants sur le terrain.</div>
+<div class="avoid">
+<h3>Bien préparer le GPS pour le terrain</h3>
+<ol class="steps">
+  <li><strong>Avant de partir</strong>, ouvrez l'application au bureau avec internet : elle télécharge les données d'aide des satellites, qui accélèrent les relevés sur le terrain.</li>
+  <li><strong>En arrivant</strong> devant la parcelle, ouvrez tout de suite la fiche : le GPS se prépare pendant que vous parlez avec le foyer.</li>
+  <li><strong>Enchaînez les foyers</strong> : le GPS reste prêt environ 2 minutes après la fermeture d'une fiche, et le relevé suivant est plus rapide.</li>
+  <li>Si la tablette a une carte SIM, les <strong>données mobiles</strong> aident aussi à démarrer plus vite. Sans aucun réseau, le premier relevé peut prendre jusqu'à 3 minutes ; la précision finale est la même.</li>
+</ol>
+<div class="note">Les données mobiles aident le GPS mais <strong>ne permettent pas d'envoyer les fiches</strong> : l'envoi se fait sur le réseau du bureau.</div>
+</div>
 
 <h1>4. Questions fréquentes et dépannage</h1>
 <table>
