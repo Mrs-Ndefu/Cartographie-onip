@@ -34,9 +34,8 @@ public class AgentUserDetailsService implements UserDetailsService {
                 .build();
     }
 
-    // Un rôle = une autorité. Le SUPER_ADMIN ne reçoit plus ROLE_ADMIN : il voit tout mais ne
-    // pose pas d'action sur les ménages, donc les règles d'accès le nomment explicitement là où
-    // il est autorisé (cf. SecurityConfig).
+    // Un rôle = une autorité. Le SUPER_ADMIN ne reçoit pas ROLE_ADMIN : les règles d'accès le
+    // nomment explicitement à côté de l'ADMIN, dont il a tous les droits (cf. SecurityConfig).
     private List<String> authorities(AgentRole role) {
         List<String> authorities = new ArrayList<>();
         authorities.add("ROLE_" + role.name());

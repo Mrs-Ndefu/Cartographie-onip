@@ -65,8 +65,8 @@ public enum AgentRole {
         return this == SUPER_SUPERVISEUR;
     }
 
-    // Tableau de bord des ménages (liste, carte, détail, ménages retirés). Le SUPER_ADMIN voit
-    // tout mais ne pose aucune action sur les ménages ; la DIRECTION_GENERALE n'a accès qu'à la
+    // Tableau de bord des ménages (liste, carte, détail, ménages retirés). Le SUPER_ADMIN a tous
+    // les droits de l'ADMIN ; la DIRECTION_GENERALE n'a accès qu'à la
     // page de statistiques ; le CHEF_EQUIPE n'y a pas accès du tout (rôle structurel, cf. plus
     // haut) — sa seule page est "Gérer les agents" (cf. AgentRole.homePath, SecurityConfig).
     public boolean canViewHouseholds() {
@@ -86,27 +86,27 @@ public enum AgentRole {
     // complets — cf. household-detail.html (page détail, seul endroit où ces actions existent).
     // Le CHEF_EQUIPE n'a volontairement pas ce pouvoir (rôle structurel uniquement).
     public boolean canReviewHousehold(HouseholdStatus status) {
-        return this == ADMIN || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
+        return isAdminTier() || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
     }
 
     public boolean canRemoveHouseholds() {
-        return this == ADMIN;
+        return isAdminTier();
     }
 
     // Fiches de repérage de site : valider/rejeter et retirer/restaurer sont ouverts à l'ADMIN
     // et au SUPERVISEUR ; modifier les champs de la fiche est ouvert à l'ADMIN, et au
     // SUPERVISEUR pour les fiches incomplètes de son équipe seulement (cf. TeamScope).
     public boolean canManageSites() {
-        return this == ADMIN || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR;
     }
 
     public boolean canEditSites() {
-        return this == ADMIN || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR;
     }
 
     // Restaurer un ménage retiré : l'ADMIN, et aussi le SUPERVISEUR.
     public boolean canRestoreHouseholds() {
-        return this == ADMIN || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR;
     }
 
     // Affecter un compte à son encadrant (agent→chef d'équipe, chef d'équipe→superviseur) depuis
@@ -123,10 +123,10 @@ public enum AgentRole {
         return isAdminTier() || this == SUPER_SUPERVISEUR;
     }
 
-    // Les zones d'affectation sont définies à l'avance par l'ADMIN ; SUPER_ADMIN et SUPERVISEUR
-    // peuvent seulement les consulter (et le SUPERVISEUR y affecte les agents).
+    // Les zones d'affectation sont définies à l'avance par l'ADMIN ou le SUPER_ADMIN ; le
+    // SUPERVISEUR peut seulement les consulter (et y affecte les agents).
     public boolean canManageZones() {
-        return this == ADMIN;
+        return isAdminTier();
     }
 
     // Historique des enregistrements de ses agents, dans ou hors de leur zone : SUPERVISEUR seul.

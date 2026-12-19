@@ -8,6 +8,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AgentRoleTest {
 
     @Test
+    void superAdminHasEveryAdminRight() {
+        for (var status : com.onip.facm01.household.HouseholdStatus.values()) {
+            assertTrue(AgentRole.SUPER_ADMIN.canEditHousehold(status));
+            assertTrue(AgentRole.SUPER_ADMIN.canReviewHousehold(status));
+        }
+        assertTrue(AgentRole.SUPER_ADMIN.canRemoveHouseholds());
+        assertTrue(AgentRole.SUPER_ADMIN.canRestoreHouseholds());
+        assertTrue(AgentRole.SUPER_ADMIN.canManageSites());
+        assertTrue(AgentRole.SUPER_ADMIN.canEditSites());
+        assertTrue(AgentRole.SUPER_ADMIN.canManageZones());
+        assertTrue(AgentRole.SUPER_ADMIN.canViewHouseholds());
+        assertTrue(AgentRole.SUPER_ADMIN.canAccessAgents());
+        assertTrue(AgentRole.SUPER_ADMIN.canViewPerformances());
+        assertTrue(AgentRole.SUPER_ADMIN.assignableRoles().containsAll(AgentRole.ADMIN.assignableRoles()));
+        for (AgentRole target : AgentRole.values()) {
+            if (target.canBeManagedBy(AgentRole.ADMIN)) {
+                assertTrue(target.canBeManagedBy(AgentRole.SUPER_ADMIN), target.name());
+            }
+        }
+    }
+
+    @Test
     void superviseurOnlyAssignsChefEquipe() {
         assertTrue(AgentRole.SUPERVISEUR.assignableRoles().contains(AgentRole.CHEF_EQUIPE));
         assertFalse(AgentRole.SUPERVISEUR.assignableRoles().contains(AgentRole.AGENT));

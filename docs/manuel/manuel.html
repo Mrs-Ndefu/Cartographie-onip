@@ -125,7 +125,7 @@
 <h2>1.2 Les rôles et ce que chacun peut faire</h2>
 <table>
   <tr><th style="width:20%">Rôle</th><th>Tableau de bord web</th><th>Application mobile</th></tr>
-  <tr><td><strong>Super admin</strong></td><td>Voit tout ; gère tous les comptes, y compris les administrateurs. Ne modifie pas les foyers.</td><td>—</td></tr>
+  <tr><td><strong>Super admin</strong></td><td>Tous les droits de l'administrateur (foyers, zones, sites, fichier du personnel, comptes), et en plus la gestion des comptes administrateurs.</td><td>—</td></tr>
   <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
   <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents, et choisir le <strong>superviseur</strong> d'un chef d'équipe.</td><td>—</td></tr>
   <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; <strong>corrige les fiches incomplètes de son équipe</strong> ; historique de ses équipes.</td><td>—</td></tr>
@@ -181,10 +181,10 @@
 <p>« Voir la fiche » ouvre le détail d'un foyer : chef de foyer, membres, adresse, coordonnées GPS, photos et historique des modifications.</p>
 <table>
   <tr><th style="width:38%">Action</th><th>Qui peut la faire</th></tr>
-  <tr><td>Valider ou rejeter une fiche</td><td>Admin, superviseur</td></tr>
+  <tr><td>Valider ou rejeter une fiche</td><td>Admin, super admin, superviseur</td></tr>
   <tr><td>Modifier un foyer</td><td>Admin, super admin ; superviseur, pour les foyers <strong>incomplets de son équipe</strong> seulement</td></tr>
-  <tr><td>Retirer un foyer (il passe dans les Archives)</td><td>Admin</td></tr>
-  <tr><td>Restaurer un foyer retiré (page Archives)</td><td>Admin, superviseur</td></tr>
+  <tr><td>Retirer un foyer (il passe dans les Archives)</td><td>Admin, super admin</td></tr>
+  <tr><td>Restaurer un foyer retiré (page Archives)</td><td>Admin, super admin, superviseur</td></tr>
 </table>
 <p>La colonne <strong>« Agent »</strong> des listes affiche le <strong>nom</strong> de la personne qui a enregistré la fiche, son <strong>e-mail</strong> et son matricule. Sans nom connu, l'e-mail est affiché.</p>
 <figure><img class="web" src="img/web-foyers.png"><figcaption>Liste des foyers : filtres, précision GPS au-delà de 3 m (en orange) et colonne « Agent » (données fictives).</figcaption></figure>
@@ -210,7 +210,7 @@
 <p>La <strong>date d'évaluation</strong> (jour de la visite) est affichée au format JJ-MM-AAAA, en dernier dans la fiche. Une fiche reçue sans date prend le jour où elle a été créée sur le téléphone.</p>
 <figure><img class="web" src="img/web-sites.png" style="max-height:75mm"><figcaption>Liste des fiches de repérage de sites.</figcaption></figure>
 
-<h2>2.5 Les zones et leurs sites (administrateur)</h2>
+<h2>2.5 Les zones et leurs sites (administrateur, super admin)</h2>
 <h3>Créer une zone</h3>
 <ol class="steps">
   <li>Menu <strong>Zones</strong>, bloc « Définir une zone ».</li>
@@ -226,7 +226,7 @@
 <div class="note">Le site de la liste et sa fiche sont reliés par le <strong>nom du site</strong> : si la fiche porte un nom écrit autrement, le site reste « À visiter ». Un site enregistré <strong>hors liste</strong> sur le téléphone n'apparaît que dans le menu Repérage.</div>
 <figure><img class="web" src="img/web-zone-sites.png" style="max-height:80mm"><figcaption>Sites des zones : les sites visités affichent le type, l'avis, l'agent et le lien « Voir la fiche ».</figcaption></figure>
 
-<h2>2.6 Le fichier du personnel (administrateur)</h2>
+<h2>2.6 Le fichier du personnel (administrateur, super admin)</h2>
 <p>Les comptes se créent à partir de ce fichier (sauf exception « hors fichier » de l'administrateur, voir 2.7). Utilisez le modèle <strong>Modele_fichier_personnel.xlsx</strong> : sa feuille « Personnel » est celle qui est lue à l'import, et sa feuille « Mode d'emploi » rappelle les règles.</p>
 <table class="xl">
   <tr><th></th><th>A — Nom complet</th><th>B — E-mail (facultatif)</th><th>C — Rôle (obligatoire)</th></tr>

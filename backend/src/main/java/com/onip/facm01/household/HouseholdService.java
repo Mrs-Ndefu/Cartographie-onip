@@ -442,10 +442,6 @@ public class HouseholdService {
         Household household = householdRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Ménage introuvable : " + id));
         requireAccess(household, currentAgent);
-        // Le SUPER_ADMIN voit tous les ménages mais ne pose aucune action dessus.
-        if (currentAgent.getRole() == AgentRole.SUPER_ADMIN) {
-            throw new IllegalArgumentException("Le SUPER_ADMIN ne peut pas supprimer de ménage");
-        }
         householdModificationRepository.deleteAll(householdModificationRepository.findByHousehold_IdOrderByModifiedAtDesc(id));
         householdRepository.deleteById(id);
     }

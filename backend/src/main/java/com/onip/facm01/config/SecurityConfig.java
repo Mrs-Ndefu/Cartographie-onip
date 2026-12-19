@@ -102,8 +102,8 @@ public class SecurityConfig {
         http
                 .securityMatcher("/dashboard/**", "/login")
                 // Droits par rôle (cf. AgentRole) :
-                // - SUPER_ADMIN : voit tout, ne pose aucune action sur les ménages ; garde la
-                //   gestion des comptes.
+                // - SUPER_ADMIN : tous les droits de l'ADMIN, plus la gestion des comptes
+                //   admin-tier (cf. AgentRole.canBeManagedBy).
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
                 // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
                 //   des règles GET, plus son propre profil, le rôle et les zones d'un superviseur,
@@ -128,27 +128,27 @@ public class SecurityConfig {
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/archive")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/restore")
-                        .hasAnyRole("ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         .requestMatchers("/dashboard/households/*/edit", "/dashboard/households/*/edit-form")
                         // SUPERVISEUR : ménages incomplets de son équipe seulement (cf. TeamScope).
                         .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/validate", "/dashboard/households/*/reject")
-                        .hasAnyRole("ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         // Fiches de repérage : ADMIN et SUPERVISEUR ; ce dernier ne modifie que les
                         // fiches incomplètes de son équipe (cf. TeamScope).
                         .requestMatchers("/dashboard/sites/*/edit")
-                        .hasAnyRole("ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST,
                                 "/dashboard/sites/*/validate", "/dashboard/sites/*/reject",
                                 "/dashboard/sites/*/archive", "/dashboard/sites/*/restore")
-                        .hasAnyRole("ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST, "/dashboard/zones", "/dashboard/zones/**")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         // Modifier un site importé (page Zones > Sites) : réservé à l'ADMIN.
                         .requestMatchers("/dashboard/zones/sites/*/edit", "/dashboard/zones/sites/new", "/dashboard/zones/*/quartiers")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/dashboard/historique")
                         .hasRole("SUPERVISEUR")
                         // Historique des superviseurs et de leurs équipes : page cachée de l'ADMIN et de
