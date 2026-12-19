@@ -125,8 +125,8 @@
 <h2>1.2 Les rôles et ce que chacun peut faire</h2>
 <table>
   <tr><th style="width:20%">Rôle</th><th>Tableau de bord web</th><th>Application mobile</th></tr>
-  <tr><td><strong>Super admin</strong></td><td>Tous les droits de l'administrateur (foyers, zones, sites, fichier du personnel, comptes), et en plus la gestion des comptes administrateurs.</td><td>—</td></tr>
-  <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
+  <tr><td><strong>Super admin</strong></td><td>Tous les droits de l'administrateur (foyers, zones, sites, fichier du personnel, comptes), et en plus la gestion des comptes administrateurs et la création de comptes hors du fichier du personnel.</td><td>—</td></tr>
+  <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances. Les comptes se créent à partir du fichier du personnel.</td><td>—</td></tr>
   <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents, et choisir le <strong>superviseur</strong> d'un chef d'équipe.</td><td>—</td></tr>
   <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; <strong>corrige les fiches incomplètes de son équipe</strong> ; historique de ses équipes.</td><td>—</td></tr>
   <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
@@ -145,7 +145,7 @@
 <ul>
   <li><strong>Chaque compte a un matricule ONIP</strong> (ex. <span class="k">ONIP-00012</span>), attribué automatiquement à sa création. Il est visible dans « Gérer les agents » et dans le profil.</li>
   <li><strong>On se connecte avec son e-mail ou son matricule</strong>, et son mot de passe. Une personne <strong>sans adresse e-mail</strong> (fréquent en province) se connecte avec son matricule. Le matricule peut se taper <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</li>
-  <li>Un compte se crée normalement pour une personne figurant dans le <strong>fichier du personnel</strong> importé (voir 2.6). L'administrateur peut aussi créer un compte pour une personne <strong>hors du fichier</strong> (nouvelle recrue, renfort : voir 2.7).</li>
+  <li>Un compte se crée normalement pour une personne figurant dans le <strong>fichier du personnel</strong> importé (voir 2.6). Le super admin peut aussi créer un compte pour une personne <strong>hors du fichier</strong> (nouvelle recrue, renfort : voir 2.7).</li>
   <li>À la création, un mot de passe est généré : il faut le transmettre à la personne <strong>avec son matricule</strong>. Elle le change ensuite depuis son profil.</li>
   <li>Les <strong>dates</strong> se saisissent au format <strong>JJ-MM-AAAA</strong> (ex. <span class="k">09-12-2026</span>) : il suffit de taper les chiffres, les tirets s'ajoutent tout seuls.</li>
   <li>Le serveur n'est joignable que depuis le <strong>réseau du bureau</strong> (Wi-Fi ou câble).</li>
@@ -227,7 +227,7 @@
 <figure><img class="web" src="img/web-zone-sites.png" style="max-height:80mm"><figcaption>Sites des zones : les sites visités affichent le type, l'avis, l'agent et le lien « Voir la fiche ».</figcaption></figure>
 
 <h2>2.6 Le fichier du personnel (administrateur, super admin)</h2>
-<p>Les comptes se créent à partir de ce fichier (sauf exception « hors fichier » de l'administrateur, voir 2.7). Utilisez le modèle <strong>Modele_fichier_personnel.xlsx</strong> : sa feuille « Personnel » est celle qui est lue à l'import, et sa feuille « Mode d'emploi » rappelle les règles.</p>
+<p>Les comptes se créent à partir de ce fichier (sauf exception « hors fichier » du super admin, voir 2.7). Utilisez le modèle <strong>Modele_fichier_personnel.xlsx</strong> : sa feuille « Personnel » est celle qui est lue à l'import, et sa feuille « Mode d'emploi » rappelle les règles.</p>
 <table class="xl">
   <tr><th></th><th>A — Nom complet</th><th>B — E-mail (facultatif)</th><th>C — Rôle (obligatoire)</th></tr>
   <tr><td class="n">2</td><td>KABILA MUTOMBO Jean</td><td>jean.kabila@onip.gouv.cd</td><td>Superviseur</td></tr>
@@ -254,7 +254,7 @@
   <li>Choisissez le <strong>rôle</strong> (obligatoire). L'administrateur peut créer super-superviseurs, superviseurs, chefs d'équipe, agents et Direction générale ; le superviseur crée des chefs d'équipe ; le chef d'équipe crée des agents.</li>
   <li>Le mot de passe se remplit tout seul. Cliquez sur <strong>Créer le compte</strong>. Le message indique le <strong>matricule</strong> et le <strong>mot de passe</strong> : notez-les pour les transmettre à la personne. Le mot de passe reste aussi visible dans « Gérer » tant que la personne ne l'a pas changé.</li>
 </ol>
-<div class="note"><strong>Personne absente du fichier du personnel</strong> (nouvelle recrue, renfort…). Normalement, le nom (et l'e-mail s'il est saisi) doivent figurer dans le fichier importé. L'<strong>administrateur</strong> peut cocher <strong>« Personne hors du fichier du personnel »</strong>, sous le formulaire, pour créer le compte sans cette vérification. Les superviseurs et chefs d'équipe n'ont pas cette case.</div>
+<div class="note"><strong>Personne absente du fichier du personnel</strong> (nouvelle recrue, renfort…). Normalement, le nom (et l'e-mail s'il est saisi) doivent figurer dans le fichier importé. Seul le <strong>super admin</strong> peut cocher <strong>« Personne hors du fichier du personnel »</strong>, sous le formulaire, pour créer le compte sans cette vérification. Les administrateurs, superviseurs et chefs d'équipe n'ont pas cette case : ils ajoutent d'abord la personne au fichier du personnel et le réimportent.</div>
 <p>Le bouton <strong>« Créer tous les comptes »</strong> crée d'un coup les comptes de toutes les personnes du fichier qui n'en ont pas encore ; les mots de passe générés sont ensuite consultables dans « Gérer ».</p>
 <h3>La liste des comptes</h3>
 <p>Pour chaque compte : nom, e-mail, <strong>matricule</strong>, rôle, zone(s), responsable, statut (actif ou désactivé), <strong>application</strong> et date de création. La recherche accepte un nom, un e-mail ou un matricule. Selon vos droits :</p>
@@ -269,7 +269,7 @@
 <p>La colonne <strong>« Application »</strong> indique, pour chaque compte qui s'est connecté depuis l'application mobile, la <strong>version</strong> utilisée, l'<strong>adresse du serveur</strong> et la <strong>date de la dernière connexion</strong>. La version est en <strong>vert</strong> si elle est à jour, en <strong>orange</strong> sinon ; un tiret signifie que la personne ne s'est pas encore connectée depuis la mise en place de ce suivi.</p>
 <p>En haut de la page, l'encadré <strong>« Tablettes à mettre à jour »</strong> liste les comptes dont la tablette utilise une ancienne version de l'application ou l'ancienne adresse du serveur, avec la dernière connexion et <strong>ce qu'il faut faire</strong> (installer la nouvelle version, ou se reconnecter avec la nouvelle adresse). Chaque responsable n'y voit que son équipe. L'encadré disparaît quand toutes les tablettes sont à jour.</p>
 <div class="note">Une tablette n'apparaît qu'après s'être connectée au serveur : la liste se remplit au fil des connexions des agents.</div>
-<figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier » de l'administrateur), comptes avec leur matricule.</figcaption></figure>
+<figure><img class="web" src="img/web-agents.png" style="max-height:120mm"><figcaption>Page « Gérer les agents » : fichier du personnel, création d'un compte (avec la case « hors du fichier », réservée au super admin), comptes avec leur matricule.</figcaption></figure>
 
 <h2>2.8 Zones encadrées d'un superviseur (administrateur, super-superviseur)</h2>
 <p>Sur la ligne d'un superviseur, cliquez sur <strong>Zones encadrées</strong>, cochez une ou plusieurs zones, puis <strong>Enregistrer</strong>. Le superviseur ne verra que ces zones (pages Zones, Sites et listes déroulantes) et ne pourra affecter son équipe qu'à l'intérieur.</p>
@@ -507,7 +507,7 @@
   <tr><td>La personne n'a pas d'adresse e-mail</td><td>Laissez l'e-mail vide dans le fichier du personnel et à la création du compte : elle se connecte avec son matricule.</td></tr>
   <tr><td>Matricule oublié</td><td>Le responsable le retrouve dans « Gérer les agents » (sous le nom de la personne, ou par la recherche).</td></tr>
   <tr><td>Import du fichier du personnel refusé</td><td>Lisez le message : il indique les lignes sans rôle ou avec un rôle inconnu. Corrigez la colonne C avec la liste déroulante du modèle, puis réimportez.</td></tr>
-  <tr><td>« Ce nom ne correspond à aucun personnel importé »</td><td>Le nom (et l'e-mail s'il y en a un) doit être écrit exactement comme dans le fichier du personnel. Corrigez la saisie ou mettez le fichier à jour. Pour une nouvelle recrue absente du fichier, l'administrateur coche « Personne hors du fichier du personnel ».</td></tr>
+  <tr><td>« Ce nom ne correspond à aucun personnel importé »</td><td>Le nom (et l'e-mail s'il y en a un) doit être écrit exactement comme dans le fichier du personnel. Corrigez la saisie ou mettez le fichier à jour. Pour une nouvelle recrue absente du fichier : ajoutez-la au fichier et réimportez-le, ou demandez au super admin de cocher « Personne hors du fichier du personnel ».</td></tr>
   <tr><td>L'application ne trouve pas le serveur</td><td>Vérifiez que le téléphone est sur le Wi-Fi du bureau et que l'adresse, sous « Paramètres du serveur », est exactement <span class="k">https://172.16.0.214</span>.</td></tr>
   <tr><td>« Aucune zone d'affectation »</td><td>Le responsable affecte une zone (page « Affecter »), puis la personne revient sur l'accueil avec le réseau.</td></tr>
   <tr><td>Les listes de communes ou quartiers sont trop courtes</td><td>Elles sont limitées aux communes et quartiers confiés. Demandez au superviseur (web) ou au chef d'équipe (Mon équipe) d'en ajouter.</td></tr>

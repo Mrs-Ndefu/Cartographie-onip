@@ -55,6 +55,12 @@ public enum AgentRole {
         return this == ADMIN || this == SUPER_ADMIN;
     }
 
+    // Créer un compte pour une personne absente du fichier du personnel importé (case « hors du
+    // fichier ») : SUPER_ADMIN seul. L'ADMIN, comme les autres rôles, reste limité au fichier.
+    public boolean canCreateOutsideStaffFile() {
+        return this == SUPER_ADMIN;
+    }
+
     // API REST : voit toutes les fiches, pas seulement les siennes.
     public boolean canSeeAllRecords() {
         return isAdminTier() || isReadOnly();

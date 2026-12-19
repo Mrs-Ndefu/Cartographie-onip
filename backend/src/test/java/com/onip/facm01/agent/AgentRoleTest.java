@@ -8,6 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AgentRoleTest {
 
     @Test
+    void onlySuperAdminCreatesAccountsOutsideStaffFile() {
+        for (AgentRole role : AgentRole.values()) {
+            assertTrue(role.canCreateOutsideStaffFile() == (role == AgentRole.SUPER_ADMIN), role.name());
+        }
+    }
+
+    @Test
     void superAdminHasEveryAdminRight() {
         for (var status : com.onip.facm01.household.HouseholdStatus.values()) {
             assertTrue(AgentRole.SUPER_ADMIN.canEditHousehold(status));
