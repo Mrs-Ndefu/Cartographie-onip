@@ -42,6 +42,14 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
             """)
     List<Object[]> findBoundaryRows();
 
+    // Foyers non retirés d'une même parcelle (clé : cf. Household.getParcelleKey).
+    @Query("""
+            SELECT h FROM Household h
+            WHERE h.archived = false AND (h.id = :parcelle OR h.parcelleId = :parcelle)
+            ORDER BY h.createdAt
+            """)
+    List<Household> findByParcelle(@Param("parcelle") UUID parcelle);
+
     @Query("SELECT h.createdAt FROM Household h WHERE h.archived = false")
     List<Instant> findAllCreatedAt();
 

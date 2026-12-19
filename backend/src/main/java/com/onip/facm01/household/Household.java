@@ -95,6 +95,13 @@ public class Household {
     @Column(name = "address_checked_signature", length = 64)
     private String addressCheckedSignature;
 
+    // Parcelle partagée par plusieurs foyers (immeuble, plusieurs logements) : identifiant du
+    // premier foyer enregistré sur la parcelle, dont celui-ci reprend le GPS et l'adresse. Null
+    // pour un premier foyer. Clé de la parcelle : COALESCE(parcelle_id, id). Pas de clé étrangère :
+    // les foyers peuvent arriver dans n'importe quel ordre.
+    @Column(name = "parcelle_id")
+    private UUID parcelleId;
+
     protected Household() {
     }
 
@@ -104,6 +111,19 @@ public class Household {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getParcelleId() {
+        return parcelleId;
+    }
+
+    public void setParcelleId(UUID parcelleId) {
+        this.parcelleId = parcelleId;
+    }
+
+    /** Identifiant commun à tous les foyers de la même parcelle. */
+    public UUID getParcelleKey() {
+        return parcelleId != null ? parcelleId : id;
     }
 
     public String getCodeMenage() {

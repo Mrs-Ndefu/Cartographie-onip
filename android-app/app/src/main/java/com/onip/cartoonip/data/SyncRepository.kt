@@ -61,6 +61,7 @@ object SyncRepository {
                 status = if (current.isComplete) "complet" else "brouillon",
                 createdAt = current.createdAt,
                 updatedAt = current.updatedAt,
+                parcelleId = current.parcelleId,
             )
 
             val response = api.households.sync(HouseholdSyncRequest(listOf(item)))

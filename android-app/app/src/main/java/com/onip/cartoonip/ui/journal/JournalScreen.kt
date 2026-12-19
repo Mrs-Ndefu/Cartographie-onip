@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,11 +77,19 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault())
+
+// L'heure seule pour un foyer du jour, la date en plus pour un foyer plus ancien.
+private fun savedAt(createdAt: String): String {
+    val instant = runCatching { Instant.parse(createdAt) }.getOrDefault(Instant.now())
+    val today = instant.atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now()
+    return (if (today) TIME_FORMAT else DATE_TIME_FORMAT).format(instant)
+}
 private val DATE_HEADER_FORMAT = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JournalScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: JournalViewModel = viewModel()) {
+fun JournalScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onAddToParcelle: (String) -> Unit, viewModel: JournalViewModel = viewModel()) {
     val allHouseholds by viewModel.households.collectAsState()
     val placeFilter by viewModel.placeFilter.collectAsState()
     val households = allHouseholds.filter { placeFilter.matches(it.place) }
@@ -103,7 +112,7 @@ fun JournalScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Journ
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Journal du jour", fontWeight = FontWeight.Bold) },
+                title = { Text("Journal", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Retour") }
                 },
@@ -136,7 +145,7 @@ fun JournalScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Journ
                             tint = MaterialTheme.colorScheme.outline,
                         )
                         Text(
-                            if (placeFilter.isActive) "Aucun foyer pour ce filtre." else "Aucun foyer enregistré aujourd'hui.",
+                            if (placeFilter.isActive) "Aucun foyer pour ce filtre." else "Aucun foyer sur l'appareil.",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -157,6 +166,8 @@ fun JournalScreen(onBack: () -> Unit, onEdit: (String) -> Unit, viewModel: Journ
                             onRetry = { sendTarget = listOf(household) },
                             onEdit = { onEdit(household.id) },
                             onDelete = { deleteTarget = household },
+                            onAddToParcelle = { onAddToParcelle(household.id) },
+                            foyersParcelle = allHouseholds.count { it.parcelleKey == household.parcelleKey },
                         )
                     }
                 }
@@ -210,7 +221,7 @@ private fun JournalSummaryHeader(total: Int, pending: Int) {
         )
         Row(modifier = Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "$total foyer${if (total != 1) "s" else ""} aujourd'hui",
+                "$total foyer${if (total != 1) "s" else ""} sur l'appareil",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -233,6 +244,8 @@ private fun JournalRow(
     onRetry: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onAddToParcelle: () -> Unit,
+    foyersParcelle: Int,
 ) {
     val accentColor = if (household.isFullySynced) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
 
@@ -265,9 +278,16 @@ private fun JournalRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val parcelle = listOfNotNull(
+                    household.emplacement.ifBlank { null },
+                    if (foyersParcelle > 1) "Parcelle de $foyersParcelle foyers" else null,
+                ).joinToString(" — ")
+                if (parcelle.isNotEmpty()) {
+                    Text(parcelle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = OnipBlue)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     Text(
-                        TIME_FORMAT.format(runCatching { Instant.parse(household.createdAt) }.getOrDefault(Instant.now())),
+                        savedAt(household.createdAt),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.outline,
@@ -298,7 +318,13 @@ private fun JournalRow(
                     }
                 }
                 HorizontalDivider(modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    if (household.latitude != null && household.longitude != null) {
+                        TextButton(onClick = onAddToParcelle) {
+                            Text("+ Foyer sur cette parcelle", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
                     // Envoyé au serveur : plus de bouton Modifier (cf. CartoOnipNavHost, verrou).
                     if (household.syncedAt == null) {
                         IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {

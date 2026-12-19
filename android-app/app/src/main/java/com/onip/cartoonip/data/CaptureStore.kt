@@ -72,5 +72,8 @@ class CaptureStore(context: Context) {
         persist(_households.value.filterNot { it.id == id })
     }
 
+    /** Foyers de l'appareil enregistrés sur la même parcelle. */
+    fun onParcelle(key: String): List<CapturedHousehold> = _households.value.filter { it.parcelleKey == key }
+
     fun get(id: String): CapturedHousehold? = _households.value.firstOrNull { it.id == id }
 }

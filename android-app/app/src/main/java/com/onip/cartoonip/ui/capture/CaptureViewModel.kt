@@ -6,8 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
 import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
-import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
-import com.onip.cartoonip.data.gpsAcceptable
 import com.onip.cartoonip.data.RelationOptions
 import com.onip.cartoonip.data.PhotoFiles
 import com.onip.cartoonip.data.generateCodeMenage
@@ -37,6 +35,18 @@ data class MemberInput(
     val relation: String = "",
 )
 
+/**
+ * Parcelle dont le foyer en cours reprend le GPS et l'adresse (un seul relevé par parcelle). Ces
+ * champs ne se modifient plus ; seuls ceux que la parcelle n'a pas renseignés restent à saisir.
+ */
+data class ParcelleInfo(
+    val id: String,
+    val adresse: String,
+    val autresFoyers: Int,
+    val quartierManquant: Boolean,
+    val rueManquante: Boolean,
+    val numeroManquant: Boolean,
+)
 
 data class CaptureUiState(
     val householdId: String = UUID.randomUUID().toString(),
@@ -77,7 +87,15 @@ data class CaptureUiState(
     val saveError: String? = null,
     val savedCode: String? = null,
     val isEditing: Boolean = false,
+    // Parcelle déjà enregistrée : GPS et adresse repris et verrouillés. Null = parcelle nouvelle.
+    val parcelle: ParcelleInfo? = null,
+    // Premier foyer de la parcelle, conservé dans la fiche (null pour un premier foyer).
+    val parcelleId: String? = null,
+    // Même chef au même emplacement de la même parcelle : ce foyer est déjà sur l'appareil.
+    val dejaEnregistre: Boolean = false,
 ) {
+    // À partir du deuxième foyer, il faut pouvoir distinguer les logements de la parcelle.
+    val emplacementManquant get() = parcelleId != null && appartement.isBlank() && etage.isBlank()
     val hasLocation get() = latitude != null && longitude != null
     val chefFilled get() = chefNom.isNotBlank()
     // Adresse : province, ville et commune obligatoires ; le reste est facultatif.
@@ -104,21 +122,20 @@ data class CaptureUiState(
 
     // Le GPS est obligatoire ; la photo de la fiche est recommandée mais pas bloquante (utile si
     // l'appareil photo est indisponible ou pour compléter plus tard).
-    // Position prise à l'instant et précise à 5 m ou mieux (cf. gpsAcceptable).
+    // Une précision GPS faible ne bloque pas l'enregistrement : l'agent est averti et confirme
+    // (cf. gpsWarning), et le foyer est signalé à contrôler sur le tableau de bord.
     val canSubmit get() = canGenerateCode && generatedCode != null && hasLocation && membersConsistent &&
-        gpsAcceptable(locationPrecision, locationStale)
+        !emplacementManquant && !dejaEnregistre
 
     // Ce qui bloque encore l'enregistrement, pour l'indiquer à l'agent sous le bouton grisé.
     val missingForSubmit: List<String>
         get() = buildList {
             if (!hasLocation) add("le GPS")
-            else if (!gpsAcceptable(locationPrecision, locationStale)) {
-                add("une position GPS relevée à l'instant, précise à ${GPS_MAX_PRECISION_METERS.toInt()} m ou mieux (relevez à nouveau)")
-            }
-            if (chefNom.isBlank()) add("le nom du chef de foyer")
             if (province.isBlank()) add("la province")
             if (ville.isBlank()) add("la ville")
             if (commune.isBlank()) add("la commune")
+            if (emplacementManquant) add("l'appartement ou l'étage (ou une précision : annexe, fond de cour…)")
+            if (chefNom.isBlank()) add("le nom du chef de foyer")
             val declared = declaredMembers
             when {
                 declared == null -> add("le nombre de membres (chef compris, au moins 1)")
@@ -149,8 +166,8 @@ class CaptureViewModel : ViewModel() {
     // Toute saisie est forcée en majuscules — convention de la fiche papier FACM01.
     private fun String.toFieldCase() = uppercase()
 
-    // Une fois généré, le code du foyer n'est plus jamais invalidé par la suite (même si le
-    // chef/l'adresse changent ensuite) — il ne doit pouvoir être régénéré qu'une seule fois.
+    // Pendant la saisie d'un nouveau foyer, le code suit le GPS, le nom du chef et l'adresse ; il devient
+    // définitif à l'enregistrement (cf. update).
     fun onChefNomChange(v: String) = update { copy(chefNom = v.toFieldCase()) }
     fun onChefPostnomChange(v: String) = update { copy(chefPostnom = v.toFieldCase()) }
     fun onChefPrenomChange(v: String) = update { copy(chefPrenom = v.toFieldCase()) }
@@ -225,26 +242,80 @@ class CaptureViewModel : ViewModel() {
         update { copy(members = members.map { if (it.key == key) it.block() else it }) }
     }
 
-    // Génère le code automatiquement dès que le GPS, le chef et l'adresse sont renseignés — plus
-    // besoin d'un bouton "Générer le code" pour ça. Une fois posé, il n'est plus jamais régénéré
-    // (même si le chef/l'adresse changent ensuite), quel que soit le champ qui a déclenché cette
-    // mise à jour : la condition `generatedCode == null` protège ça.
+    // Le code est calculé dès que le GPS, le chef et l'adresse sont renseignés, et suit la saisie
+    // tant que le foyer n'est pas enregistré : figé dès la première lettre du nom, il serait le
+    // même pour deux chefs d'une même parcelle (même GPS). Un foyer déjà enregistré garde son code.
     private inline fun update(block: CaptureUiState.() -> CaptureUiState) {
-        var newState = _uiState.value.block()
-        if (newState.canGenerateCode && newState.generatedCode == null) {
-            newState = newState.copy(
-                generatedCode = generateCodeMenage(
-                    latitude = newState.latitude!!,
-                    longitude = newState.longitude!!,
-                    chefNom = newState.chefNom,
-                    province = newState.province,
-                    ville = newState.ville,
-                    commune = newState.commune,
-                    quartier = newState.quartier,
-                ),
-            )
-        }
-        _uiState.value = newState
+        _uiState.value = _uiState.value.block().withCode()
+    }
+
+    private fun CaptureUiState.withCode(): CaptureUiState {
+        if (isEditing) return this
+        if (!canGenerateCode) return copy(generatedCode = null, dejaEnregistre = false)
+        val code = generateCodeMenage(
+            latitude = latitude!!,
+            longitude = longitude!!,
+            chefNom = chefNom,
+            chefPostnom = chefPostnom,
+            chefPrenom = chefPrenom,
+            province = province,
+            ville = ville,
+            commune = commune,
+            quartier = quartier,
+            rue = rue,
+            numero = numero,
+            immeuble = immeuble,
+            etage = etage,
+            appartement = appartement,
+        )
+        // Même chef au même emplacement de la parcelle : c'est le même foyer, saisi deux fois.
+        val doublon = parcelleId != null && !emplacementManquant &&
+            AppContainer.captureStore.households.value.any { it.id != householdId && it.codeMenage == code }
+        return copy(generatedCode = code, dejaEnregistre = doublon)
+    }
+
+    private fun parcelleInfo(source: CapturedHousehold, exceptId: String? = null) = ParcelleInfo(
+        id = source.parcelleKey,
+        adresse = listOf(
+            listOf(source.rue, source.numero).filter { it.isNotBlank() }.joinToString(" "),
+            source.quartier, source.commune, source.ville, source.province,
+        ).filter { it.isNotBlank() }.distinct().joinToString(", "),
+        autresFoyers = AppContainer.captureStore.onParcelle(source.parcelleKey).count { it.id != exceptId },
+        quartierManquant = source.quartier.isBlank(),
+        rueManquante = source.rue.isBlank(),
+        numeroManquant = source.numero.isBlank(),
+    )
+
+    private var loadedParcelleFrom: String? = null
+
+    /** Ouverture depuis le Journal (une seule fois : l'écran réapparaît après une photo). */
+    fun loadParcelle(householdId: String) {
+        if (loadedParcelleFrom == householdId) return
+        loadedParcelleFrom = householdId
+        startOnParcelle(householdId)
+    }
+
+    /**
+     * Nouveau foyer sur la parcelle d'un foyer déjà enregistré : même GPS, même adresse. L'agent
+     * ne saisit que l'emplacement (immeuble, étage, appartement) et les personnes.
+     */
+    fun startOnParcelle(householdId: String) {
+        val source = AppContainer.captureStore.get(householdId) ?: return
+        if (source.latitude == null || source.longitude == null) return
+        _uiState.value = CaptureUiState(
+            province = source.province,
+            ville = source.ville,
+            commune = source.commune,
+            quartier = source.quartier,
+            rue = source.rue,
+            numero = source.numero,
+            immeuble = source.immeuble,
+            latitude = source.latitude,
+            longitude = source.longitude,
+            locationPrecision = source.locationPrecision,
+            parcelle = parcelleInfo(source),
+            parcelleId = source.parcelleKey,
+        )
     }
 
     // Foyer déjà chargé dans ce formulaire : l'écran relance loadForEdit chaque fois qu'il
@@ -257,6 +328,10 @@ class CaptureViewModel : ViewModel() {
         if (loadedEditId == householdId) return
         val h = AppContainer.captureStore.get(householdId) ?: return
         loadedEditId = householdId
+        // GPS et adresse verrouillés pour un foyer ajouté sur une parcelle, et pour le premier
+        // foyer dès qu'un autre de la parcelle est parti au serveur (il ne suivrait plus).
+        val autres = AppContainer.captureStore.onParcelle(h.parcelleKey).filter { it.id != h.id }
+        val verrou = h.parcelleId != null || autres.any { it.syncedAt != null }
         _uiState.value = CaptureUiState(
             householdId = h.id,
             chefNom = h.chefNom,
@@ -288,6 +363,8 @@ class CaptureViewModel : ViewModel() {
             generatedCode = h.codeMenage,
             photoPaths = h.photoPaths,
             isEditing = true,
+            parcelle = if (verrou) parcelleInfo(h, exceptId = h.id) else null,
+            parcelleId = h.parcelleId,
         )
     }
 
@@ -359,7 +436,7 @@ class CaptureViewModel : ViewModel() {
 
     fun removePhoto(path: String) = update { copy(photoPaths = photoPaths.filterNot { it == path }) }
 
-    fun submit(onDone: (String) -> Unit) {
+    fun submit(onDone: (CapturedHousehold) -> Unit) {
         val state = _uiState.value
         if (!state.canSubmit) return
 
@@ -411,18 +488,41 @@ class CaptureViewModel : ViewModel() {
                 updatedAt = now,
                 syncedAt = null,
                 photoSyncedAt = null,
+                parcelleId = state.parcelleId,
             )
             // Enregistré sur l'appareil, en attente : l'envoi au serveur se fait depuis l'accueil
             // ou le Journal, après saisie du mot de passe (cf. SecureSync).
             AppContainer.captureStore.upsert(household)
+            if (state.isEditing && state.parcelleId == null) updateParcelle(household, now)
             // Liens saisis à la main : proposés dans la liste pour les foyers suivants.
             household.membres.forEach { m ->
                 if (m.relation.isNotBlank()) RelationOptions.add(AppContainer.appContext, m.relation)
             }
 
             update { copy(isSaving = false, savedCode = household.codeMenage) }
-            onDone(household.codeMenage)
+            onDone(household)
         }
+    }
+
+    // Premier foyer corrigé (GPS ou adresse) : les autres foyers de la parcelle, pas encore
+    // envoyés, suivent. Leur code ne change pas.
+    private fun updateParcelle(premier: CapturedHousehold, now: String) {
+        AppContainer.captureStore.onParcelle(premier.id)
+            .filter { it.id != premier.id && it.syncedAt == null }
+            .forEach {
+                val suivi = it.copy(
+                    province = premier.province,
+                    ville = premier.ville,
+                    commune = premier.commune,
+                    quartier = premier.quartier.ifBlank { it.quartier },
+                    rue = premier.rue.ifBlank { it.rue },
+                    numero = premier.numero.ifBlank { it.numero },
+                    latitude = premier.latitude,
+                    longitude = premier.longitude,
+                    locationPrecision = premier.locationPrecision,
+                )
+                if (suivi != it) AppContainer.captureStore.upsert(suivi.copy(updatedAt = now))
+            }
     }
 
     fun resetForm() {

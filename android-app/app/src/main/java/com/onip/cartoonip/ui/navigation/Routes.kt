@@ -5,6 +5,7 @@ object Routes {
     const val HOME = "home"
     const val CAPTURE = "capture"
     const val CAPTURE_EDIT = "capture/{householdId}"
+    const val CAPTURE_PARCELLE = "capture/parcelle/{householdId}"
     const val REPERAGE = "reperage"
     const val REPERAGE_FORM = "reperage/form"
     const val REPERAGE_FORM_EDIT = "reperage/form/{siteId}"
@@ -15,6 +16,7 @@ object Routes {
     const val TEAM = "team"
 
     fun captureEdit(id: String) = "capture/$id"
+    fun captureParcelle(id: String) = "capture/parcelle/$id"
     fun reperageFormEdit(id: String) = "reperage/form/$id"
     fun reperageFormForSite(zoneSiteId: String) = "reperage/form/site/$zoneSiteId"
 }

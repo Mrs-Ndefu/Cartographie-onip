@@ -5,6 +5,7 @@ import com.onip.cartoonip.ui.common.PlaceFilter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.SecureSync
 import com.onip.cartoonip.data.model.CapturedHousehold
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,20 +14,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-
-private fun isToday(createdAt: String): Boolean {
-    val date = runCatching { Instant.parse(createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-    return date == LocalDate.now()
-}
 
 class JournalViewModel : ViewModel() {
 
-    /** Le Journal ne montre que les enregistrements du jour — l'historique complet est dans Aperçu. */
+    init {
+        SecureSync.purgeSynced()
+    }
+
+    /**
+     * Tous les foyers présents sur l'appareil : ceux en attente restent, et restent modifiables,
+     * jusqu'à leur envoi ; ceux déjà envoyés disparaissent 24 h après (cf. SecureSync.purgeSynced).
+     */
     val households: StateFlow<List<CapturedHousehold>> = AppContainer.captureStore.households
-        .map { list -> list.filter { isToday(it.createdAt) }.sortedByDescending { it.createdAt } }
+        .map { list -> list.sortedByDescending { it.createdAt } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // Filtre de lieu choisi dans la barre de filtres (cf. PlaceFilterBar).

@@ -144,7 +144,7 @@ public class GeoStatsService {
     /** Résultat pour un lieu : ses totaux, ses subdivisions, le classement des quartiers, l'évolution. */
     public record GeoStats(String province, String ville, String commune, Level childLevel, String place,
                            List<Crumb> crumbs, Row total, List<Row> rows, List<Quartier> quartiers, long quartiersTotal,
-                           List<Month> months) {
+                           List<Month> months, long parcelles) {
         public long couverts() {
             return rows.stream().filter(r -> !r.nonRenseigne()).count();
         }
@@ -245,7 +245,15 @@ public class GeoStatsService {
         List<Quartier> allQuartiers = quartiers(householdWhere, args);
         return new GeoStats(f.province(), f.ville(), f.commune(), child, place, crumbs, total, rows,
                 allQuartiers.subList(0, Math.min(quartiersMax, allQuartiers.size())), allQuartiers.size(),
-                months(householdWhere, args));
+                months(householdWhere, args), parcelles(householdWhere, args));
+    }
+
+    // Parcelles distinctes : les foyers d'un même immeuble ou d'une même concession, rattachés au
+    // même relevé GPS, ne comptent qu'une fois.
+    private long parcelles(String householdWhere, List<Object> args) {
+        Long n = jdbc.queryForObject("SELECT COUNT(DISTINCT COALESCE(h.parcelle_id, h.id)) FROM households h "
+                + "WHERE h.archived = false" + householdWhere, Long.class, args.toArray());
+        return n == null ? 0 : n;
     }
 
     // Classement de tous les quartiers du lieu (tous niveaux confondus), du plus grand nombre de
@@ -413,12 +421,14 @@ public class GeoStatsService {
         return out.toString();
     }
 
-    // Chef (fiche « chef » des membres), adresse rue + numéro, nombre de personnes (chef compris),
+    // Chef (fiche « chef » des membres), adresse (rue, numéro, emplacement dans la parcelle), nombre de personnes (chef compris),
     // agent : son nom (sinon son identifiant) et son e-mail s'il en a un.
     private static final String FOYER_SELECT = "SELECT h.id, h.code_menage, "
             + "(SELECT TRIM(CONCAT_WS(' ', m.nom, m.postnom, m.prenom)) FROM household_members m "
             + "WHERE m.household_id = h.id AND m.chef = true LIMIT 1), "
-            + "h.commune, h.quartier, TRIM(CONCAT_WS(' ', h.rue, h.numero)), "
+            + "h.commune, h.quartier, CONCAT_WS(', ', NULLIF(TRIM(CONCAT_WS(' ', h.rue, h.numero)), ''), "
+            + "'Immeuble ' || NULLIF(TRIM(h.immeuble), ''), 'Étage ' || NULLIF(TRIM(h.etage), ''), "
+            + "'App. ' || NULLIF(TRIM(h.appartement), '')), "
             + "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id), h.status, "
             + "COALESCE(NULLIF(TRIM(a.full_name), ''), a.username), h.created_at, h.province, h.ville, "
             + "CASE WHEN a.username LIKE '%@%' THEN a.username END "

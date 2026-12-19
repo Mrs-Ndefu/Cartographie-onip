@@ -218,7 +218,8 @@ public class DashboardController {
         List<HouseholdService.MapPoint> points = householdService.mapPoints(mapFilter);
         if (anonymous) {
             points = points.stream()
-                    .map(p -> new HouseholdService.MapPoint(p.latitude(), p.longitude(), null, p.province(), "", p.complet()))
+                    .map(p -> new HouseholdService.MapPoint(p.latitude(), p.longitude(), null, p.province(), "", p.complet(),
+                            null, p.parcelle(), ""))
                     .toList();
         }
         model.addAttribute("mapPoints", points);
@@ -290,7 +291,9 @@ public class DashboardController {
     @GetMapping("/dashboard/households/{id}")
     public String householdDetail(@PathVariable UUID id, Authentication authentication, Model model) {
         addCurrentAgent(authentication, model);
-        model.addAttribute("household", householdService.get(id));
+        HouseholdDto household = householdService.get(id);
+        model.addAttribute("household", household);
+        model.addAttribute("parcelle", householdService.autresFoyersParcelle(household));
         model.addAttribute("modifications", householdService.modifications(id));
         return "household-detail";
     }

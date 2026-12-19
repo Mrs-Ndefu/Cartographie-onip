@@ -3860,3 +3860,36 @@ a.zone-sites-count:hover {
 }
 .app-badge.app-badge-old { color: #9a5b00; background: #fff1d6; }
 .app-outdated-card { border-left: 4px solid #e0a020; }
+
+/* Carte : parcelle partagée par plusieurs foyers — un seul point avec leur nombre. */
+.parcelle-dot-wrap {
+  background: none;
+  border: 0;
+}
+
+.parcelle-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.map-popup-foyers {
+  max-height: 180px;
+  margin: 0.35rem 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.map-popup-foyers li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #eef1f5;
+}

@@ -195,11 +195,13 @@ class SessionManager(context: Context) {
     }
 
     companion object {
-        /** Adresse du serveur ONIP proposée à la connexion. */
-        const val DEFAULT_BASE_URL = "https://adressage.onip.gouv.cd"
-        private val LEGACY_BASE_URLS = setOf(
-            "https://172.16.0.214", "http://172.16.0.214", "http://172.16.0.214:8080",
-        )
+        /**
+         * Adresse du serveur ONIP proposée à la connexion. À remplacer par
+         * https://adressage.onip.gouv.cd quand ce domaine répondra : ajouter alors
+         * https://172.16.0.214 aux anciennes adresses, pour que les tablettes suivent seules.
+         */
+        const val DEFAULT_BASE_URL = "https://172.16.0.214"
+        private val LEGACY_BASE_URLS = setOf("http://172.16.0.214", "http://172.16.0.214:8080")
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_ZONE_CODE = "zone_code"
         private const val KEY_EXPIRED_USERNAME = "expired_username"

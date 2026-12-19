@@ -117,7 +117,44 @@
     return p._province;
   }
 
-  const adressageLayer = L.featureGroup(mapPoints.map(function (p) {
+  // Foyers d'une même parcelle (même relevé GPS) : un seul point, avec leur nombre ; le clic
+  // donne la liste des foyers. Un foyer seul sur sa parcelle garde le point simple.
+  const parcelles = [];
+  const parcelleById = {};
+  mapPoints.forEach(function (p) {
+    var group = p.parcelle ? parcelleById[p.parcelle] : null;
+    if (group) { group.push(p); return; }
+    group = [p];
+    if (p.parcelle) parcelleById[p.parcelle] = group;
+    parcelles.push(group);
+  });
+
+  function parcelleMarker(group) {
+    var first = group[0];
+    var rows = ANONYMOUS ? '' : '<ul class="map-popup-foyers">' + group.map(function (p) {
+      return '<li><a href="/dashboard/households/' + encodeURIComponent(p.id) + '">' + escapeMapText(p.codeMenage || '(sans code)') + '</a>'
+        + (p.complet ? '' : ' <span class="map-popup-incomplet">incomplet</span>')
+        + '<br>' + escapeMapText(p.chef)
+        + (p.emplacement ? ' <span class="map-popup-muted">' + escapeMapText(p.emplacement) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>';
+    var m = zoomableDot(L.marker([first.latitude, first.longitude], {
+      icon: L.divIcon({
+        className: 'parcelle-dot-wrap',
+        html: '<span class="parcelle-dot" style="background:' + ADRESSAGE_COLOR + '">' + group.length + '</span>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      }),
+      title: group.length + ' foyers sur cette parcelle'
+    }), '<strong>Parcelle — ' + group.length + ' foyers</strong>' + rows
+      + '<span class="map-popup-muted">' + escapeMapText(provinceOf(first)) + '</span>');
+    m.province = provinceOf(first);
+    m.kind = 'adressage';
+    return m;
+  }
+
+  const adressageLayer = L.featureGroup(parcelles.map(function (group) {
+    if (group.length > 1) return parcelleMarker(group);
+    var p = group[0];
     // Même point orange pour tous les foyers, complets ou non (le statut est indiqué au clic).
     var m = zoomableDot(L.circleMarker([p.latitude, p.longitude], dotStyle(ADRESSAGE_COLOR)),
       '<strong>Adressage</strong>' + (p.complet ? '' : ' <span class="map-popup-incomplet">incomplet</span>') + '<br>'

@@ -117,6 +117,7 @@
 
     <div class="demo-tiles geo-tiles">
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.foyers)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.foyers)}">0</span><span class="stat-label">Foyers (selon les filtres)</span></div>
+      <div class="stat-card" title="Les foyers d'une même parcelle (immeuble, plusieurs logements) comptent pour une seule parcelle."><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.parcelles)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.parcelles)}">0</span><span class="stat-label">Parcelles adressées</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.population)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</span><span class="stat-label">Personnes recensées (selon les filtres)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>

@@ -173,7 +173,7 @@ fun ReperageFormScreen(
                     if ((uiState.gpsPrecision ?: 0.0) > GPS_TARGET_PRECISION_METERS) {
                         Text(
                             if ((uiState.gpsPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
-                                "Précision insuffisante (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : enregistrement impossible, le site serait placé sur une autre parcelle. Placez-vous à découvert, devant l'entrée, restez immobile et relevez à nouveau."
+                                "Précision faible (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : le site peut être placé sur une autre parcelle. Vous pouvez enregistrer, mais si possible placez-vous à découvert, devant l'entrée, restez immobile et relevez à nouveau."
                             } else {
                                 "Précision acceptable mais au-dessus de l'objectif : si possible, relevez à nouveau à découvert, devant l'entrée."
                             },
@@ -243,7 +243,7 @@ fun ReperageFormScreen(
             Button(
                 onClick = { showSaveConfirm = true },
                 // Position facultative pour un site, mais si elle est relevée : 5 m maximum.
-                enabled = !uiState.saving && (uiState.gpsPrecision ?: 0.0) <= GPS_MAX_PRECISION_METERS,
+                enabled = !uiState.saving,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (uiState.saving) {

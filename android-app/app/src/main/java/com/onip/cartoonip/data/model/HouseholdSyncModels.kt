@@ -19,6 +19,8 @@ data class HouseholdSyncItem(
     val status: String,
     val createdAt: String,
     val updatedAt: String,
+    // Premier foyer de la parcelle, quand ce foyer partage son GPS (cf. CapturedHousehold).
+    val parcelleId: String? = null,
 )
 
 data class PersonDto(

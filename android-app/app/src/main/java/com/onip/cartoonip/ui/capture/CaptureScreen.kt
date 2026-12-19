@@ -102,10 +102,12 @@ private val dateKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Nu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewModel: CaptureViewModel = viewModel()) {
+fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelleFrom: String? = null, viewModel: CaptureViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showSaveConfirm by remember { mutableStateOf(false) }
+    // Enregistrement demandé par « … et ajouter un autre foyer sur cette parcelle ».
+    var autreFoyer by remember { mutableStateOf(false) }
     // Après l'enregistrement d'un foyer, le formulaire vidé repart du début (coordonnées GPS).
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -113,6 +115,9 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
 
     LaunchedEffect(editId) {
         if (editId != null) viewModel.loadForEdit(editId)
+    }
+    LaunchedEffect(parcelleFrom) {
+        if (parcelleFrom != null) viewModel.loadParcelle(parcelleFrom)
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -141,7 +146,9 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                     },
                 )
                 Text(
-                    if (uiState.isEditing) "Modifier le foyer" else "Nouveau foyer",
+                    if (uiState.isEditing) "Modifier le foyer"
+                    else if (uiState.parcelle != null) "Autre foyer sur la même parcelle"
+                    else "Nouveau foyer",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = OnipBlue,
@@ -158,7 +165,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                StepCard(number = 1, title = "Coordonnées GPS*") {
+                StepCard(number = 1, title = if (uiState.parcelle != null) "GPS de la parcelle" else "Coordonnées GPS*") {
                     if (uiState.hasLocation) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
@@ -167,6 +174,15 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
+                    }
+                    uiState.parcelle?.let { parcelle ->
+                        Text(
+                            "Position de la parcelle, reprise automatiquement : aucun relevé à refaire. " +
+                                "${parcelle.autresFoyers} autre(s) foyer(s) de cette parcelle sur l'appareil.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        return@StepCard
                     }
                     uiState.locationPrecision?.let { precision ->
                         Text(
@@ -183,7 +199,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         )
                     } else if ((uiState.locationPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
                         Text(
-                            "Précision insuffisante (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : enregistrement impossible, le foyer serait placé sur une autre parcelle. Placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et relevez à nouveau.",
+                            "Précision faible (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : le foyer peut être placé sur une autre parcelle. Vous pouvez enregistrer, mais si possible placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et relevez à nouveau.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -224,6 +240,79 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
             }
 
             item {
+                StepCard(number = 2, title = "Adresse complète") {
+                    val agentZone by AppContainer.agentZone.collectAsState()
+                    val parcelle = uiState.parcelle
+                    if (parcelle != null) {
+                        Text(parcelle.adresse, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Adresse de la parcelle. Indiquez l'emplacement de ce foyer : l'appartement ou l'étage, " +
+                                "ou une précision (annexe, fond de cour…).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                        )
+                    } else {
+                        VilleCommuneFields(
+                            province = uiState.province,
+                            ville = uiState.ville,
+                            commune = uiState.commune,
+                            onProvinceChange = viewModel::onProvinceChange,
+                            onVilleChange = viewModel::onVilleChange,
+                            onCommuneChange = viewModel::onCommuneChange,
+                            zone = agentZone,
+                        )
+                    }
+                    if (parcelle == null || parcelle.quartierManquant) {
+                        QuartierField(
+                            ville = uiState.ville,
+                            commune = uiState.commune,
+                            value = uiState.quartier,
+                            onValueChange = viewModel::onQuartierChange,
+                            allowed = agentZone?.quartiers.orEmpty(),
+                        )
+                    }
+                    val showRue = parcelle == null || parcelle.rueManquante
+                    val showNumero = parcelle == null || parcelle.numeroManquant
+                    if (showRue || showNumero) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (showRue) {
+                                OutlinedTextField(
+                                    value = uiState.rue, onValueChange = viewModel::onRueChange,
+                                    label = { Text("Rue/Avenue/Village") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    modifier = Modifier.weight(2f),
+                                )
+                            }
+                            if (showNumero) {
+                                OutlinedTextField(
+                                    value = uiState.numero, onValueChange = viewModel::onNumeroChange,
+                                    label = { Text("N°") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        OutlinedTextField(
+                            value = uiState.immeuble, onValueChange = viewModel::onImmeubleChange,
+                            label = { Text("Immeuble") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = uiState.appartement, onValueChange = viewModel::onAppartementChange,
+                            label = { Text(if (uiState.parcelleId != null) "Appartement*" else "Appartement") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    OutlinedTextField(
+                        value = uiState.etage, onValueChange = viewModel::onEtageChange,
+                        label = { Text("Étage") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            }
+
+            item {
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors()) {
                     Column(Modifier.padding(16.dp)) {
                         OutlinedTextField(
@@ -241,7 +330,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
             }
 
             item {
-                StepCard(number = 2, title = "Chef de foyer") {
+                StepCard(number = 3, title = "Chef de foyer") {
                     OutlinedTextField(
                         value = uiState.chefNom, onValueChange = viewModel::onChefNomChange,
                         label = { Text("Nom*") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
@@ -268,57 +357,6 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     )
                     SexeSelector(value = uiState.chefSexe, onChange = viewModel::onChefSexeChange)
-                }
-            }
-
-            item {
-                StepCard(number = 3, title = "Adresse complète") {
-                    val agentZone by AppContainer.agentZone.collectAsState()
-                    VilleCommuneFields(
-                        province = uiState.province,
-                        ville = uiState.ville,
-                        commune = uiState.commune,
-                        onProvinceChange = viewModel::onProvinceChange,
-                        onVilleChange = viewModel::onVilleChange,
-                        onCommuneChange = viewModel::onCommuneChange,
-                        zone = agentZone,
-                    )
-                    QuartierField(
-                        ville = uiState.ville,
-                        commune = uiState.commune,
-                        value = uiState.quartier,
-                        onValueChange = viewModel::onQuartierChange,
-                        allowed = agentZone?.quartiers.orEmpty(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = uiState.rue, onValueChange = viewModel::onRueChange,
-                            label = { Text("Rue/Avenue/Village") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
-                            modifier = Modifier.weight(2f),
-                        )
-                        OutlinedTextField(
-                            value = uiState.numero, onValueChange = viewModel::onNumeroChange,
-                            label = { Text("N°") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        OutlinedTextField(
-                            value = uiState.immeuble, onValueChange = viewModel::onImmeubleChange,
-                            label = { Text("Immeuble") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = uiState.appartement, onValueChange = viewModel::onAppartementChange,
-                            label = { Text("Appartement") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    OutlinedTextField(
-                        value = uiState.etage, onValueChange = viewModel::onEtageChange,
-                        label = { Text("Étage") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
                 }
             }
 
@@ -350,7 +388,12 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
                         Text(
-                            "Recopiez ce code sur la fiche papier avant de continuer. Il ne peut plus être régénéré.",
+                            if (uiState.isEditing) {
+                                "Code définitif de ce foyer."
+                            } else {
+                                "Le code dépend du nom, du postnom, du prénom du chef et de l'adresse (appartement compris) : vérifiez-les avant de " +
+                                    "recopier ce code sur la fiche papier. Il devient définitif à l'enregistrement."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -402,6 +445,14 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                 uiState.saveError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
                 }
+                if (uiState.dejaEnregistre) {
+                    Text(
+                        "Ce chef de foyer est déjà enregistré à cet emplacement de la parcelle. Vérifiez le nom, l'étage ou l'appartement.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 if (!uiState.canSubmit && uiState.missingForSubmit.isNotEmpty()) {
                     Text(
                         "Pour enregistrer, renseignez : ${uiState.missingForSubmit.joinToString(", ")}.",
@@ -411,7 +462,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                     )
                 }
                 Button(
-                    onClick = { showSaveConfirm = true },
+                    onClick = { autreFoyer = false; showSaveConfirm = true },
                     enabled = uiState.canSubmit && !uiState.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -421,32 +472,57 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, viewMode
                         Text(if (uiState.isEditing) "Mettre à jour le foyer" else "Enregistrer le foyer")
                     }
                 }
+                // Toujours visible : plusieurs foyers (appartements, annexes) sur la même parcelle.
+                if (!uiState.isEditing) {
+                    OutlinedButton(
+                        onClick = { autreFoyer = true; showSaveConfirm = true },
+                        enabled = uiState.canSubmit && !uiState.isSaving,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) { Text("Enregistrer et ajouter un autre foyer sur cette parcelle") }
+                    Text(
+                        "Immeuble ou parcelle avec plusieurs foyers : le GPS et l'adresse seront repris pour le foyer suivant.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    // autreFoyer : enchaîne sur un nouveau foyer de la même parcelle (GPS et adresse repris).
+    fun save() {
+        showSaveConfirm = false
+        val editing = uiState.isEditing
+        viewModel.submit { saved ->
+            Toast.makeText(context, "Foyer enregistré avec succès", Toast.LENGTH_SHORT).show()
+            if (editing) {
+                onNavigate(Routes.JOURNAL)
+            } else {
+                // Foyer suivant : formulaire vidé, clavier fermé, retour en haut.
+                focusManager.clearFocus()
+                if (autreFoyer) viewModel.startOnParcelle(saved.id) else viewModel.resetForm()
+                scope.launch { listState.scrollToItem(0) }
             }
         }
     }
 
     if (showSaveConfirm) {
+        // Position de la parcelle déjà contrôlée au premier foyer : pas de nouvel avertissement.
+        val warning = if (uiState.parcelle != null) null else gpsWarning(uiState.locationPrecision, uiState.locationStale)
         AlertDialog(
             onDismissRequest = { showSaveConfirm = false },
             title = { Text("Voulez-vous enregistrer ce foyer ?") },
-            text = gpsWarning(uiState.locationPrecision, uiState.locationStale)?.let { warning ->
-                { Text(warning, color = MaterialTheme.colorScheme.error) }
+            text = {
+                Column {
+                    warning?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
+                    if (autreFoyer) Text("Vous saisirez ensuite un autre foyer de la même parcelle, sans refaire le GPS ni l'adresse.")
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showSaveConfirm = false
-                    viewModel.submit {
-                        Toast.makeText(context, "Foyer enregistré avec succès", Toast.LENGTH_SHORT).show()
-                        if (uiState.isEditing) {
-                            onNavigate(Routes.JOURNAL)
-                        } else {
-                            // Foyer suivant : formulaire vidé, clavier fermé, retour en haut.
-                            focusManager.clearFocus()
-                            viewModel.resetForm()
-                            scope.launch { listState.scrollToItem(0) }
-                        }
-                    }
-                }) { Text(if (gpsWarning(uiState.locationPrecision, uiState.locationStale) != null) "Enregistrer quand même" else "Oui") }
+                TextButton(onClick = { save() }) {
+                    Text(if (warning != null) "Enregistrer quand même" else "Oui")
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showSaveConfirm = false }) { Text("Annuler") }

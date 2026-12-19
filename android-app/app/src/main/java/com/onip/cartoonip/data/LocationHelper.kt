@@ -24,16 +24,10 @@ import kotlinx.coroutines.delay
 const val GPS_TARGET_PRECISION_METERS = 3.0
 
 /**
- * Précision maximale acceptée (mètres) : au-delà, la fiche ne peut pas être enregistrée — sur une
- * petite parcelle, le point tomberait chez le voisin. Entre la cible et ce maximum, l'agent
- * confirme l'enregistrement.
+ * Précision faible au-delà de cette valeur (mètres) : sur une petite parcelle, le point peut
+ * tomber chez le voisin. L'agent est averti plus fermement, mais peut toujours enregistrer.
  */
 const val GPS_MAX_PRECISION_METERS = 5.0
-
-/** Le relevé peut-il être enregistré ? Il doit être pris à l'instant (pas une ancienne position
- * du téléphone) et précis à [GPS_MAX_PRECISION_METERS] ou mieux. */
-fun gpsAcceptable(precision: Double?, stale: Boolean = false): Boolean =
-    precision != null && !stale && precision <= GPS_MAX_PRECISION_METERS
 
 /** Arrondi au mètre supérieur pour l'affichage : « ±3 m » n'est montré que si on est vraiment à 3 m ou mieux. */
 fun displayMeters(precision: Double): Int = kotlin.math.ceil(precision).toInt()

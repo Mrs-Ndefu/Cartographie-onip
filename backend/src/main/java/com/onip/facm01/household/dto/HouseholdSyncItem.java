@@ -18,5 +18,7 @@ public record HouseholdSyncItem(
         @NotNull FormMetaDto meta,
         @NotNull HouseholdStatus status,
         @NotNull Instant createdAt,
-        @NotNull Instant updatedAt) {
+        @NotNull Instant updatedAt,
+        // Absent des applications antérieures à la notion de parcelle.
+        UUID parcelleId) {
 }

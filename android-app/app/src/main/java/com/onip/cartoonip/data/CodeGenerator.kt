@@ -7,37 +7,38 @@ private const val CODE_LENGTH = 6
 private const val CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 /**
- * Code déterministe dérivé du GPS + nom du chef de foyer + adresse (commune/quartier) : deux
- * foyers saisis au même endroit, pour le même chef et la même adresse, obtiennent exactement le
- * même code (utile pour repérer un doublon de saisie) — contrairement à un code purement
- * aléatoire. La position est arrondie à 4 décimales (~11 m) pour ne pas faire varier le code au
- * bruit naturel du capteur GPS entre deux relevés au même endroit.
+ * Code déterministe dérivé du GPS, du nom complet du chef de foyer (nom, postnom, prénom) et de
+ * l'adresse complète (commune, quartier, rue, numéro, immeuble, étage, appartement). Les foyers
+ * d'une même parcelle partagent le GPS et la rue : le nom du chef et l'appartement les distinguent.
+ * Le même foyer saisi deux fois obtient le même code (utile pour repérer un doublon). La position
+ * est arrondie à 4 décimales (~11 m) pour ne pas faire varier le code au bruit du capteur GPS.
  *
  * Un hash (SHA-256) de ces champs est réencodé sur l'alphabet majuscules/chiffres pour garder
  * exactement CODE_LENGTH caractères, précédé d'un préfixe géographique lisible
  * "Ville+Commune+Province" (ex. "KG01-" pour Gombe, Kinshasa) — cf. [codePrefix]. Le préfixe ne
- * fait pas partie du hash : seuls GPS/chef/commune/quartier déterminent la partie après le tiret.
+ * fait pas partie du hash.
  */
 fun generateCodeMenage(
     latitude: Double,
     longitude: Double,
     chefNom: String,
+    chefPostnom: String,
+    chefPrenom: String,
     province: String,
     ville: String,
     commune: String,
     quartier: String,
+    rue: String,
+    numero: String,
+    immeuble: String,
+    etage: String,
+    appartement: String,
 ): String {
-    val input = buildString {
-        append(String.format(Locale.US, "%.4f", latitude))
-        append('|')
-        append(String.format(Locale.US, "%.4f", longitude))
-        append('|')
-        append(chefNom.trim().uppercase())
-        append('|')
-        append(commune.trim().uppercase())
-        append('|')
-        append(quartier.trim().uppercase())
-    }
+    val chef = listOf(chefNom, chefPostnom, chefPrenom).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+    val input = (
+        listOf(String.format(Locale.US, "%.4f", latitude), String.format(Locale.US, "%.4f", longitude), chef) +
+            listOf(commune, quartier, rue, numero, immeuble, etage, appartement)
+        ).joinToString("|") { it.trim().uppercase() }
     val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
     val hash = (0 until CODE_LENGTH)
         .map { CODE_CHARS[(digest[it].toInt() and 0xFF) % CODE_CHARS.length] }

@@ -90,6 +90,10 @@ public class HouseholdService {
         }
 
         household.setCodeMenage(item.codeMenage());
+        // Une application sans la notion de parcelle n'envoie rien : le lien existant est gardé.
+        if (item.parcelleId() != null && !item.parcelleId().equals(item.id())) {
+            household.setParcelleId(item.parcelleId());
+        }
         household.setNombreMembresDeclare(item.nombreMembres());
         household.setStatus(item.status());
         household.setUpdatedAt(item.updatedAt() != null ? item.updatedAt() : now);
@@ -191,13 +195,36 @@ public class HouseholdService {
                         h.address() == null ? null : h.address().province(),
                         h.chef() == null ? "" : String.join(" ", Stream.of(h.chef().prenom(), h.chef().nom())
                                 .filter(v -> v != null && !v.isBlank()).toList()),
-                        h.status() == HouseholdStatus.COMPLET))
+                        h.status() == HouseholdStatus.COMPLET,
+                        h.id(), h.parcelleId(), emplacement(h.address())))
                 .toList();
     }
 
+    // Autres foyers (non retirés) de la parcelle du foyer, pour sa fiche.
+    @Transactional(readOnly = true)
+    public List<HouseholdDto> autresFoyersParcelle(HouseholdDto household) {
+        return householdRepository.findByParcelle(household.parcelleId()).stream()
+                .filter(h -> !h.getId().equals(household.id()))
+                .map(HouseholdDto::from)
+                .toList();
+    }
+
+    /** Emplacement dans la parcelle : « Immeuble A · Étage 2 · App. 4 », vide si rien n'est saisi. */
+    public static String emplacement(AddressDto a) {
+        if (a == null) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        if (a.immeuble() != null && !a.immeuble().isBlank()) parts.add("Immeuble " + a.immeuble().trim());
+        if (a.etage() != null && !a.etage().isBlank()) parts.add("Étage " + a.etage().trim());
+        if (a.appartement() != null && !a.appartement().isBlank()) parts.add("App. " + a.appartement().trim());
+        return String.join(" · ", parts);
+    }
+
+    // parcelle : même valeur pour tous les foyers d'une parcelle, montrés en un seul point.
     // complet = statut COMPLET ; sinon point creux sur la carte (incomplet ou à vérifier).
     public record MapPoint(double latitude, double longitude, String codeMenage, String province, String chef,
-                           boolean complet) {
+                           boolean complet, UUID id, UUID parcelle, String emplacement) {
     }
 
     @Transactional(readOnly = true)

@@ -39,7 +39,22 @@ data class CapturedHousehold(
     val updatedAt: String,
     val syncedAt: String? = null,
     val photoSyncedAt: String? = null,
+    // Parcelle partagée : identifiant du premier foyer enregistré sur la parcelle, dont ce foyer
+    // reprend le GPS et l'adresse. Null pour un premier foyer (ou un foyer seul sur sa parcelle).
+    val parcelleId: String? = null,
 ) {
+    /** Identifiant commun à tous les foyers de la même parcelle. */
+    val parcelleKey: String
+        get() = parcelleId ?: id
+
+    /** Emplacement dans la parcelle : « Immeuble A · Étage 2 · App. 4 » (vide si rien n'est saisi). */
+    val emplacement: String
+        get() = listOfNotNull(
+            immeuble.ifBlank { null }?.let { "Immeuble $it" },
+            etage.ifBlank { null }?.let { "Étage $it" },
+            appartement.ifBlank { null }?.let { "App. $it" },
+        ).joinToString(" · ")
+
     val chefFullName: String
         get() = listOf(chefNom, chefPostnom, chefPrenom).filter { it.isNotBlank() }.joinToString(" ")
 

@@ -26,7 +26,8 @@ public record HouseholdDto(
         Instant syncedAt,
         int photoCount,
         boolean archived,
-        Instant archivedAt) {
+        Instant archivedAt,
+        UUID parcelleId) {
 
     public static HouseholdDto from(Household household) {
         PersonDto chef = household.getMembers().stream()
@@ -72,7 +73,8 @@ public record HouseholdDto(
                 household.getSyncedAt(),
                 household.getPhotoCount(),
                 household.isArchived(),
-                household.getArchivedAt());
+                household.getArchivedAt(),
+                household.getParcelleKey());
     }
 
     private static PersonDto toPersonDto(HouseholdMember member) {

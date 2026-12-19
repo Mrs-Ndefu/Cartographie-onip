@@ -108,8 +108,15 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
                 editId = id,
             )
         }
+        composable(
+            route = Routes.CAPTURE_PARCELLE,
+            arguments = listOf(navArgument("householdId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            CaptureScreen(onNavigate = onNavigate, parcelleFrom = backStackEntry.arguments?.getString("householdId"))
+        }
         composable(Routes.JOURNAL) {
             JournalScreen(
+                onAddToParcelle = { id -> navController.navigate(Routes.captureParcelle(id)) },
                 onBack = { navController.popBackStack() },
                 onEdit = { id ->
                     if (AppContainer.captureStore.get(id)?.syncedAt != null) {
