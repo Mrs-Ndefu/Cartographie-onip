@@ -3,6 +3,7 @@ package com.onip.facm01.site;
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.agent.Identifiers;
+import com.onip.facm01.agent.TeamScope;
 import com.onip.facm01.household.dto.SyncRejection;
 import com.onip.facm01.household.dto.SyncResponse;
 import com.onip.facm01.site.dto.SiteDto;
@@ -26,8 +27,12 @@ public class SiteService {
 
     private final SiteRepository siteRepository;
     private final SiteQuestionnaire questionnaire;
+    private final TeamScope teamScope;
 
-    public SiteService(SiteRepository siteRepository, SiteQuestionnaire questionnaire) {
+    static final String EDIT_REFUSAL = "Vous n'avez pas le droit de modifier cette fiche de repérage.";
+
+    public SiteService(SiteRepository siteRepository, SiteQuestionnaire questionnaire, TeamScope teamScope) {
+        this.teamScope = teamScope;
         this.siteRepository = siteRepository;
         this.questionnaire = questionnaire;
     }
@@ -147,13 +152,17 @@ public class SiteService {
 
     // Tableau de bord (ADMIN/SUPER_ADMIN/SUPERVISEUR, cf. SecurityConfig) : toutes les fiches,
     // sans scope agent, avec recherche et filtres de lieu — même principe que
-    // HouseholdService.searchAdmin.
+    // HouseholdService.searchAdmin. agentIds : seulement les fiches de ces comptes (null = toutes).
     @Transactional(readOnly = true)
-    public Page<SiteDto> listAdmin(String search, PlaceFilter place, boolean archived, boolean incompletes, Pageable pageable) {
+    public Page<SiteDto> listAdmin(String search, PlaceFilter place, boolean archived, boolean incompletes,
+                                   List<UUID> agentIds, Pageable pageable) {
         PlaceFilter p = place == null ? PlaceFilter.NONE : place;
         return siteRepository.searchAdmin(Identifiers.searchTerm(search),
                         orEmpty(p.province()), orEmpty(p.ville()), orEmpty(p.commune()), orEmpty(p.quartier()),
-                        archived, incompletes, pageable)
+                        archived, incompletes,
+                        agentIds != null,
+                        agentIds == null || agentIds.isEmpty() ? List.of(new UUID(0, 0)) : agentIds,
+                        pageable)
                 .map(SiteDto::from);
     }
 
@@ -170,12 +179,6 @@ public class SiteService {
 
     private static String orEmpty(String value) {
         return value == null ? "" : value.trim();
-    }
-
-    // Fiches incomplètes en attente d'une action de l'ADMIN/SUPERVISEUR (cloche de notification).
-    @Transactional(readOnly = true)
-    public long countPendingIncomplete() {
-        return siteRepository.countPendingIncomplete();
     }
 
     // Points GPS des fiches de repérage pour la carte du tableau de bord, restreints aux mêmes
@@ -251,8 +254,11 @@ public class SiteService {
     // Identification et GPS par le formulaire classique, tout le reste par le questionnaire
     // (answers : toutes les clés du questionnaire, une clé vide efface la réponse).
     @Transactional
-    public void updateFromDashboard(UUID id, SiteEditForm form, Map<String, String> answers) {
+    public void updateFromDashboard(UUID id, SiteEditForm form, Map<String, String> answers, Agent author) {
         Site site = find(id);
+        if (!teamScope.canEdit(author, SiteDto.from(site))) {
+            throw new IllegalArgumentException(EDIT_REFUSAL);
+        }
         form.applyTo(site);
         questionnaire.apply(site, answers);
         site.setUpdatedAt(Instant.now());

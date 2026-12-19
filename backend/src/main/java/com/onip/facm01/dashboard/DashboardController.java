@@ -2,6 +2,7 @@ package com.onip.facm01.dashboard;
 
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.TeamScope;
 import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.household.DrcLocations;
@@ -50,6 +51,7 @@ public class DashboardController {
     private final DemographicsService demographicsService;
     private final SiteService siteService;
     private final GeoStatsService geoStatsService;
+    private final TeamScope teamScope;
 
     public DashboardController(
             HouseholdRepository householdRepository,
@@ -59,7 +61,9 @@ public class DashboardController {
             ZoneService zoneService,
             DemographicsService demographicsService,
             SiteService siteService,
-            GeoStatsService geoStatsService) {
+            GeoStatsService geoStatsService,
+            TeamScope teamScope) {
+        this.teamScope = teamScope;
         this.siteService = siteService;
         this.geoStatsService = geoStatsService;
         this.householdRepository = householdRepository;
@@ -107,9 +111,12 @@ public class DashboardController {
             statut = "complet";
         }
         boolean gpsImprecis = "imprecis".equals(gps);
-        HouseholdFilter filter = filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, gpsImprecis);
+        // Un SUPERVISEUR ne voit, parmi les incomplets, que ceux de son équipe (cf. TeamScope).
+        List<UUID> scope = teamScope.incompleteScope(authentication.getName());
+        HouseholdFilter filter = filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, gpsImprecis,
+                "incomplet".equals(statut) ? scope : null);
         HouseholdFilter mapFilter = statutChoisi ? filter
-                : filter(search, province, ville, commune, quartier, "", zoneId, dateFrom, dateTo, gpsImprecis);
+                : filter(search, province, ville, commune, quartier, "", zoneId, dateFrom, dateTo, gpsImprecis, null);
         Page<HouseholdDto> households = householdService.searchAdmin(
                 filter, false, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "updatedAt")));
 
@@ -141,7 +148,6 @@ public class DashboardController {
         // Sites de repérage, affichés sur la même carte (couche distincte, filtrable côté page).
         model.addAttribute("sitePoints", siteService.mapPoints(province, ville, commune));
 
-        long totalActive = householdRepository.countByArchivedFalse();
         long countComplet = householdRepository.countByStatusAndArchivedFalse(HouseholdStatus.COMPLET);
         // Volontairement tous ménages confondus (retirés ou non) : ce compteur ne doit pas
         // bouger quand un ménage est retiré/restauré, seul le compteur "Retirés" en dessous
@@ -149,8 +155,8 @@ public class DashboardController {
         model.addAttribute("total", householdRepository.count());
         model.addAttribute("population", dashboardService.populationTotal());
         model.addAttribute("countComplet", countComplet);
-        model.addAttribute("countIncomplet", totalActive - countComplet);
-        model.addAttribute("countSitesIncomplets", siteService.countPendingIncomplete());
+        model.addAttribute("countIncomplet", teamScope.countIncompleteHouseholds(scope));
+        model.addAttribute("countSitesIncomplets", teamScope.countIncompleteSites(scope));
         model.addAttribute("countArchived", householdRepository.countByArchivedTrue());
 
         model.addAttribute("registrationCounts", dashboardService.registrationCounts());
@@ -193,9 +199,9 @@ public class DashboardController {
         model.addAttribute("liste", liste);
         model.addAttribute("agentsFoyers", geoStatsService.agentsAvecFoyers());
         // Cloche de notification (fragments/notif-bell.html), aussi pour la Direction générale.
-        model.addAttribute("countIncomplet", householdRepository.countByArchivedFalse()
-                - householdRepository.countByStatusAndArchivedFalse(HouseholdStatus.COMPLET));
-        model.addAttribute("countSitesIncomplets", siteService.countPendingIncomplete());
+        List<UUID> scope = teamScope.incompleteScope(authentication.getName());
+        model.addAttribute("countIncomplet", teamScope.countIncompleteHouseholds(scope));
+        model.addAttribute("countSitesIncomplets", teamScope.countIncompleteSites(scope));
         // Total foyers et population : toujours toute la RDC, quels que soient les filtres.
         long[] totals = geoStatsService.globalTotals();
         model.addAttribute("totalFoyers", totals[0]);
@@ -294,6 +300,8 @@ public class DashboardController {
         HouseholdDto household = householdService.get(id);
         model.addAttribute("household", household);
         model.addAttribute("parcelle", householdService.autresFoyersParcelle(household));
+        model.addAttribute("canEdit", teamScope.canEdit(
+                agentRepository.findByUsername(authentication.getName()).orElse(null), household));
         model.addAttribute("modifications", householdService.modifications(id));
         return "household-detail";
     }
@@ -352,7 +360,7 @@ public class DashboardController {
     private void requireCanEdit(Authentication authentication, UUID id) {
         Agent actor = agentRepository.findByUsername(authentication.getName())
                 .orElseThrow(() -> new IllegalArgumentException("Compte introuvable"));
-        if (!actor.getRole().canEditHousehold(householdService.get(id).status())) {
+        if (!teamScope.canEdit(actor, householdService.get(id))) {
             throw new IllegalArgumentException("Vous n'avez pas le droit de modifier ce ménage.");
         }
     }
@@ -396,7 +404,7 @@ public class DashboardController {
             @RequestParam(required = false) String search,
             Authentication authentication,
             Model model) {
-        HouseholdFilter filter = new HouseholdFilter(search, null, null, null, null, null, null, null, null, null, false);
+        HouseholdFilter filter = new HouseholdFilter(search, null, null, null, null, null, null, null, null, null, false, null);
         Page<HouseholdDto> households = householdService.searchAdmin(
                 filter, true, PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "archivedAt")));
 
@@ -425,9 +433,11 @@ public class DashboardController {
             @RequestParam(required = false) UUID zoneId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
-            @RequestParam(required = false) String gps) {
+            @RequestParam(required = false) String gps,
+            Authentication authentication) {
         return householdService.searchAdmin(
-                filter(q, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, "imprecis".equals(gps)), false,
+                filter(q, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, "imprecis".equals(gps),
+                        "incomplet".equals(statut) ? teamScope.incompleteScope(authentication.getName()) : null), false,
                 PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "updatedAt"))).getContent();
     }
 
@@ -488,12 +498,12 @@ public class DashboardController {
     private HouseholdFilter filter(
             String search, String province, String ville, String commune, String quartier, String statut, UUID zoneId,
             LocalDate dateFrom, LocalDate dateTo) {
-        return filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, false);
+        return filter(search, province, ville, commune, quartier, statut, zoneId, dateFrom, dateTo, false, null);
     }
 
     private HouseholdFilter filter(
             String search, String province, String ville, String commune, String quartier, String statut, UUID zoneId,
-            LocalDate dateFrom, LocalDate dateTo, boolean gpsImprecis) {
+            LocalDate dateFrom, LocalDate dateTo, boolean gpsImprecis, List<UUID> agentIds) {
         List<String> zoneCommunes = null;
         List<String> zoneQuartiers = null;
         // Une zone supprimée entre-temps (lien ou page restés ouverts) est simplement ignorée.
@@ -508,7 +518,7 @@ public class DashboardController {
         }
         return new HouseholdFilter(
                 search, province, ville, commune, quartier, zoneCommunes, zoneQuartiers, statut,
-                toStartOfDay(dateFrom), toEndOfDay(dateTo), gpsImprecis);
+                toStartOfDay(dateFrom), toEndOfDay(dateTo), gpsImprecis, agentIds);
     }
 
     private void addEditOptions(Model model, HouseholdDto household) {

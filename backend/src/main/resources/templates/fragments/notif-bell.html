@@ -5,11 +5,12 @@
      Statistiques, où les foyers renvoient à la liste des foyers incomplets), partagée entre le tableau de bord et
      les pages du repérage : un point rouge avec le nombre total d'éléments à traiter — foyers
      incomplets (countIncomplet) et fiches de repérage incomplètes en attente d'une action
-     (countSitesIncomplets, cf. Site.champsManquants). Au clic, un menu détaille chaque compteur
+     (countSitesIncomplets, cf. Site.champsManquants). Un SUPERVISEUR ne compte que son équipe. Au clic, un menu détaille chaque compteur
      avec un lien "Consulter" (cf. app.js, #pending-notif-bell). -->
 <div th:fragment="bell" class="notif-wrap"
      th:if="${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN' or currentAgent.role.name() == 'DIRECTION_GENERALE')}"
-     th:with="nbFoyers=${countIncomplet ?: 0}, nbSites=${countSitesIncomplets ?: 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE'}">
+     th:with="nbFoyers=${countIncomplet ?: 0}, nbSites=${countSitesIncomplets ?: 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE'},
+              equipe=${currentAgent.role.name() == 'SUPERVISEUR' ? ' de votre équipe' : ''}">
   <button type="button" id="pending-notif-bell" class="notif-bell"
           title="Éléments incomplets en attente de traitement" th:attr="data-pending-count=${nbFoyers + nbSites}"
           aria-haspopup="true" aria-expanded="false">
@@ -22,7 +23,7 @@
   <div id="pending-notif-popover" class="notif-popover" hidden>
     <div class="notif-item">
       <p class="notif-popover-text"
-         th:text="${nbFoyers} + ' foyer(s) incomplet(s) en attente de validation.'">-</p>
+         th:text="${nbFoyers} + ' foyer(s) incomplet(s)' + ${equipe} + ' en attente de validation.'">-</p>
       <a th:if="${dg}" th:href="@{/dashboard/stats(statut='incomplet')} + '#foyers'" class="btn btn-sm btn-primary w-100"
          th:classappend="${nbFoyers == 0} ? 'disabled'">Consulter les foyers</a>
       <a th:unless="${dg}" th:href="@{/dashboard#menages(statut='incomplet')}" class="btn btn-sm btn-primary w-100"
@@ -30,7 +31,7 @@
     </div>
     <div class="notif-item">
       <p class="notif-popover-text"
-         th:text="${nbSites} + ' fiche(s) de repérage incomplète(s) à traiter.'">-</p>
+         th:text="${nbSites} + ' fiche(s) de repérage incomplète(s)' + ${equipe} + ' à traiter.'">-</p>
       <a th:unless="${dg}" th:href="@{/dashboard/sites(incompletes=true)}" class="btn btn-sm btn-primary w-100"
          th:classappend="${nbSites == 0} ? 'disabled'">Consulter le repérage</a>
     </div>

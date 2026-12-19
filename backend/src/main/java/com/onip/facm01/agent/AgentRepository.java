@@ -30,6 +30,16 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
 
     Optional<Agent> findFirstByMatriculeIgnoreCase(String matricule);
 
+    // Comptes de l'équipe d'un superviseur : lui-même, ses chefs d'équipe et leurs agents (sans les
+    // agents pas encore affectés). LEFT JOIN explicites : cf. searchByTeamOf.
+    @Query("""
+            SELECT a.id FROM Agent a
+            LEFT JOIN a.superviseur s
+            LEFT JOIN s.superviseur s2
+            WHERE a.id = :superviseurId OR s.id = :superviseurId OR s2.id = :superviseurId
+            """)
+    List<UUID> findTeamIds(@Param("superviseurId") UUID superviseurId);
+
     @Query("SELECT MAX(a.matricule) FROM Agent a WHERE a.matricule LIKE 'ONIP-%'")
     Optional<String> maxMatricule();
 

@@ -43,7 +43,10 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
                    OR LOWER(s.nomSite) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(s.ville) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(s.commune) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.username) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(ag.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:anyAgent = false OR ag.id IN :agentIds)
               AND (:province = '' OR UPPER(s.province) = UPPER(:province))
               AND (:ville = '' OR UPPER(s.ville) = UPPER(:ville))
               AND (:commune = '' OR UPPER(s.commune) = UPPER(:commune))
@@ -57,6 +60,8 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
             @Param("quartier") String quartier,
             @Param("archived") boolean archived,
             @Param("incompletes") boolean incompletes,
+            @Param("anyAgent") boolean anyAgent,
+            @Param("agentIds") java.util.Collection<UUID> agentIds,
             Pageable pageable);
 
     // Valeurs présentes dans les fiches (retirées ou non, selon la liste affichée) pour les filtres
@@ -101,6 +106,10 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
     // Nombre affiché par la cloche de notification (ADMIN/SUPERVISEUR).
     @Query("SELECT COUNT(s) FROM Site s WHERE " + PENDING_INCOMPLETE)
     long countPendingIncomplete();
+
+    // La même chose pour l'équipe d'un superviseur (cf. TeamScope).
+    @Query("SELECT COUNT(s) FROM Site s WHERE s.agent.id IN :agentIds AND " + PENDING_INCOMPLETE)
+    long countPendingIncompleteOf(@Param("agentIds") java.util.Collection<UUID> agentIds);
 
     // Carte du tableau de bord : seules les fiches non retirées avec un relevé GPS complet.
     List<Site> findByArchivedFalseAndLatitudeIsNotNullAndLongitudeIsNotNull();

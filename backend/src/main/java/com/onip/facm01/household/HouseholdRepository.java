@@ -20,6 +20,9 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
 
     long countByArchivedFalse();
 
+    // Foyers incomplets d'une équipe (cf. TeamScope).
+    long countByArchivedFalseAndStatusNotAndAgent_IdIn(HouseholdStatus status, Collection<UUID> agentIds);
+
     long countByArchivedTrue();
 
     Page<Household> findByAgent_Id(UUID agentId, Pageable pageable);
@@ -127,7 +130,10 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
                    OR LOWER(m.postnom) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(m.prenom) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(h.codeMenage) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(ag.username) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(ag.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:anyAgent = false OR ag.id IN :agentIds)
               AND (:province = '' OR UPPER(h.address.province) = UPPER(:province))
               AND (:ville = '' OR UPPER(h.address.ville) = UPPER(:ville))
               AND (:commune = '' OR UPPER(h.address.commune) = UPPER(:commune))
@@ -157,5 +163,7 @@ public interface HouseholdRepository extends JpaRepository<Household, UUID> {
             @Param("archived") boolean archived,
             @Param("gpsImprecis") boolean gpsImprecis,
             @Param("gpsCible") double gpsCible,
+            @Param("anyAgent") boolean anyAgent,
+            @Param("agentIds") Collection<UUID> agentIds,
             Pageable pageable);
 }

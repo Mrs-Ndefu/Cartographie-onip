@@ -19,7 +19,7 @@
     <nav class="topbar-nav">
       <a th:if="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <a th:unless="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn">← Statistiques</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canEditHousehold(household.status)}"
+      <a th:if="${canEdit}"
          th:href="@{/dashboard/households/{id}/edit(id=${household.id})}" class="link-btn">Modifier le foyer</a>
       <form th:if="${household.status.value != 'complet' and currentAgent != null and currentAgent.role.canReviewHousehold(household.status)}"
             th:action="@{/dashboard/households/{id}/validate(id=${household.id})}" method="post" style="display:inline">
@@ -71,7 +71,7 @@
           <span th:if="${household.archived}" class="status-badge status-incomplet">Retiré</span>
         </div>
         <div class="detail-hero-meta">
-          <span>Agent : <strong th:text="${household.agentUsername ?: '—'}">-</strong></span>
+          <span>Agent : <strong th:text="${household.agentName ?: '—'}">-</strong><th:block th:if="${household.agentEmail != null}" th:text="' (' + ${household.agentEmail} + ')'"></th:block></span>
           <span>Créé le <strong th:text="${#temporals.format(household.createdAt, 'dd/MM/yyyy HH:mm')}">-</strong></span>
           <span>Mis à jour le <strong th:text="${#temporals.format(household.updatedAt, 'dd/MM/yyyy HH:mm')}">-</strong></span>
         </div>

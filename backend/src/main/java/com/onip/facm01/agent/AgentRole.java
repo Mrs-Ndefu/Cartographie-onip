@@ -73,11 +73,12 @@ public enum AgentRole {
         return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR;
     }
 
-    // Modifier les champs d'un ménage (formulaire d'édition) : réservé à l'ADMIN et au
-    // SUPER_ADMIN. Le SUPERVISEUR ne modifie plus — il valide ou rejette (cf.
-    // canReviewHousehold), ce qui est différent de changer les champs saisis par l'agent.
+    // Modifier les champs d'un ménage (formulaire d'édition) : l'ADMIN et le SUPER_ADMIN sur tous
+    // les ménages, le SUPERVISEUR seulement sur les ménages incomplets de son équipe (l'équipe est
+    // vérifiée par TeamScope).
     public boolean canEditHousehold(HouseholdStatus status) {
-        return this == ADMIN || this == SUPER_ADMIN;
+        return this == ADMIN || this == SUPER_ADMIN
+                || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
     }
 
     // Valider ou rejeter un ménage incomplet (pas en modifier les champs) : l'ADMIN peut agir sur
@@ -93,13 +94,14 @@ public enum AgentRole {
     }
 
     // Fiches de repérage de site : valider/rejeter et retirer/restaurer sont ouverts à l'ADMIN
-    // et au SUPERVISEUR ; modifier les champs de la fiche est réservé à l'ADMIN seul.
+    // et au SUPERVISEUR ; modifier les champs de la fiche est ouvert à l'ADMIN, et au
+    // SUPERVISEUR pour les fiches incomplètes de son équipe seulement (cf. TeamScope).
     public boolean canManageSites() {
         return this == ADMIN || this == SUPERVISEUR;
     }
 
     public boolean canEditSites() {
-        return this == ADMIN;
+        return this == ADMIN || this == SUPERVISEUR;
     }
 
     // Restaurer un ménage retiré : l'ADMIN, et aussi le SUPERVISEUR.

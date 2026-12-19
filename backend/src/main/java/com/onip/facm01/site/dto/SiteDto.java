@@ -72,7 +72,11 @@ public record SiteDto(
         SiteValidation validation,
         boolean archived,
         Instant archivedAt,
-        List<String> champsManquants) {
+        List<String> champsManquants,
+        UUID agentId,
+        // Colonne « Agent » : nom (ou identifiant), et e-mail s'il est différent.
+        String agentName,
+        String agentEmail) {
 
     // Fiche à signaler : active, sans décision de l'ADMIN/SUPERVISEUR, et incomplète.
     // Statut de visite affiché au tableau de bord : « Visité complet » quand tous les champs
@@ -103,6 +107,9 @@ public record SiteDto(
                 Optional.ofNullable(s.getAgent()).map(a -> a.getUsername()).orElse(null),
                 Optional.ofNullable(s.getAgent()).map(a -> a.getMatricule()).orElse(null),
                 s.getCreatedAt(), s.getUpdatedAt(), s.getSyncedAt(),
-                s.getValidation(), s.isArchived(), s.getArchivedAt(), s.champsManquants());
+                s.getValidation(), s.isArchived(), s.getArchivedAt(), s.champsManquants(),
+                Optional.ofNullable(s.getAgent()).map(a -> a.getId()).orElse(null),
+                Optional.ofNullable(s.getAgent()).map(a -> a.displayName()).orElse(null),
+                Optional.ofNullable(s.getAgent()).map(a -> a.displayEmail()).orElse(null));
     }
 }

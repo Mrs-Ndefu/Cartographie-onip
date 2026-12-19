@@ -18,9 +18,9 @@
     <h1>Site <span th:text="${site.nomSite ?: '(sans nom)'}"></span></h1>
     <nav class="topbar-nav">
       <a th:href="${site.archived} ? @{/dashboard/sites(retirees=true)} : @{/dashboard/sites}" class="link-btn">← Repérage de sites</a>
-      <!-- Actions : modifier (ADMIN seul), valider/rejeter et retirer/restaurer (ADMIN et
-           SUPERVISEUR), cf. AgentRole.canEditSites/canManageSites et SecurityConfig. -->
-      <a th:if="${currentAgent != null and currentAgent.role.canEditSites()}"
+      <!-- Actions : modifier (ADMIN, et SUPERVISEUR pour les fiches incomplètes de son
+           équipe, cf. TeamScope), valider/rejeter et retirer/restaurer (ADMIN et SUPERVISEUR). -->
+      <a th:if="${canEdit}"
          th:href="@{/dashboard/sites/{id}/edit(id=${site.id})}" class="btn btn-sm btn-primary"
          th:text="${site.visiteComplete()} ? 'Modifier la fiche' : 'Compléter la fiche'">Modifier la fiche</a>
       <th:block th:if="${currentAgent != null and currentAgent.role.canManageSites()}">
@@ -98,11 +98,11 @@
           <span class="missing-chips">
             <span class="missing-chip" th:each="champ : ${site.champsManquants}" th:text="${champ}">-</span>
           </span>
-          <a th:if="${currentAgent != null and currentAgent.role.canEditSites() and !site.archived}"
+          <a th:if="${canEdit and !site.archived}"
              th:href="@{/dashboard/sites/{id}/edit(id=${site.id})}" class="btn btn-sm btn-primary">Compléter la fiche</a>
         </div>
         <div class="detail-hero-meta">
-          <span>Agent : <strong th:text="${site.agentUsername ?: '—'}">-</strong></span>
+          <span>Agent : <strong th:text="${site.agentName ?: '—'}">-</strong><th:block th:if="${site.agentEmail != null}" th:text="' (' + ${site.agentEmail} + ')'"></th:block></span>
           <span>Créée le <strong th:text="${#temporals.format(site.createdAt, 'dd/MM/yyyy HH:mm')}">-</strong></span>
           <span>Mise à jour le <strong th:text="${#temporals.format(site.updatedAt, 'dd/MM/yyyy HH:mm')}">-</strong></span>
         </div>

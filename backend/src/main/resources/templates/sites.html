@@ -40,7 +40,7 @@
     <div class="table-card">
       <div class="table-card-header">
         <div>
-          <h2 th:text="${retirees} ? 'Fiches de repérage retirées' : (${incompletes} ? 'Fiches incomplètes à traiter' : 'Fiches de repérage de site')">Fiches de repérage de site</h2>
+          <h2 th:text="${retirees} ? 'Fiches de repérage retirées' : (${incompletes} ? (${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Fiches incomplètes de mon équipe' : 'Fiches incomplètes à traiter') : 'Fiches de repérage de site')">Fiches de repérage de site</h2>
           <span class="table-card-count" th:text="${page.totalElements} + ' au total'">0 au total</span>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -58,7 +58,7 @@
             <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
           <input type="search" name="search" class="table-search-input"
-                 placeholder="Site, ville, commune ou matricule…" th:value="${search}">
+                 placeholder="Site, ville, commune ou agent…" th:value="${search}">
           <button type="submit" class="visually-hidden">Rechercher</button>
         </form>
         </div>
@@ -142,7 +142,7 @@
                 <span th:if="${s.validation.name() == 'VALIDE'}" class="status-badge status-complet status-badge-sm">Validée</span>
                 <span th:if="${s.validation.name() == 'REJETE'}" class="status-badge status-a-verifier status-badge-sm">Rejetée</span>
               </td>
-              <td><span th:text="${s.agentUsername ?: '-'}">-</span><span th:if="${s.agentMatricule != null and s.agentMatricule != s.agentUsername}" class="agent-matricule" th:text="${s.agentMatricule}">ONIP-00001</span></td>
+              <td><span th:text="${s.agentName ?: '—'}">-</span><span th:if="${s.agentEmail != null}" class="agent-email" th:text="${s.agentEmail}">e-mail</span><span th:if="${s.agentMatricule != null and s.agentMatricule != s.agentName}" class="agent-matricule" th:text="${s.agentMatricule}">ONIP-00001</span></td>
               <td class="cell-date" th:text="${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">-</td>
               <td class="col-actions">
                 <div class="d-flex gap-1 justify-content-end">

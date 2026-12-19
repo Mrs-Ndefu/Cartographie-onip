@@ -179,7 +179,7 @@
                   <a th:href="@{/dashboard/sites/{id}(id=${f.id})}" class="zone-site-fiche-link">Voir la fiche</a>
                 </th:block>
               </td>
-              <td th:text="${f != null ? (f.agentUsername ?: '-') : '-'}">-</td>
+              <td><span th:text="${f != null ? (f.agentName ?: '-') : '-'}">-</span><span th:if="${f != null and f.agentEmail != null}" class="agent-email" th:text="${f.agentEmail}">e-mail</span></td>
               <td class="cell-date" th:text="${f != null and f.dateEvaluation != null ? #temporals.format(f.dateEvaluation, 'dd-MM-yyyy') : '-'}">-</td>
               <td th:text="${f != null and f.latitude != null ? (f.gpsPrecision != null ? '±' + T(java.lang.Math).ceil(f.gpsPrecision).intValue() + ' m' : 'oui') : '-'}"
                   th:classappend="${f != null and f.gpsPrecision != null and f.gpsPrecision > 3} ? 'gps-cell-imprecis'">-</td>

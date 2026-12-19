@@ -27,7 +27,11 @@ public record HouseholdDto(
         int photoCount,
         boolean archived,
         Instant archivedAt,
-        UUID parcelleId) {
+        UUID parcelleId,
+        UUID agentId,
+        // Colonne « Agent » : nom (ou identifiant), et e-mail s'il est différent.
+        String agentName,
+        String agentEmail) {
 
     public static HouseholdDto from(Household household) {
         PersonDto chef = household.getMembers().stream()
@@ -74,7 +78,10 @@ public record HouseholdDto(
                 household.getPhotoCount(),
                 household.isArchived(),
                 household.getArchivedAt(),
-                household.getParcelleKey());
+                household.getParcelleKey(),
+                Optional.ofNullable(household.getAgent()).map(a -> a.getId()).orElse(null),
+                Optional.ofNullable(household.getAgent()).map(a -> a.displayName()).orElse(null),
+                Optional.ofNullable(household.getAgent()).map(a -> a.displayEmail()).orElse(null));
     }
 
     private static PersonDto toPersonDto(HouseholdMember member) {

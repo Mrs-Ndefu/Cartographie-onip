@@ -31,7 +31,7 @@
     <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}">-</div>
   </section>
 
-  <!-- Modification d'une fiche de repérage (ADMIN seul, cf. SecurityConfig) : mêmes sections que
+  <!-- Modification d'une fiche de repérage (ADMIN, ou SUPERVISEUR pour son équipe, cf. TeamScope) : mêmes sections que
        la fiche papier, rien d'obligatoire. Confirmation avant envoi (js-confirm-form, cf. app.js). -->
   <div class="detail-page">
     <form class="js-confirm-form"

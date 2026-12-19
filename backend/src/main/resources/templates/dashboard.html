@@ -67,7 +67,7 @@
       </div>
       <div class="stat-card incomplet">
         <span class="stat-value" th:text="${countIncomplet}">0</span>
-        <span class="stat-label">Incomplets</span>
+        <span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Incomplets (mon équipe)' : 'Incomplets'">Incomplets</span>
       </div>
       <div class="stat-card archive">
         <span class="stat-value" th:text="${countArchived}">0</span>
@@ -108,7 +108,7 @@
               <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
             <input type="search" name="search" class="table-search-input"
-                   placeholder="Chef, code foyer ou matricule de l'agent…" th:value="${search}">
+                   placeholder="Chef, code foyer ou agent…" th:value="${search}">
           </div>
           <select name="zoneId" id="zone-filter" class="filter-select" title="Zone d'affectation">
             <option value="">Toutes les zones</option>
@@ -209,7 +209,7 @@
                       th:title="'Précision GPS au-delà de ' + ${gpsCible} + ' m : le point peut être sur une parcelle voisine'"
                       th:text="${h.location != null and h.location.precision != null} ? 'GPS ±' + ${T(java.lang.Math).ceil(h.location.precision).intValue()} + ' m' : 'GPS ?'">GPS ±8 m</span>
               </td>
-              <td><span th:text="${h.agentUsername ?: '—'}">-</span><span th:if="${h.agentMatricule != null and h.agentMatricule != h.agentUsername}" class="agent-matricule" th:text="${h.agentMatricule}">ONIP-00001</span></td>
+              <td><span th:text="${h.agentName ?: '—'}">-</span><span th:if="${h.agentEmail != null}" class="agent-email" th:text="${h.agentEmail}">e-mail</span><span th:if="${h.agentMatricule != null and h.agentMatricule != h.agentName}" class="agent-matricule" th:text="${h.agentMatricule}">ONIP-00001</span></td>
               <td class="cell-date" th:text="${#temporals.format(h.updatedAt, 'dd/MM/yyyy HH:mm')}">-</td>
               <td class="col-actions">
                 <div class="d-flex gap-1">
@@ -497,8 +497,9 @@
           + '<td>' + escapeHtml(addr) + '</td>'
           + '<td>' + escapeHtml(quartierCell) + '</td>'
           + '<td><span class="status-badge ' + statusClass + '">' + statusLabel + '</span>' + gpsBadge(h) + '</td>'
-          + '<td>' + escapeHtml(h.agentUsername || '—')
-          +   (h.agentMatricule && h.agentMatricule !== h.agentUsername ? '<span class="agent-matricule">' + escapeHtml(h.agentMatricule) + '</span>' : '') + '</td>'
+          + '<td>' + escapeHtml(h.agentName || '—')
+          +   (h.agentEmail ? '<span class="agent-email">' + escapeHtml(h.agentEmail) + '</span>' : '')
+          +   (h.agentMatricule && h.agentMatricule !== h.agentName ? '<span class="agent-matricule">' + escapeHtml(h.agentMatricule) + '</span>' : '') + '</td>'
           + '<td class="cell-date">' + formatDate(h.updatedAt) + '</td>'
           + '<td class="col-actions">'
           +   '<div class="d-flex gap-1">'

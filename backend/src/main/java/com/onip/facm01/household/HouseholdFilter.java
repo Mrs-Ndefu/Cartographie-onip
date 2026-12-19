@@ -2,6 +2,7 @@ package com.onip.facm01.household;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 // Filtres du tableau de bord des ménages. Tous optionnels : null ou vide = pas de filtre.
 // quartier : quartier/groupement de l'adresse (référentiel « Subdivision ADM-RDC »).
@@ -21,7 +22,9 @@ public record HouseholdFilter(
         Instant dateTo,
         // true = seulement les ménages dont la précision GPS dépasse GPS_PRECISION_CIBLE (ou
         // n'est pas connue) : à contrôler, le point risque d'être sur une parcelle voisine.
-        boolean gpsImprecis) {
+        boolean gpsImprecis,
+        // seulement les ménages de ces agents (équipe d'un superviseur) ; null = tous
+        List<UUID> agentIds) {
 
     // Précision GPS visée sur le terrain (mètres), même valeur que dans l'application mobile.
     public static final double GPS_PRECISION_CIBLE = 3.0;

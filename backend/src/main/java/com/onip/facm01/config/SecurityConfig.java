@@ -108,7 +108,7 @@ public class SecurityConfig {
                 // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
                 //   des règles GET, plus son propre profil, le rôle et les zones d'un superviseur,
                 //   chef d'équipe ou agent, et le superviseur d'un chef d'équipe (cf. AgentRole).
-                // - SUPERVISEUR : voit, modifie et restaure les ménages ; gère les chefs d'équipe
+                // - SUPERVISEUR : voit et restaure les ménages, modifie les incomplets de son équipe ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
                 //   agents" (crée/gère les AGENT qui lui sont affectés) et son profil.
@@ -132,13 +132,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/restore")
                         .hasAnyRole("ADMIN", "SUPERVISEUR")
                         .requestMatchers("/dashboard/households/*/edit", "/dashboard/households/*/edit-form")
-                        .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        // SUPERVISEUR : ménages incomplets de son équipe seulement (cf. TeamScope).
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/validate", "/dashboard/households/*/reject")
                         .hasAnyRole("ADMIN", "SUPERVISEUR")
-                        // Fiches de repérage : modification réservée à l'ADMIN, le reste des actions
-                        // ouvert aussi au SUPERVISEUR (cf. AgentRole.canEditSites/canManageSites).
+                        // Fiches de repérage : ADMIN et SUPERVISEUR ; ce dernier ne modifie que les
+                        // fiches incomplètes de son équipe (cf. TeamScope).
                         .requestMatchers("/dashboard/sites/*/edit")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST,
                                 "/dashboard/sites/*/validate", "/dashboard/sites/*/reject",
                                 "/dashboard/sites/*/archive", "/dashboard/sites/*/restore")

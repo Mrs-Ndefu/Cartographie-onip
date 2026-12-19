@@ -3,6 +3,7 @@ package com.onip.facm01.household;
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.agent.Identifiers;
+import com.onip.facm01.agent.TeamScope;
 import com.onip.facm01.ai.AddressAiCheckService;
 import com.onip.facm01.ai.AddressCheckRequestedEvent;
 import com.onip.facm01.household.dto.AddressDto;
@@ -36,12 +37,15 @@ public class HouseholdService {
     private final HouseholdPhotoRepository householdPhotoRepository;
     private final HouseholdModificationRepository householdModificationRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final TeamScope teamScope;
 
     public HouseholdService(
             HouseholdRepository householdRepository,
             HouseholdPhotoRepository householdPhotoRepository,
             HouseholdModificationRepository householdModificationRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            TeamScope teamScope) {
+        this.teamScope = teamScope;
         this.householdRepository = householdRepository;
         this.householdPhotoRepository = householdPhotoRepository;
         this.householdModificationRepository = householdModificationRepository;
@@ -157,6 +161,8 @@ public class HouseholdService {
     private static final Instant EPOCH = Instant.EPOCH;
     private static final Instant FAR_FUTURE = Instant.parse("9999-12-31T23:59:59Z");
     private static final int MAX_MAP_POINTS = 2000;
+    // Valeur factice : IN () est invalide en SQL.
+    private static final UUID NO_AGENT = new UUID(0, 0);
 
     @Transactional(readOnly = true)
     public Page<HouseholdDto> searchAdmin(HouseholdFilter filter, boolean archived, Pageable pageable) {
@@ -177,7 +183,10 @@ public class HouseholdService {
                         orEmpty(filter.statut()),
                         filter.dateFrom() == null ? EPOCH : filter.dateFrom(),
                         filter.dateTo() == null ? FAR_FUTURE : filter.dateTo(),
-                        archived, filter.gpsImprecis(), HouseholdFilter.GPS_PRECISION_CIBLE, pageable)
+                        archived, filter.gpsImprecis(), HouseholdFilter.GPS_PRECISION_CIBLE,
+                        filter.agentIds() != null,
+                        filter.agentIds() == null || filter.agentIds().isEmpty() ? List.of(NO_AGENT) : filter.agentIds(),
+                        pageable)
                 .map(HouseholdDto::from);
     }
 
@@ -277,8 +286,8 @@ public class HouseholdService {
         return updated;
     }
 
-    // Modification d'un ménage depuis le tableau de bord (ADMIN, SUPER_ADMIN — cf.
-    // SecurityConfig ; le SUPERVISEUR valide ou rejette, mais ne modifie pas les champs), avec un
+    // Modification d'un ménage depuis le tableau de bord (ADMIN, SUPER_ADMIN, et SUPERVISEUR pour
+    // les ménages incomplets de son équipe — cf. SecurityConfig et TeamScope), avec un
     // motif obligatoire conservé dans l'historique du ménage. Le code ménage, le GPS et l'agent
     // d'origine ne changent pas. updatedAt avance : une synchronisation ultérieure d'une version
     // plus ancienne depuis la tablette n'écrasera donc pas cette correction (cf. upsert).
@@ -286,7 +295,7 @@ public class HouseholdService {
     public void updateFromDashboard(UUID id, HouseholdEditForm form, Agent author) {
         Household household = householdRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Ménage introuvable : " + id));
-        if (!author.getRole().canEditHousehold(household.getStatus())) {
+        if (!teamScope.canEdit(author, HouseholdDto.from(household))) {
             throw new IllegalArgumentException("Vous n'avez pas le droit de modifier ce ménage.");
         }
         if (isBlank(form.getMotif())) {

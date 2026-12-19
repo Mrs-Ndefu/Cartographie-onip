@@ -340,6 +340,16 @@ public class Agent {
         return superviseur;
     }
 
+    /** Nom affiché dans la colonne « Agent » des tableaux : le nom complet, sinon l'identifiant. */
+    public String displayName() {
+        return fullName == null || fullName.isBlank() ? username : fullName;
+    }
+
+    /** E-mail affiché sous le nom ; null si l'identifiant n'en est pas un, ou sert déjà de nom. */
+    public String displayEmail() {
+        return username != null && username.contains("@") && !username.equals(displayName()) ? username : null;
+    }
+
     public void setSuperviseur(Agent superviseur) {
         this.superviseur = superviseur;
     }
