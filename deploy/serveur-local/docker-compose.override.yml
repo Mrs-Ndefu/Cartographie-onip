@@ -3,6 +3,8 @@ services:
     environment:
       JAVA_OPTS: "-Xms256m -Xmx512m"
       SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # E-mail du super admin principal (seul à gérer les comptes super admin) : dans .env.
+      PRINCIPAL_SUPER_ADMIN: ${PRINCIPAL_SUPER_ADMIN:-}
   caddy:
     image: caddy:2-alpine
     container_name: carto-onip-prod-caddy

@@ -8,6 +8,7 @@ import java.net.URLDecoder;
 import org.springframework.web.util.UriUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 import jakarta.servlet.http.HttpServletRequest;
+import com.onip.facm01.agent.AccountGuard;
 import com.onip.facm01.agent.Agent;
 import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.agent.AgentRole;
@@ -57,14 +58,18 @@ public class AgentAdminController {
     private final StaffMemberRepository staffMemberRepository;
     private final MobileAppTracker mobileAppTracker;
 
+    private final AccountGuard accountGuard;
+
     public AgentAdminController(
             AgentService agentService,
             AgentRepository agentRepository,
             ZoneService zoneService,
             StaffImportService staffImportService,
             StaffMemberRepository staffMemberRepository,
-            MobileAppTracker mobileAppTracker) {
+            MobileAppTracker mobileAppTracker,
+            AccountGuard accountGuard) {
         this.mobileAppTracker = mobileAppTracker;
+        this.accountGuard = accountGuard;
         this.agentService = agentService;
         this.agentRepository = agentRepository;
         this.zoneService = zoneService;
@@ -93,8 +98,14 @@ public class AgentAdminController {
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
             default -> agentService.listAgents(searchTerm, pageRequest);
         };
-        Page<AgentDto> agentPage = rawPage.map(a -> a.getRole().canBeManagedBy(actorRole)
+        Page<AgentDto> agentPage = rawPage.map(a -> accountGuard.canManage(actor, a)
                 ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
+        // Comptes que ce visiteur peut gérer (bouton « Gérer ») : les comptes super admin ne le
+        // sont que par le super admin principal (cf. AccountGuard).
+        model.addAttribute("manageableIds", rawPage.getContent().stream()
+                .filter(a -> accountGuard.canManage(actor, a))
+                .map(Agent::getId)
+                .collect(java.util.stream.Collectors.toSet()));
         // Comptes dont ce visiteur peut affecter zone / communes / quartiers (bouton "Affecter").
         model.addAttribute("territoryEditable", rawPage.getContent().stream()
                 .filter(a -> canEditTerritory(actor, a))
@@ -126,7 +137,9 @@ public class AgentAdminController {
 
         model.addAttribute("actorRole", actorRole);
         model.addAttribute("actorId", actor.getId());
-        model.addAttribute("roles", actorRole.assignableRoles());
+        model.addAttribute("roles", actorRole.assignableRoles().stream()
+                .filter(r -> accountGuard.canManageRole(actor, r))
+                .toList());
         model.addAttribute("changeableRoles", actorRole.changeableRoles());
         model.addAttribute("zones", zoneService.listVisibleTo(actor));
         model.addAttribute("supervisors", agentService.listSupervisors().stream().map(AgentDto::from).toList());
@@ -653,9 +666,7 @@ public class AgentAdminController {
     }
 
     private void requireCanManage(Authentication authentication, AgentRole roleInvolved) {
-        if (!roleInvolved.canBeManagedBy(actor(authentication).getRole())) {
-            throw new IllegalArgumentException("Vous n'avez pas les droits pour gérer ce rôle.");
-        }
+        accountGuard.requireRole(actor(authentication), roleInvolved);
     }
 
     // Retour à la liste telle qu'elle était affichée (recherche, page) après une action sur une

@@ -281,7 +281,7 @@
               </td>
               <td class="cell-date" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy')}">-</td>
               <td class="col-actions">
-                <details class="agent-manage" th:if="${a.role.canBeManagedBy(actorRole)}">
+                <details class="agent-manage" th:if="${manageableIds.contains(a.id)}">
                   <summary class="btn btn-sm btn-outline-secondary">Gérer</summary>
                   <div class="agent-manage-panel">
                     <!-- Dernier mot de passe généré automatiquement pour ce compte (création ou
@@ -344,7 +344,7 @@
                     <p class="agent-muted small mb-0">Un changement de rôle détache la personne de son responsable et de son équipe. Vérifiez ensuite sa zone et son responsable.</p>
                   </div>
                 </details>
-                <span th:unless="${a.role.canBeManagedBy(actorRole) or (actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole))}" class="agent-muted"
+                <span th:unless="${manageableIds.contains(a.id) or (actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole))}" class="agent-muted"
                       th:text="${actorRole.isReadOnly()} ? 'Lecture seule' : 'Non modifiable'">Non modifiable</span>
               </td>
             </tr>

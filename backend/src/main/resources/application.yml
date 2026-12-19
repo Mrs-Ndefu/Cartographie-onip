@@ -38,6 +38,9 @@ app:
   bootstrap-admin:
     username: ${BOOTSTRAP_ADMIN_USERNAME:admin@onip.local}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123}
+  # E-mail du super admin principal : seul à pouvoir gérer les comptes super admin (cf.
+  # AccountGuard). Réglé sur le serveur (.env), jamais dans le dépôt ; vide = personne.
+  principal-super-admin: ${PRINCIPAL_SUPER_ADMIN:}
   bootstrap-agent:
     username: ${BOOTSTRAP_AGENT_USERNAME:agent1@onip.local}
     password: ${BOOTSTRAP_AGENT_PASSWORD:agent123}
