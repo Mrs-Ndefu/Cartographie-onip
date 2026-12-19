@@ -21,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Réglages du futur passage au domaine (l'ancienne adresse est alors à remplacer sur les tablettes).
 @SpringBootTest(properties = {
         "app.mobile.download-url=https://adressage.onip.gouv.cd/apk/adressage.apk",
-        "app.mobile.legacy-hosts=172.16.0.214"})
+        "app.mobile.legacy-hosts=172.16.0.214",
+        "app.mobile.latest-version-code=18", "app.mobile.latest-version-name=2.7"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class MobileAppTrackerTest {

@@ -44,8 +44,8 @@ app:
   mobile:
     # Dernière version publiée de l'app Android (versionCode / versionName de build.gradle.kts) :
     # l'app propose la mise à jour en dessous, le tableau de bord liste les tablettes en retard.
-    latest-version-code: ${MOBILE_LATEST_VERSION_CODE:18}
-    latest-version-name: ${MOBILE_LATEST_VERSION_NAME:2.7}
+    latest-version-code: ${MOBILE_LATEST_VERSION_CODE:19}
+    latest-version-name: ${MOBILE_LATEST_VERSION_NAME:2.8}
     download-url: ${MOBILE_DOWNLOAD_URL:http://172.16.0.214:8000/carto-onip.apk}
     # Anciennes adresses du serveur (séparées par des virgules) : à remplacer sur les tablettes.
     # Vide tant que le serveur reste en 172.16.0.214 ; y mettre cette adresse lors du passage au domaine.

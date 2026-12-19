@@ -31,7 +31,7 @@ def cover(titre,sub,box,public):
   <h1>Cartographie ONIP<br>{titre}</h1>
   <div class="sub">{sub}</div>
   <div class="box">
-{box}    <div><strong>Version décrite :</strong> application 2.7 — décembre 2026</div>
+{box}    <div><strong>Version décrite :</strong> application 2.8 — décembre 2026</div>
   </div>
   <p style="margin-top:6mm;font-size:9.5pt"><strong>Pour qui :</strong> {public}</p>
   <p style="margin-top:6mm;color:#5b6673;font-size:8.5pt">Les captures d'écran de ce manuel ont été prises sur un environnement de test : les noms, zones et chiffres qui y figurent sont fictifs.</p>
@@ -109,7 +109,7 @@ app_u = re.sub(r'voir 3\.(\d)', r'voir 2.\1', app_u)
 assert '<h2>3.' not in app_u and not re.search(r'voir [13-9]\.\d',app_u)
 faq_app = faq_table('3. Questions fréquentes et dépannage',[
   "L'application ne trouve", 'Matricule oublié', 'Mot de passe oublié', 'Compte bloqué', '« Aucune zone', 'Les listes de communes',
-  'Une fiche reste', 'Envoi : « Serveur', 'Envoi : « erreur 400', 'Je ne peux plus modifier', '« Précision faible', 'Plusieurs appartements', 'Le lien avec le chef', 'Profil : «'])
+  'Une fiche reste', 'Envoi : « Serveur', 'Envoi : « erreur 400', 'Je ne peux plus modifier', '« Précision faible', '« Position approximative', 'Plusieurs appartements', 'Le lien avec le chef', 'Profil : «'])
 faq_app = (faq_app.replace('<td>Le responsable le retrouve dans « Gérer les agents » (sous le nom de la personne, ou par la recherche).</td>',
                            '<td>Il est affiché dans le Profil de l\'application. Sinon, demandez-le à votre chef d\'équipe ou à l\'administrateur.</td>')
                   .replace('<td>L\'administrateur (ou le responsable) le réinitialise : « Gérer les agents » → Gérer → Réinitialiser.</td>',

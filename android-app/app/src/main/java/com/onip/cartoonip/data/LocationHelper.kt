@@ -7,6 +7,7 @@ import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -46,6 +47,8 @@ data class GpsProgress(
     val satellitesVisible: Int,
     val satellitesUsed: Int,
     val bestAccuracyMeters: Float?,
+    /** Position par le réseau (Wi-Fi, antennes mobiles) seulement : les satellites n'ont encore rien donné. */
+    val coarse: Boolean = false,
 ) {
     /** Texte affiché sous le bouton pendant la recherche. */
     val message: String
@@ -53,6 +56,9 @@ data class GpsProgress(
             "Recherche des satellites… ${elapsedSeconds} s — $satellitesVisible satellite(s) capté(s)" +
                 (if (satellitesUsed > 0) ", $satellitesUsed utilisé(s)" else "") +
                 ". Sans internet, le premier relevé peut prendre 1 à 3 minutes : restez à l'extérieur, à découvert."
+        } else if (coarse) {
+            "Position approximative par le réseau, Wi-Fi ou mobile (±${displayMeters(bestAccuracyMeters.toDouble())} m). Recherche des satellites… ${elapsedSeconds} s — " +
+                "$satellitesVisible capté(s). Le GPS ne passe pas à l'intérieur : sortez, à ciel ouvert. Vous pouvez remplir la fiche pendant la recherche."
         } else {
             "Position trouvée, affinage… précision ${displayMeters(bestAccuracyMeters.toDouble())} m, objectif ${GPS_TARGET_PRECISION_METERS.toInt()} m ($satellitesUsed satellite(s))." +
                 (if (bestAccuracyMeters > GPS_MAX_PRECISION_METERS) " Restez immobile, à découvert, loin des murs et des arbres." else "")
@@ -141,6 +147,10 @@ object GpsWarmup {
  */
 class LocationHelper(private val context: Context) {
 
+    private companion object {
+        const val COARSE_MAX_AGE_MS = 5_000L
+    }
+
     @Volatile
     private var stopRequested = false
 
@@ -161,11 +171,11 @@ class LocationHelper(private val context: Context) {
     }
 
     /**
-     * Écoute le GPS (et le réseau en complément, utile seulement avec internet) et garde le relevé
-     * le plus précis. Sans internet (pas d'aide A-GPS), la puce doit trouver seule les satellites :
-     * le premier relevé peut prendre plusieurs minutes, d'où une attente jusqu'à [firstFixWaitMs].
-     * Une fois un premier relevé reçu, on affine au plus [refineWaitMs] ou jusqu'à
-     * [targetAccuracyMeters]. [onProgress] est appelé chaque seconde (temps écoulé, satellites).
+     * Écoute le GPS, et en complément les positions approximatives du réseau (Wi-Fi ou antennes
+     * mobiles), qui ne servent que si les satellites ne donnent rien. Sans internet (pas d'aide
+     * A-GPS), la puce doit trouver seule les satellites : le premier relevé peut prendre plusieurs
+     * minutes, d'où une attente jusqu'à [firstFixWaitMs]. Ensuite on affine au plus [refineWaitMs]
+     * ou jusqu'à [targetAccuracyMeters] (cf. GpsStopRule). [onProgress] est appelé chaque seconde.
      * Renvoie null si aucun relevé n'est arrivé (ou si l'agent a arrêté avant).
      */
     suspend fun bestFix(
@@ -178,33 +188,38 @@ class LocationHelper(private val context: Context) {
         if (!hasPermission()) return null
         stopRequested = false
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .filter { manager.isProviderEnabled(it) }
+        // « fused » (Android 12 et plus) : souvent bien plus précis que « network » en intérieur.
+        val providers = listOfNotNull(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
+        ).filter { manager.isProviderEnabled(it) }
         if (providers.isEmpty()) return null
 
         // Seuls les relevés reçus après l'appui comptent : une position du préchauffage, même de
         // quelques secondes, est celle d'où l'agent venait s'il marchait (parcelle voisine ou
         // éloignée). Le préchauffage sert à avoir une puce déjà « chaude » : elle donne alors un
         // nouveau relevé chaque seconde.
-        var best: Location? = null
-        var firstFixAt = 0L
-        var lastImprovementAt = SystemClock.elapsedRealtime()
+        val start = SystemClock.elapsedRealtime()
+        var gps: Location? = null
+        var coarse: Location? = null
+        var firstGpsFixAt = 0L
+        var lastImprovementAt = start
         var visible = 0
         var used = 0
         val listener = LocationListener { location ->
-            val current = best
-            // Hors ligne, le relevé « réseau » (antennes, wifi) est trop grossier pour une parcelle
-            // et ferait démarrer l'affinage trop tôt : seul le GPS compte dès qu'il en donne un.
-            val coarse = location.provider == LocationManager.NETWORK_PROVIDER &&
-                current?.provider == LocationManager.GPS_PROVIDER
-            if (!coarse && (current == null || location.accuracy < current.accuracy)) {
-                // « Amélioration » = au moins 0,5 m gagné (cf. GpsStopRule.STALL_MS).
-                if (current == null || current.accuracy - location.accuracy >= 0.5f) {
-                    lastImprovementAt = SystemClock.elapsedRealtime()
-                }
-                best = location
+            val now = SystemClock.elapsedRealtime()
+            if (location.provider == LocationManager.GPS_PROVIDER) {
+                val current = gps
+                if (current == null) firstGpsFixAt = now
+                // « Amélioration » = au moins 0,5 m gagné (cf. GpsStopRule).
+                if (current == null || current.accuracy - location.accuracy >= 0.5f) lastImprovementAt = now
+                if (current == null || location.accuracy < current.accuracy) gps = location
+            } else {
+                // Position reprise du cache, d'avant l'appui : l'agent a pu marcher depuis.
+                val fresh = location.elapsedRealtimeNanos / 1_000_000 >= start - COARSE_MAX_AGE_MS
+                if (fresh && location.accuracy < (coarse?.accuracy ?: Float.MAX_VALUE)) coarse = location
             }
-            if (firstFixAt == 0L) firstFixAt = SystemClock.elapsedRealtime()
         }
         val gnssCallback = object : GnssStatus.Callback() {
             override fun onSatelliteStatusChanged(status: GnssStatus) {
@@ -218,7 +233,6 @@ class LocationHelper(private val context: Context) {
                 used = u
             }
         }
-        val start = SystemClock.elapsedRealtime()
         try {
             providers.forEach { manager.requestLocationUpdates(it, 0L, 0f, listener, Looper.getMainLooper()) }
             try {
@@ -229,10 +243,10 @@ class LocationHelper(private val context: Context) {
             var lastReport = -1
             while (!stopRequested) {
                 val now = SystemClock.elapsedRealtime()
-                val current = best
                 if (GpsStopRule.done(
-                        nowMs = now, startMs = start, firstFixAtMs = firstFixAt,
-                        lastImprovementAtMs = lastImprovementAt, bestAccuracy = current?.accuracy,
+                        nowMs = now, startMs = start, firstGpsFixAtMs = firstGpsFixAt,
+                        lastImprovementAtMs = lastImprovementAt, gpsAccuracy = gps?.accuracy,
+                        hasCoarse = coarse != null, satellitesVisible = visible,
                         targetAccuracy = targetAccuracyMeters, firstFixWaitMs = firstFixWaitMs,
                         refineWaitMs = refineWaitMs,
                     )
@@ -240,7 +254,7 @@ class LocationHelper(private val context: Context) {
                 val elapsed = ((now - start) / 1000).toInt()
                 if (elapsed != lastReport) {
                     lastReport = elapsed
-                    onProgress(GpsProgress(elapsed, visible, used, current?.accuracy))
+                    onProgress(GpsProgress(elapsed, visible, used, (gps ?: coarse)?.accuracy, coarse = gps == null))
                 }
                 delay(250)
             }
@@ -254,7 +268,7 @@ class LocationHelper(private val context: Context) {
                 // déjà désinscrit
             }
         }
-        return best?.let { loc -> GpsResult(loc.latitude, loc.longitude, loc.accuracy, if (loc.hasAltitude()) loc.altitude else null) }
+        return (gps ?: coarse)?.let { loc -> GpsResult(loc.latitude, loc.longitude, loc.accuracy, if (loc.hasAltitude()) loc.altitude else null) }
     }
 
     /**
