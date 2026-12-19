@@ -137,6 +137,7 @@ public class AgentAdminController {
 
         model.addAttribute("actorRole", actorRole);
         model.addAttribute("actorId", actor.getId());
+        model.addAttribute("canCreateOutsideStaffFile", accountGuard.canCreateOutsideStaffFile(actor));
         model.addAttribute("roles", actorRole.assignableRoles().stream()
                 .filter(r -> accountGuard.canManageRole(actor, r))
                 .toList());
@@ -199,11 +200,11 @@ public class AgentAdminController {
                 throw new IllegalArgumentException("Le mot de passe doit contenir au moins 5 caractères");
             }
             Agent actor = actor(authentication);
-            // "Hors fichier du personnel" : seul le SUPER_ADMIN peut créer un compte pour une
-            // personne absente du fichier Excel importé (renfort, nouvelle recrue pas encore dans
-            // le fichier...). Les autres rôles, ADMIN compris, restent limités au personnel importé.
-            if (horsFichier && !actor.getRole().canCreateOutsideStaffFile()) {
-                throw new IllegalArgumentException("Seul le super admin peut créer un compte hors du fichier du personnel.");
+            // "Hors fichier du personnel" : seul le super admin principal peut créer un compte pour
+            // une personne absente du fichier Excel importé (renfort, nouvelle recrue pas encore
+            // dans le fichier...). Tous les autres restent limités au personnel importé.
+            if (horsFichier && !accountGuard.canCreateOutsideStaffFile(actor)) {
+                throw new IllegalArgumentException("Seul le super admin principal peut créer un compte hors du fichier du personnel.");
             }
             Agent created = horsFichier
                     ? agentService.createAgent(username, password, fullName, role)

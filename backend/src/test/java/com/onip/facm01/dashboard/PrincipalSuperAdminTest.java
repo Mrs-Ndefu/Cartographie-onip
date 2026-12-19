@@ -56,6 +56,22 @@ class PrincipalSuperAdminTest {
     }
 
     @Test
+    void onlyPrincipalCreatesAccountsOutsideStaffFile() throws Exception {
+        save(PRINCIPAL, AgentRole.SUPER_ADMIN);
+        save(OTHER, AgentRole.SUPER_ADMIN);
+        String refused = "hors.autre." + UUID.randomUUID() + "@test.local";
+        String accepted = "hors.principal." + UUID.randomUUID() + "@test.local";
+        mvc.perform(post("/dashboard/agents").param("fullName", "Hors Fichier A").param("username", refused)
+                .param("role", "AGENT").param("horsFichier", "true")
+                .with(user(OTHER).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(agentRepository.findByUsername(refused)).isEmpty();
+        mvc.perform(post("/dashboard/agents").param("fullName", "Hors Fichier B").param("username", accepted)
+                .param("role", "AGENT").param("horsFichier", "true")
+                .with(user(PRINCIPAL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(agentRepository.findByUsername(accepted)).isPresent();
+    }
+
+    @Test
     void onlyPrincipalManagesSuperAdmins() throws Exception {
         save(PRINCIPAL, AgentRole.SUPER_ADMIN);
         save(OTHER, AgentRole.SUPER_ADMIN);

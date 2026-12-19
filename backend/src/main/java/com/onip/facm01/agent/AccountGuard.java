@@ -25,6 +25,15 @@ public class AccountGuard {
                 && principalUsername.equals(Identifiers.normalize(actor.getUsername()));
     }
 
+    /**
+     * Créer un compte pour une personne absente du fichier du personnel importé (case « hors du
+     * fichier ») : super admin principal seul. Tous les autres, autres super admins compris,
+     * restent limités au fichier.
+     */
+    public boolean canCreateOutsideStaffFile(Agent actor) {
+        return isPrincipal(actor);
+    }
+
     /** Créer un compte de ce rôle, donner ce rôle à quelqu'un, ou gérer un compte qui l'a. */
     public boolean canManageRole(Agent actor, AgentRole role) {
         return role.canBeManagedBy(actor.getRole()) && (role != AgentRole.SUPER_ADMIN || isPrincipal(actor));
