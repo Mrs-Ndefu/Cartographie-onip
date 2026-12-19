@@ -68,7 +68,7 @@
     <div><strong>Téléchargement de l'application :</strong> <span class="k">http://172.16.0.214:8000</span></div>
     <div><strong>Adresse du serveur dans l'application :</strong> <span class="k">https://172.16.0.214</span></div>
     <div><strong>Connexion :</strong> e-mail ou matricule ONIP (ex. <span class="k">ONIP-00012</span>)</div>
-    <div><strong>Version décrite :</strong> application 2.6 — décembre 2026</div>
+    <div><strong>Version décrite :</strong> application 2.7 — décembre 2026</div>
   </div>
   <p style="margin-top:10mm;color:#5b6673;font-size:8.5pt">Les captures d'écran de ce manuel ont été prises sur un environnement de test : les noms, zones et chiffres qui y figurent sont fictifs.</p>
 </section>
@@ -128,7 +128,7 @@
   <tr><td><strong>Super admin</strong></td><td>Voit tout ; gère tous les comptes, y compris les administrateurs. Ne modifie pas les foyers.</td><td>—</td></tr>
   <tr><td><strong>Admin</strong></td><td>Tout : personnel, zones, sites, comptes, affectations, contrôle et modification des fiches, archives, performances.</td><td>—</td></tr>
   <tr><td><strong>Super-superviseur</strong></td><td>Consulte tout le tableau de bord, pour toutes les zones, <strong>sans rien modifier</strong>. Seule exception : il peut changer le <strong>rôle</strong> et les <strong>zones</strong> des superviseurs, chefs d'équipe et agents, et choisir le <strong>superviseur</strong> d'un chef d'équipe.</td><td>—</td></tr>
-  <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; historique de ses équipes.</td><td>—</td></tr>
+  <tr><td><strong>Superviseur</strong></td><td>Voit uniquement <em>ses</em> zones ; crée ses chefs d'équipe ; affecte zones, communes et quartiers à son équipe ; valide ou rejette les fiches ; <strong>corrige les fiches incomplètes de son équipe</strong> ; historique de ses équipes.</td><td>—</td></tr>
   <tr><td><strong>Chef d'équipe</strong></td><td>Page « Gérer les agents » : crée et gère ses agents.</td><td>Adressage, repérage de sites, <strong>Mon équipe</strong> (quartiers de ses agents, blocage).</td></tr>
   <tr><td><strong>Agent</strong></td><td>Pas d'accès.</td><td>Adressage des foyers.</td></tr>
   <tr><td><strong>Direction générale</strong></td><td>Statistiques par lieu (de la RDC au quartier), <strong>liste complète des foyers</strong> (fiches en lecture seule), carte avec filtres, population, cloche des éléments incomplets et page Performances.</td><td>—</td></tr>
@@ -140,7 +140,7 @@
   <tr><th style="width:40%">Quoi</th><th>Adresse</th></tr>
   <tr><td>Tableau de bord web</td><td><span class="k">https://172.16.0.214/dashboard</span></td></tr>
   <tr><td>Page de téléchargement de l'application et du certificat</td><td><span class="k">http://172.16.0.214:8000</span></td></tr>
-  <tr><td>Adresse du serveur à saisir dans l'application</td><td><span class="k">https://172.16.0.214</span></td></tr>
+  <tr><td>Adresse du serveur dans l'application (déjà réglée)</td><td><span class="k">https://172.16.0.214</span></td></tr>
 </table>
 <ul>
   <li><strong>Chaque compte a un matricule ONIP</strong> (ex. <span class="k">ONIP-00012</span>), attribué automatiquement à sa création. Il est visible dans « Gérer les agents » et dans le profil.</li>
@@ -173,8 +173,8 @@
   <li><strong>La carte</strong> des foyers (orange) et des fiches de repérage (vert), avec les contours des provinces, villes, communes ou zones (liste « Contours »). Cliquer sur une province zoome dessus ; « Exporter les chiffres (CSV) » télécharge les chiffres du niveau affiché. La même carte figure aussi sur la page Statistiques (voir 2.12) ;</li>
   <li><strong>La liste des foyers</strong>, avec des filtres (province, ville, commune, quartier, zone, statut, <strong>précision GPS</strong>), une <strong>recherche</strong> et le bouton « Voir la fiche ».</li>
 </ul>
-<div class="tip"><strong>Recherche immédiate.</strong> Dans toutes les listes, les résultats s'affichent <strong>dès la première lettre tapée</strong>, sans appuyer sur Entrée. Pour les foyers, les archives et le repérage, on peut aussi taper le <strong>matricule de l'agent</strong> pour voir ses enregistrements : <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</div>
-<p>Le menu du haut donne accès aux autres pages : <strong>Archives</strong>, <strong>Zones</strong>, <strong>Repérage</strong>, <strong>Gérer les agents</strong>. La cloche signale les <strong>éléments incomplets</strong> en attente de traitement ; l'initiale ronde ouvre <strong>Mon profil</strong>.</p>
+<div class="tip"><strong>Recherche immédiate.</strong> Dans toutes les listes, les résultats s'affichent <strong>dès la première lettre tapée</strong>, sans appuyer sur Entrée. Pour les foyers, les archives et le repérage, on peut aussi taper le <strong>nom</strong>, l'<strong>e-mail</strong> ou le <strong>matricule de l'agent</strong> pour voir ses enregistrements : <span class="k">ONIP-00012</span>, <span class="k">onip12</span> ou <span class="k">ONIP 12</span>.</div>
+<p>Le menu du haut donne accès aux autres pages : <strong>Archives</strong>, <strong>Zones</strong>, <strong>Repérage</strong>, <strong>Gérer les agents</strong>. La cloche signale les <strong>éléments incomplets</strong> en attente de traitement (pour un superviseur : seulement les foyers et fiches de repérage de <strong>son équipe</strong>, c'est-à-dire lui-même, ses chefs d'équipe et leurs agents) ; l'initiale ronde ouvre <strong>Mon profil</strong>.</p>
 <figure><img class="web" src="img/web-dashboard.png"><figcaption>Haut du tableau de bord : totaux, compteurs et graphique mensuel.</figcaption></figure>
 
 <h2>2.3 Les fiches foyers</h2>
@@ -182,10 +182,12 @@
 <table>
   <tr><th style="width:38%">Action</th><th>Qui peut la faire</th></tr>
   <tr><td>Valider ou rejeter une fiche</td><td>Admin, superviseur</td></tr>
-  <tr><td>Modifier un foyer</td><td>Admin, super admin</td></tr>
+  <tr><td>Modifier un foyer</td><td>Admin, super admin ; superviseur, pour les foyers <strong>incomplets de son équipe</strong> seulement</td></tr>
   <tr><td>Retirer un foyer (il passe dans les Archives)</td><td>Admin</td></tr>
   <tr><td>Restaurer un foyer retiré (page Archives)</td><td>Admin, superviseur</td></tr>
 </table>
+<p>La colonne <strong>« Agent »</strong> des listes affiche le <strong>nom</strong> de la personne qui a enregistré la fiche, son <strong>e-mail</strong> et son matricule. Sans nom connu, l'e-mail est affiché.</p>
+<p>Quand plusieurs foyers occupent la <strong>même parcelle</strong> (appartements, annexes), ils partagent un seul relevé GPS : la carte les regroupe en un seul point avec leur nombre, et chaque fiche liste les <strong>« Autres foyers de la même parcelle »</strong>. La page Statistiques compte aussi les parcelles adressées.</p>
 <p>Un foyer est <strong>Complet</strong> quand tous ses champs obligatoires sont remplis, sinon <strong>Incomplet</strong>.</p>
 <h3>Photos de la fiche</h3>
 <p>Les photos prises par l'agent lors de l'adressage (jusqu'à 4) apparaissent dans la fiche du foyer, rubrique <strong>« Photos de la fiche »</strong>. <strong>Cliquez sur une photo</strong> pour l'afficher en grand :</p>
@@ -195,13 +197,13 @@
   <li><strong>« Ouvrir l'original »</strong> affiche la photo seule dans un nouvel onglet, pour zoomer ou l'enregistrer.</li>
 </ul>
 <h3>Précision GPS des foyers</h3>
-<p>La précision visée sur le terrain est de <strong>3 mètres</strong>, pour ne pas placer un foyer sur la parcelle voisine. Depuis la version 2.6 de l'application, un foyer ne peut plus être enregistré avec une précision <strong>au-delà de 5 mètres</strong> ; entre 3 et 5 m, il est accepté avec un avertissement. Dans la liste, un foyer moins précis porte une étiquette orange (ex. <strong>« GPS ±7 m »</strong>, ou « GPS ? » si la précision n'est pas connue). Le filtre <strong>« GPS &gt; 3 m »</strong>, sous le filtre Statut, liste les foyers à contrôler.</p>
+<p>La précision visée sur le terrain est de <strong>3 mètres</strong>, pour ne pas placer un foyer sur la parcelle voisine. Au-delà, l'application avertit l'agent, plus fermement au-delà de 5 mètres, mais <strong>n'empêche pas l'enregistrement</strong>. Dans la liste, un foyer moins précis porte une étiquette orange (ex. <strong>« GPS ±7 m »</strong>, ou « GPS ? » si la précision n'est pas connue). Le filtre <strong>« GPS &gt; 3 m »</strong>, sous le filtre Statut, liste les foyers à contrôler.</p>
 
 <h2>2.4 Les fiches de repérage de sites</h2>
-<p>Menu <strong>Repérage</strong> : la liste des fiches envoyées par les chefs d'équipe, avec des filtres (province, ville, commune, quartier, statut) et une recherche par nom de site, ville, commune ou matricule de l'agent. Chaque fiche porte un avis (favorable, sous réserve, défavorable) et un statut.</p>
+<p>Menu <strong>Repérage</strong> : la liste des fiches envoyées par les chefs d'équipe, avec des filtres (province, ville, commune, quartier, statut) et une recherche par nom de site, ville, commune ou agent (nom, e-mail, matricule). Chaque fiche porte un avis (favorable, sous réserve, défavorable) et un statut.</p>
 <ul>
   <li>Le superviseur et l'administrateur peuvent <strong>valider</strong>, <strong>rejeter</strong>, <strong>retirer</strong> et <strong>restaurer</strong> une fiche ;</li>
-  <li>seul l'administrateur peut la <strong>modifier</strong>.</li>
+  <li>l'administrateur peut la <strong>modifier</strong> ; le superviseur aussi, mais seulement si elle est <strong>incomplète</strong>, en attente de décision et remplie par <strong>son équipe</strong>.</li>
 </ul>
 <p>La <strong>date d'évaluation</strong> (jour de la visite) est affichée au format JJ-MM-AAAA, en dernier dans la fiche. Une fiche reçue sans date prend le jour où elle a été créée sur le téléphone.</p>
 <figure><img class="web" src="img/web-sites.png" style="max-height:75mm"><figcaption>Liste des fiches de repérage de sites.</figcaption></figure>
@@ -328,7 +330,7 @@
 </ul>
 
 <h3>Cloche de notifications</h3>
-<p>La <strong>cloche</strong> en haut de la page indique le nombre de foyers incomplets en attente (et, pour l'administrateur et le superviseur, les fiches de repérage à traiter). Un clic ouvre un petit menu ; <strong>« Consulter les foyers »</strong> affiche la liste des foyers filtrée sur les incomplets. La Direction générale y a aussi accès.</p>
+<p>La <strong>cloche</strong> en haut de la page indique le nombre de foyers incomplets en attente (et, pour l'administrateur et le superviseur, les fiches de repérage à traiter). Un clic ouvre un petit menu ; <strong>« Consulter les foyers »</strong> affiche la liste des foyers filtrée sur les incomplets. La Direction générale y a aussi accès. Le superviseur n'est averti que des fiches de son équipe, et les listes ouvertes depuis la cloche sont limitées à celles-ci.</p>
 
 <h3>Carte</h3>
 <p>Foyers (orange) et sites de repérage (vert), selon les filtres du haut ; choix « Tout / Adressage / Repérage », vue globale par province et contours administratifs avec leurs chiffres.</p>
@@ -356,15 +358,15 @@
 
 <h2>3.2 Se connecter</h2>
 <ol class="steps">
-  <li><strong>Adresse du serveur</strong> : <span class="k">https://172.16.0.214</span> (sans <span class="k">:8080</span>, sans « / » à la fin).</li>
   <li><strong>E-mail ou matricule</strong> : votre adresse e-mail, ou votre matricule ONIP (<span class="k">ONIP-00012</span>, <span class="k">onip12</span>…) si vous n'avez pas d'e-mail. <strong>Mot de passe</strong> : celui reçu de votre responsable.</li>
   <li>Touchez <strong>Se connecter</strong>. La connexion demande le réseau ; ensuite l'application fonctionne aussi hors connexion.</li>
+  <li>L'adresse du serveur est <strong>déjà réglée</strong> : il n'y a rien à saisir. En cas de besoin, elle se trouve sous « Paramètres du serveur », en bas de l'écran de connexion (<span class="k">https://172.16.0.214</span>).</li>
 </ol>
 <table>
   <tr><th style="width:42%">Message</th><th>Signification</th></tr>
   <tr><td>Identifiant ou mot de passe incorrect</td><td>Vérifiez l'e-mail ou le matricule, et le mot de passe (majuscules comprises).</td></tr>
   <tr><td>Votre compte est bloqué</td><td>Votre chef d'équipe (ou un administrateur) a bloqué le compte : contactez-le.</td></tr>
-  <tr><td>Serveur injoignable</td><td>Le téléphone n'est pas sur le réseau du bureau, ou l'adresse du serveur est mal saisie.</td></tr>
+  <tr><td>Serveur injoignable</td><td>Le téléphone n'est pas sur le réseau du bureau, ou l'adresse sous « Paramètres du serveur » a été modifiée.</td></tr>
   <tr><td>Votre session a expiré</td><td>Reconnectez-vous ; les fiches enregistrées sur le téléphone sont conservées.</td></tr>
 </table>
 
@@ -381,23 +383,34 @@
 
 <h2>3.4 Enregistrer un foyer (Adressage)</h2>
 <div class="phones">
-  <figure><img src="img/app-adressage.png"><figcaption>Début de la fiche foyer.</figcaption></figure>
-  <figure><img src="img/app-adressage2.png"><figcaption>Chef de foyer et adresse.</figcaption></figure>
+  <figure><img src="img/app-adressage.png"><figcaption>Début de la fiche : GPS et adresse.</figcaption></figure>
+  <figure><img src="img/app-adressage2.png"><figcaption>Nombre de membres et chef de foyer.</figcaption></figure>
 </div>
 <p>En haut, le bandeau rappelle votre ou vos zones, vos communes et vos quartiers. La fiche se remplit en étapes :</p>
 <ol class="steps">
-  <li><strong>Coordonnées GPS</strong> : touchez « Localiser » devant le foyer (le GPS se prépare dès l'ouverture de la fiche). La précision visée est de <strong>3 mètres</strong> ; l'application s'arrête dès qu'elle l'atteint. La précision <strong>maximale acceptée est de 5 mètres</strong> :
+  <li><strong>Coordonnées GPS</strong> : touchez « Localiser » devant le foyer (le GPS se prépare dès l'ouverture de la fiche). Une position est <strong>obligatoire</strong>. La précision visée est de <strong>3 mètres</strong> ; l'application s'arrête dès qu'elle l'atteint :
     <ul>
       <li><strong>3 m ou moins</strong> : parfait ;</li>
-      <li><strong>entre 3 et 5 m</strong> : accepté, avec le message « Précision acceptable mais au-dessus de l'objectif » ; relevez à nouveau si possible ;</li>
-      <li><strong>au-delà de 5 m</strong> : « Précision insuffisante… enregistrement impossible ». Le foyer serait placé sur une autre parcelle : placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et touchez « Relever à nouveau ».</li>
+      <li><strong>entre 3 et 5 m</strong> : « Précision acceptable mais au-dessus de l'objectif » ; relevez à nouveau si possible ;</li>
+      <li><strong>au-delà de 5 m</strong> : « Précision faible ». Vous <strong>pouvez enregistrer</strong>, mais le foyer risque d'être placé sur une autre parcelle : si possible, placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et touchez « Relever à nouveau ».</li>
     </ul></li>
+  <li><strong>Adresse complète</strong> : province, ville, commune et quartier sont limités à votre zone et à vos quartiers ; complétez la rue et le numéro, et s'il y a lieu l'immeuble, l'étage et l'appartement.</li>
   <li><strong>Nombre de membres</strong>, puis le <strong>chef de foyer</strong> : nom, postnom, prénom, date de naissance (<strong>JJ-MM-AAAA</strong> : tapez seulement les chiffres), sexe. Ajoutez ensuite les autres membres et choisissez pour chacun son <strong>lien avec le chef de foyer</strong>. Si le lien ne figure pas dans la liste, choisissez <strong>« Autre lien (à préciser) »</strong>, en tête de liste, et tapez-le dans le champ « Préciser le lien » qui apparaît ; il sera ensuite proposé dans la liste pour les foyers suivants.</li>
-  <li><strong>Adresse complète</strong> : province, ville, commune et quartier sont limités à votre zone et à vos quartiers ; complétez la rue et le numéro.</li>
+  <li><strong>Code ménage</strong> : il est calculé tout seul à partir de la position GPS, du nom, postnom et prénom du chef de foyer et de l'adresse complète. Il se met à jour pendant la saisie, puis <strong>ne change plus une fois le foyer enregistré</strong>.</li>
   <li><strong>Photos</strong> du foyer : jusqu'à 4.</li>
-  <li><strong>Enregistrer le foyer</strong> puis <strong>Oui</strong> : la fiche est gardée sur le téléphone. Si la précision GPS est entre 3 et 5 m, un avertissement le rappelle et le bouton devient <strong>« Enregistrer quand même »</strong> ; au-delà de 5 m, l'enregistrement est bloqué tant que la position n'est pas relevée à nouveau. Le formulaire se vide alors et <strong>revient en haut</strong>, prêt pour le foyer suivant. La fiche part au serveur au prochain « Envoyer au serveur ».</li>
+  <li><strong>Enregistrer le foyer</strong> puis <strong>Oui</strong> : la fiche est gardée sur le téléphone. Si la précision GPS dépasse 3 m, un avertissement le rappelle et le bouton devient <strong>« Enregistrer quand même »</strong>. Le formulaire se vide alors et <strong>revient en haut</strong>, prêt pour le foyer suivant. La fiche part au serveur au prochain « Envoyer au serveur ».</li>
 </ol>
 <p>Les saisies sont automatiquement mises en majuscules. Une fiche incomplète peut être enregistrée et reprise plus tard depuis le <strong>Journal</strong>, <strong>tant qu'elle n'a pas été envoyée</strong> (voir 3.6).</p>
+<h3>Plusieurs foyers sur la même parcelle (appartements, annexes)</h3>
+<p>Le GPS se relève <strong>une seule fois par parcelle</strong>, devant l'entrée, et non devant chaque appartement :</p>
+<ol class="steps">
+  <li>Enregistrez le premier foyer avec le bouton <strong>« Enregistrer et ajouter un autre foyer sur cette parcelle »</strong>.</li>
+  <li>Une nouvelle fiche s'ouvre : la position et l'adresse de la parcelle sont <strong>déjà reprises</strong>. Indiquez l'<strong>appartement ou l'étage</strong> (ou une précision : annexe, fond de cour…), puis le chef de foyer et les membres.</li>
+  <li>Recommencez pour chaque foyer. Chacun a son <strong>propre code ménage</strong>.</li>
+</ol>
+<p>Pour ajouter un foyer plus tard, ouvrez le <strong>Journal</strong> et touchez <strong>« + Foyer sur cette parcelle »</strong> sous un foyer de la parcelle (tant qu'il est encore sur ce téléphone). L'application refuse d'enregistrer deux fois le même chef au même emplacement.</p>
+<h3>Le Journal</h3>
+<p>Le Journal montre <strong>tous les foyers présents sur le téléphone</strong>, pas seulement ceux du jour. Un foyer <strong>non envoyé</strong> y reste et peut être modifié, même après plusieurs jours. Un foyer <strong>envoyé</strong> n'est plus modifiable et disparaît 24 h après l'envoi.</p>
 
 <h2>3.5 Repérage de sites (chef d'équipe)</h2>
 <div class="phones">
@@ -410,7 +423,7 @@
   <li>Le bouton <strong>+</strong> crée la fiche d'un <strong>site absent de la liste</strong> : l'interrupteur « Site ajouté » est activé, et vous saisissez l'identification (province, ville, commune et quartier limités à vos zones, nom du site).</li>
   <li>Dans les deux cas, le <strong>même questionnaire</strong> suit : situation administrative, accessibilité, infrastructure, énergie, internet, sécurité, état du bureau, observations.</li>
   <li>La <strong>date d'évaluation (jour de la visite)</strong> est le <strong>dernier champ</strong> de la fiche, juste avant « Enregistrer ». Elle est déjà remplie avec la date du jour, au format <strong>JJ-MM-AAAA</strong> ; modifiez-la seulement si la visite a eu lieu un autre jour.</li>
-  <li>La précision GPS suit la <strong>même règle</strong> que pour les foyers : 3 mètres visés, <strong>5 mètres au plus</strong> (au-delà, la fiche ne peut pas être enregistrée).</li>
+  <li>La précision GPS suit la <strong>même règle</strong> que pour les foyers : 3 mètres visés, avec un avertissement au-delà ; la fiche peut quand même être enregistrée.</li>
 </ul>
 <div class="note">Les questions de l'<strong>état civil</strong> (Module 3 : informations du bureau, personnel, saisie numérique, services, équipement) n'apparaissent que si <strong>Q1 « Statut du bureau / site »</strong> est BPEC, BSEC, BAEC, BP ou BRMP, ou n'est pas encore rempli. Elles sont masquées pour une école, une église, un hôpital, un site administratif ou « autre ».</div>
 
@@ -422,7 +435,7 @@
   <li>Un message indique combien de données sont parties. Celles refusées par le serveur restent sur le téléphone, avec la raison.</li>
 </ol>
 <ul>
-  <li><strong>Une donnée envoyée ne se modifie plus sur le téléphone</strong> : le bouton « Modifier » disparaît et toucher la fiche affiche « Déjà envoyé au serveur ». Une correction se demande à l'administrateur, qui la fait sur le tableau de bord. Vérifiez donc vos fiches <strong>avant</strong> d'envoyer.</li>
+  <li><strong>Une donnée envoyée ne se modifie plus sur le téléphone</strong> : le bouton « Modifier » disparaît et toucher la fiche affiche « Déjà envoyé au serveur ». Une correction se demande à l'administrateur, ou au superviseur si la fiche est incomplète, qui la fait sur le tableau de bord. Vérifiez donc vos fiches <strong>avant</strong> d'envoyer.</li>
   <li>Les données envoyées sont <strong>effacées du téléphone 24 h après l'envoi</strong> ; celles en attente ne sont jamais effacées.</li>
   <li>Le serveur refuse les envois d'un compte <strong>bloqué</strong> ou <strong>sans zone</strong> : les fiches restent sur le téléphone et repartiront une fois le problème réglé.</li>
 </ul>
@@ -447,13 +460,13 @@
 <table>
   <tr><th style="width:55%">Action</th><th>Sans réseau</th></tr>
   <tr><td>Enregistrer des foyers et des fiches de repérage, corriger ceux pas encore envoyés</td><td class="yes">Oui</td></tr>
-  <tr><td>Relever la position GPS (3 m visés, 5 m au plus)</td><td class="yes">Oui : le GPS n'a pas besoin d'internet</td></tr>
+  <tr><td>Relever la position GPS (3 m visés)</td><td class="yes">Oui : le GPS n'a pas besoin d'internet</td></tr>
   <tr><td>Voir ses zones, communes et quartiers, les sites à visiter</td><td class="yes">Oui (dernière version reçue)</td></tr>
   <tr><td>Mon équipe : voir, confier des quartiers, bloquer / débloquer</td><td class="yes">Oui (envoyé au retour du réseau)</td></tr>
   <tr><td>Se connecter la première fois, envoyer les données</td><td class="no">Non : réseau du bureau nécessaire</td></tr>
   <tr><td>Recevoir une nouvelle affectation</td><td class="no">Non : à la prochaine connexion</td></tr>
 </table>
-<div class="tip"><strong>GPS sans réseau.</strong> Sans internet, le premier relevé peut prendre 1 à 3 minutes (le téléphone cherche seul les satellites) ; la précision finale est la même qu'avec internet. Conseils : remplissez d'abord la fiche et relevez la position <strong>en dernier</strong> (le GPS a eu le temps de se caler), placez-vous à découvert devant l'entrée de la parcelle, et touchez « Relever à nouveau » si la précision reste au-dessus de 5 m (enregistrement bloqué) ou de 3 m (objectif). Quand le téléphone a internet, l'application télécharge les données d'aide des satellites, ce qui accélère les relevés suivants sur le terrain.</div>
+<div class="tip"><strong>GPS sans réseau.</strong> Sans internet, le premier relevé peut prendre 1 à 3 minutes (le téléphone cherche seul les satellites) ; la précision finale est la même qu'avec internet. Conseils : placez-vous à découvert devant l'entrée de la parcelle, et touchez « Relever à nouveau » si la précision reste au-dessus de 3 m (objectif). Quand le téléphone a internet, l'application télécharge les données d'aide des satellites, ce qui accélère les relevés suivants sur le terrain.</div>
 
 <h1>4. Questions fréquentes et dépannage</h1>
 <table>
@@ -462,17 +475,18 @@
   <tr><td>Matricule oublié</td><td>Le responsable le retrouve dans « Gérer les agents » (sous le nom de la personne, ou par la recherche).</td></tr>
   <tr><td>Import du fichier du personnel refusé</td><td>Lisez le message : il indique les lignes sans rôle ou avec un rôle inconnu. Corrigez la colonne C avec la liste déroulante du modèle, puis réimportez.</td></tr>
   <tr><td>« Ce nom ne correspond à aucun personnel importé »</td><td>Le nom (et l'e-mail s'il y en a un) doit être écrit exactement comme dans le fichier du personnel. Corrigez la saisie ou mettez le fichier à jour. Pour une nouvelle recrue absente du fichier, l'administrateur coche « Personne hors du fichier du personnel ».</td></tr>
-  <tr><td>L'application ne trouve pas le serveur</td><td>Vérifiez que le téléphone est sur le Wi-Fi du bureau et que l'adresse est exactement <span class="k">https://172.16.0.214</span>.</td></tr>
+  <tr><td>L'application ne trouve pas le serveur</td><td>Vérifiez que le téléphone est sur le Wi-Fi du bureau et que l'adresse, sous « Paramètres du serveur », est exactement <span class="k">https://172.16.0.214</span>.</td></tr>
   <tr><td>« Aucune zone d'affectation »</td><td>Le responsable affecte une zone (page « Affecter »), puis la personne revient sur l'accueil avec le réseau.</td></tr>
   <tr><td>Les listes de communes ou quartiers sont trop courtes</td><td>Elles sont limitées aux communes et quartiers confiés. Demandez au superviseur (web) ou au chef d'équipe (Mon équipe) d'en ajouter.</td></tr>
   <tr><td>Mot de passe oublié</td><td>L'administrateur (ou le responsable) le réinitialise : « Gérer les agents » → Gérer → Réinitialiser.</td></tr>
   <tr><td>Compte bloqué</td><td>Le chef d'équipe le débloque dans Mon équipe ; l'administrateur peut aussi réactiver le compte depuis le web.</td></tr>
   <tr><td>Une fiche reste « en attente »</td><td>Relancez l'envoi avec le réseau. Si elle est refusée, le message en donne la raison (compte sans zone, compte bloqué…).</td></tr>
   <tr><td>Envoi : « Serveur indisponible (erreur 502) »</td><td>Le serveur redémarre (mise à jour, une vingtaine de secondes) : réessayez une minute plus tard.</td></tr>
-  <tr><td>Envoi : « erreur 400 »</td><td>Le serveur a refusé une donnée de la fiche. Mettez l'application à jour (version 2.6) et renvoyez ; si l'erreur persiste, signalez-la à l'administrateur avec le nom de la fiche.</td></tr>
+  <tr><td>Envoi : « erreur 400 »</td><td>Le serveur a refusé une donnée de la fiche. Mettez l'application à jour (version 2.7) et renvoyez ; si l'erreur persiste, signalez-la à l'administrateur avec le nom de la fiche.</td></tr>
   <tr><td>Je ne peux plus modifier une fiche sur le téléphone</td><td>Elle a déjà été envoyée au serveur. Demandez la correction à l'administrateur (tableau de bord).</td></tr>
-  <tr><td>« Précision insuffisante » (au-delà de 5 m) : impossible d'enregistrer</td><td>Placez-vous à découvert, devant l'entrée de la parcelle, restez immobile quelques secondes et touchez « Relever à nouveau ». Évitez les murs hauts, les toits en tôle et les arbres. L'enregistrement se débloque dès que la précision passe à 5 m ou moins.</td></tr>
-  <tr><td>Précision entre 3 et 5 m</td><td>Accepté (« Enregistrer quand même »), mais relevez à nouveau si possible : le foyer sera signalé « GPS &gt; 3 m » au tableau de bord pour contrôle.</td></tr>
+  <tr><td>« Précision faible » (plus de 5 m)</td><td>L'enregistrement reste possible (« Enregistrer quand même »). Pour un meilleur relevé : placez-vous à découvert, devant l'entrée de la parcelle, restez immobile quelques secondes et touchez « Relever à nouveau ». Évitez les murs hauts, les toits en tôle et les arbres.</td></tr>
+  <tr><td>Foyer signalé « GPS &gt; 3 m »</td><td>L'agent a enregistré avec une précision au-delà de l'objectif de 3 m. Filtrez la liste avec « GPS &gt; 3 m » (voir 2.2), contrôlez la position sur la carte et, si besoin, faites refaire le relevé. Conseil à donner à l'agent : se placer à découvert, devant l'entrée de la parcelle, et attendre quelques secondes.</td></tr>
+  <tr><td>Plusieurs appartements à la même adresse</td><td>Un seul relevé GPS pour la parcelle : utilisez « Enregistrer et ajouter un autre foyer sur cette parcelle » (voir 3.4).</td></tr>
   <tr><td>Le lien avec le chef de foyer n'est pas dans la liste</td><td>Choisissez « Autre lien (à préciser) », en tête de liste, et tapez le lien dans le champ qui apparaît.</td></tr>
   <tr><td>Profil : « serveur en cours de redémarrage »</td><td>Le serveur est en cours de mise à jour : attendez une minute puis touchez Réessayer.</td></tr>
   <tr><td>Photo de profil refusée sur le web</td><td>Utilisez une image JPEG, PNG ou WebP de moins de 2 Mo (les photos HEIC d'iPhone ne s'affichent pas dans les navigateurs).</td></tr>
@@ -505,7 +519,7 @@
 <ol class="steps">
   <li>Créer ses chefs d'équipe et rattacher les agents à leur chef.</li>
   <li><strong>Affecter</strong> à chaque chef d'équipe ses zones, communes et quartiers, puis à chaque agent sa zone et ses quartiers.</li>
-  <li>Valider ou rejeter les fiches ; suivre l'historique de ses équipes.</li>
+  <li>Ouvrir la <strong>cloche</strong> : compléter (bouton Modifier), valider ou rejeter les foyers et fiches de repérage incomplets de son équipe ; suivre l'historique de ses équipes.</li>
 </ol>
 </div>
 <div class="avoid">
@@ -521,7 +535,7 @@
 <h2>Agent</h2>
 <ol class="steps">
   <li>Se connecter une fois au bureau (e-mail ou matricule) pour recevoir sa zone et ses quartiers.</li>
-  <li>Enregistrer les foyers sur le terrain, même sans réseau, avec une position GPS à 5 m au plus (3 m visés) ; vérifier chaque fiche avant l'envoi (plus modifiable ensuite).</li>
+  <li>Enregistrer les foyers sur le terrain, même sans réseau, avec une position GPS la plus précise possible (3 m visés) ; sur une parcelle à plusieurs foyers, un seul relevé GPS ; vérifier chaque fiche avant l'envoi (plus modifiable ensuite).</li>
   <li>Revenir au réseau du bureau pour <strong>Envoyer au serveur</strong> (mot de passe demandé).</li>
 </ol>
 </div>

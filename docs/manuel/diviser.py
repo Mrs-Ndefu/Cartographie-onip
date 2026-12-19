@@ -31,7 +31,7 @@ def cover(titre,sub,box,public):
   <h1>Cartographie ONIP<br>{titre}</h1>
   <div class="sub">{sub}</div>
   <div class="box">
-{box}    <div><strong>Version décrite :</strong> application 2.6 — décembre 2026</div>
+{box}    <div><strong>Version décrite :</strong> application 2.7 — décembre 2026</div>
   </div>
   <p style="margin-top:6mm;font-size:9.5pt"><strong>Pour qui :</strong> {public}</p>
   <p style="margin-top:6mm;color:#5b6673;font-size:8.5pt">Les captures d'écran de ce manuel ont été prises sur un environnement de test : les noms, zones et chiffres qui y figurent sont fictifs.</p>
@@ -54,12 +54,10 @@ p1_web = p1.replace('<h2>1.3 Adresses, comptes et matricules</h2>',
 assert p1_web!=p1
 faq_web = faq_table('3. Questions fréquentes et dépannage',[
   "La personne n'a pas", 'Matricule oublié', 'Import du fichier', '« Ce nom ne correspond', '« Aucune zone', 'Les listes de communes',
-  'Mot de passe oublié', 'Compte bloqué', 'Je ne peux plus modifier', 'Précision entre 3 et 5', 'Photo de profil', 'Alerte de sécurité', 'Une page web'])
+  'Mot de passe oublié', 'Compte bloqué', 'Je ne peux plus modifier', 'Foyer signalé', 'Photo de profil', 'Alerte de sécurité', 'Une page web'])
 faq_web = faq_web.replace('<td>Je ne peux plus modifier une fiche sur le téléphone</td><td>Elle a déjà été envoyée au serveur. Demandez la correction à l\'administrateur (tableau de bord).</td>',
-  '<td>Le terrain demande de corriger une fiche déjà envoyée</td><td>Une fiche envoyée ne se modifie plus sur le téléphone. L\'administrateur la corrige depuis le tableau de bord (fiche du foyer → Modifier, voir 2.3).</td>')
-faq_web = faq_web.replace('<td>Précision entre 3 et 5 m</td><td>Accepté (« Enregistrer quand même »), mais relevez à nouveau si possible : le foyer sera signalé « GPS &gt; 3 m » au tableau de bord pour contrôle.</td>',
-  '<td>Foyer signalé « GPS &gt; 3 m »</td><td>L\'agent a enregistré avec une précision entre 3 et 5 m (au-delà de 5 m, l\'application refuse l\'enregistrement). Filtrez la liste avec « GPS &gt; 3 m » (voir 2.2), contrôlez la position sur la carte et, si besoin, faites refaire le relevé. Conseil à donner à l\'agent : se placer à découvert, devant l\'entrée de la parcelle, et attendre quelques secondes avant de relever la position.</td>')
-assert 'Le terrain demande' in faq_web and 'Foyer signalé' in faq_web and 'quand même' not in faq_web, faq_web[-2500:]
+  '<td>Le terrain demande de corriger une fiche déjà envoyée</td><td>Une fiche envoyée ne se modifie plus sur le téléphone. L\'administrateur la corrige depuis le tableau de bord (fiche du foyer → Modifier, voir 2.3) ; le superviseur aussi, si elle est incomplète et vient de son équipe.</td>')
+assert 'Le terrain demande' in faq_web and 'Foyer signalé' in faq_web , faq_web[-2500:]
 backend = (cover("Manuel backend<br>Tableau de bord web",
                  "Administration, supervision et suivi<br>Adressage des foyers et repérage des sites",
                  BOX_WEB+BOX_LOGIN+BOX_APK,
@@ -94,7 +92,7 @@ p1_app += note + '''
 <table>
   <tr><th style="width:40%">Quoi</th><th>Adresse</th></tr>
   <tr><td>Page de téléchargement de l'application</td><td><span class="k">http://172.16.0.214:8000</span></td></tr>
-  <tr><td>Adresse du serveur à saisir dans l'application</td><td><span class="k">https://172.16.0.214</span></td></tr>
+  <tr><td>Adresse du serveur dans l'application (déjà réglée)</td><td><span class="k">https://172.16.0.214</span></td></tr>
 </table>
 <ul>
   <li><strong>Votre compte est créé par votre responsable</strong>, qui vous remet votre <strong>matricule ONIP</strong> (ex. <span class="k">ONIP-00012</span>) et un mot de passe. Changez ce mot de passe depuis votre profil.</li>
@@ -111,7 +109,7 @@ app_u = re.sub(r'voir 3\.(\d)', r'voir 2.\1', app_u)
 assert '<h2>3.' not in app_u and not re.search(r'voir [13-9]\.\d',app_u)
 faq_app = faq_table('3. Questions fréquentes et dépannage',[
   "L'application ne trouve", 'Matricule oublié', 'Mot de passe oublié', 'Compte bloqué', '« Aucune zone', 'Les listes de communes',
-  'Une fiche reste', 'Envoi : « Serveur', 'Envoi : « erreur 400', 'Je ne peux plus modifier', '« Précision insuffisante', 'Précision entre 3 et 5', 'Le lien avec le chef', 'Profil : «'])
+  'Une fiche reste', 'Envoi : « Serveur', 'Envoi : « erreur 400', 'Je ne peux plus modifier', '« Précision faible', 'Plusieurs appartements', 'Le lien avec le chef', 'Profil : «'])
 faq_app = (faq_app.replace('<td>Le responsable le retrouve dans « Gérer les agents » (sous le nom de la personne, ou par la recherche).</td>',
                            '<td>Il est affiché dans le Profil de l\'application. Sinon, demandez-le à votre chef d\'équipe ou à l\'administrateur.</td>')
                   .replace('<td>L\'administrateur (ou le responsable) le réinitialise : « Gérer les agents » → Gérer → Réinitialiser.</td>',
