@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Serveur ONIP en HTTPS (https://172.16.0.214), certificat émis par l'autorité interne du serveur
+  Serveur ONIP : https://adressage.onip.gouv.cd, certificat public (autorités du système).
+  Serveur du bureau (https://172.16.0.214, secours) : certificat émis par l'autorité interne du serveur
   (Caddy, "Caddy Local Authority", valable jusqu'en 2036) : sa racine est embarquée dans l'app
   (res/raw/onip_ca.crt) en plus des autorités du système. Si le serveur ou son volume caddy-data
   est recréé, la racine change : remplacer ce fichier et republier l'app.
