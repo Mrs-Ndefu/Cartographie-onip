@@ -23,6 +23,8 @@
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard/zones}" class="link-btn">Zones</a>
       <a th:if="${currentAgent != null and currentAgent.role.canViewSupervisorHistory()}"
          th:href="@{/dashboard/historique}" class="link-btn">Historique</a>
+      <!-- Rubrique Présences (notées par les chefs d'équipe depuis l'app mobile). -->
+      <a th:href="@{/dashboard/presences}" class="link-btn">Présences</a>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">

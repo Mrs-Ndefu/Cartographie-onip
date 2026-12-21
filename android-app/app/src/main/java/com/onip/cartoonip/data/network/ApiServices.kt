@@ -2,6 +2,7 @@ package com.onip.cartoonip.data.network
 
 import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
+import com.onip.cartoonip.data.model.AttendanceDay
 import com.onip.cartoonip.data.model.ChangePasswordRequest
 import com.onip.cartoonip.data.model.HouseholdSyncRequest
 import com.onip.cartoonip.data.model.LatestAppDto
@@ -20,6 +21,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface AuthApi {
     @POST("api/auth/login")
@@ -68,6 +70,13 @@ interface TeamApi {
 
     @PUT("api/team/{id}/active")
     suspend fun active(@Path("id") id: String, @Body request: ActiveRequest): AgentDto
+
+    // Présences du jour (date AAAA-MM-JJ ; aujourd'hui si absente).
+    @GET("api/team/attendance")
+    suspend fun attendance(@Query("date") date: String?): AttendanceDay
+
+    @PUT("api/team/attendance")
+    suspend fun markAttendance(@Body day: AttendanceDay): AttendanceDay
 }
 
 interface AppApi {

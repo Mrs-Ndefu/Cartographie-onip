@@ -3960,3 +3960,37 @@ a.zone-sites-count:hover {
 .hist-daily-cell.is-below { background: #fdf3e1; color: #7a4f00; }
 .hist-daily-obj { color: #5b6673; font-size: 0.8em; }
 .hist-daily-sup { vertical-align: top; font-weight: 600; }
+
+/* ---------- Présences des agents (presences.html, presence-detail.html) ---------- */
+.att-periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; padding: 0 24px 16px; }
+.att-period { background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.att-period-title { font-weight: 700; color: #1f2a37; }
+.att-period-sub { font-size: .8rem; color: #6b7685; }
+.att-period-rate { font-size: 1.7rem; font-weight: 800; color: #1d8a3e; line-height: 1.2; margin-top: 4px; }
+.att-period-meta { font-size: .8rem; color: #4b5563; }
+.att-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.att-chef-select { width: auto; min-width: 200px; }
+.att-matricule { display: block; font-size: .78rem; }
+.att-days { display: block; font-size: .78rem; color: #6b7685; margin-top: 2px; }
+.att-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.att-badge-lg { font-size: .95rem; padding: 4px 14px; }
+.att-present { background: #e5f4ea; color: #1d6b34; border-color: #bfe3cb; }
+.att-retard { background: #fdf3dc; color: #8a5d05; border-color: #f2dba3; }
+.att-absent { background: #fbe4e4; color: #a12a2a; border-color: #f1c2c2; }
+.att-excuse { background: #e6eefb; color: #2d4f8f; border-color: #c5d6f3; }
+.att-none { background: #f3f4f6; color: #6b7280; border-color: #e5e7eb; }
+.att-inactive { background: #f3f4f6; color: #6b7280; border-color: #d1d5db; margin-left: 6px; }
+.att-identity { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; }
+.att-identity h2 { margin: 0 0 4px; }
+.att-today { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.att-note { font-size: .82rem; color: #4b5563; max-width: 320px; text-align: right; }
+.att-month-nav { display: flex; gap: 8px; }
+.att-calendar { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding: 14px 18px 18px; }
+.att-day { border-radius: 10px; padding: 8px 10px; border: 1px solid transparent; display: flex; flex-direction: column; gap: 2px; }
+.att-day.is-weekend { opacity: .7; }
+.att-day-label { font-size: .78rem; font-weight: 600; }
+.att-day-status { font-size: .74rem; }
+.att-table td { vertical-align: middle; }
+.att-period-rate.is-mid { color: #c98a12; }
+.att-period-rate.is-low { color: #c0392b; }
+.att-period-rate.is-none { color: #9ca3af; }

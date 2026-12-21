@@ -111,6 +111,19 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
     // Après l'enregistrement d'un foyer, le formulaire vidé repart du début (coordonnées GPS).
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+
+    // Fiche incomplète : rien n'est enregistré, les champs manquants s'affichent en rouge et on
+    // remonte en haut du formulaire pour les corriger.
+    fun askSave() {
+        if (uiState.canSubmit) {
+            showSaveConfirm = true
+        } else {
+            viewModel.revealErrors()
+            Toast.makeText(context, "Foyer non enregistré : complétez les champs en rouge.", Toast.LENGTH_LONG).show()
+            scope.launch { listState.animateScrollToItem(0) }
+        }
+    }
+
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(editId) {
@@ -199,7 +212,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                         )
                     } else if ((uiState.locationPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
                         Text(
-                            "Précision faible (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : le foyer peut être placé sur une autre parcelle. Vous pouvez enregistrer, mais si possible placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et relevez à nouveau.",
+                            "Précision insuffisante (plus de ${GPS_MAX_PRECISION_METERS.toInt()} m) : le foyer ne peut pas être enregistré. La précision doit être entre 2 et ${GPS_MAX_PRECISION_METERS.toInt()} m. Placez-vous à découvert, devant l'entrée de la parcelle, restez immobile et relevez à nouveau.",
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -209,6 +222,9 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    }
+                    if (uiState.showErrors && !uiState.hasLocation && !uiState.gpsLoading) {
+                        Text("Relevé GPS obligatoire : appuyez sur « Localiser ».", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     if (uiState.gpsLoading) {
                         Text(uiState.gpsProgress ?: "Recherche des satellites…", style = MaterialTheme.typography.bodySmall)
@@ -261,6 +277,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             onVilleChange = viewModel::onVilleChange,
                             onCommuneChange = viewModel::onCommuneChange,
                             zone = agentZone,
+                            showErrors = uiState.showErrors,
                         )
                     }
                     if (parcelle == null || parcelle.quartierManquant) {
@@ -270,6 +287,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             value = uiState.quartier,
                             onValueChange = viewModel::onQuartierChange,
                             allowed = agentZone?.quartiers.orEmpty(),
+                            error = if (uiState.showErrors && uiState.quartierManquant) "Quartier obligatoire." else null,
                         )
                     }
                     val showRue = parcelle == null || parcelle.rueManquante
@@ -319,8 +337,14 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             value = uiState.declaredMembersText,
                             onValueChange = viewModel::onDeclaredMembersChange,
                             label = { Text("Nombre de membres*") },
-                            supportingText = { Text("1 = le chef vit seul ; 5 = le chef + jusqu'à 4 membres à ajouter.") },
-                            isError = uiState.declaredMembersText.isNotBlank() && uiState.declaredMembers == null,
+                            supportingText = {
+                                if (uiState.showErrors && uiState.declaredMembers == null) {
+                                    Text("Nombre de membres obligatoire (au moins 1).", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Text("1 = le chef vit seul ; 5 = le chef + jusqu'à 4 membres à ajouter.")
+                                }
+                            },
+                            isError = (uiState.declaredMembersText.isNotBlank() || uiState.showErrors) && uiState.declaredMembers == null,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
@@ -334,6 +358,10 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                     OutlinedTextField(
                         value = uiState.chefNom, onValueChange = viewModel::onChefNomChange,
                         label = { Text("Nom*") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                        isError = uiState.showErrors && uiState.chefNom.isBlank(),
+                        supportingText = if (uiState.showErrors && uiState.chefNom.isBlank()) {
+                            { Text("Nom du chef de foyer obligatoire.", color = MaterialTheme.colorScheme.error) }
+                        } else null,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     )
                     OutlinedTextField(
@@ -353,10 +381,13 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                         // laisser là où l'utilisateur tape.
                         value = TextFieldValue(uiState.chefDateNaissance, TextRange(uiState.chefDateNaissance.length)),
                         onValueChange = { viewModel.onChefDateNaissanceChange(it.text) },
-                        label = { Text("Date de naissance (JJ-MM-AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                        label = { Text("Date de naissance (JJ-MM-AAAA)*") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                        isError = dateErrorShown(uiState.chefDateNaissance, uiState.showErrors) != null,
+                        supportingText = dateErrorShown(uiState.chefDateNaissance, uiState.showErrors)?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     )
                     SexeSelector(value = uiState.chefSexe, onChange = viewModel::onChefSexeChange)
+                    if (uiState.showErrors && uiState.chefSexeManquant) FieldError("Sexe obligatoire : cochez Masculin ou Féminin.")
                 }
             }
 
@@ -375,6 +406,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                     onDateNaissanceChange = viewModel::onMemberDateNaissanceChange,
                     onSexeChange = viewModel::onMemberSexeChange,
                     onRelationChange = viewModel::onMemberRelationChange,
+                    showErrors = uiState.showErrors,
                 )
             }
 
@@ -457,13 +489,13 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                     Text(
                         "Pour enregistrer, renseignez : ${uiState.missingForSubmit.joinToString(", ")}.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (uiState.showErrors) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 Button(
-                    onClick = { autreFoyer = false; showSaveConfirm = true },
-                    enabled = uiState.canSubmit && !uiState.isSaving,
+                    onClick = { autreFoyer = false; askSave() },
+                    enabled = !uiState.isSaving && !uiState.dejaEnregistre,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (uiState.isSaving) {
@@ -475,8 +507,8 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                 // Toujours visible : plusieurs foyers (appartements, annexes) sur la même parcelle.
                 if (!uiState.isEditing) {
                     OutlinedButton(
-                        onClick = { autreFoyer = true; showSaveConfirm = true },
-                        enabled = uiState.canSubmit && !uiState.isSaving,
+                        onClick = { autreFoyer = true; askSave() },
+                        enabled = !uiState.isSaving && !uiState.dejaEnregistre,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) { Text("Enregistrer et ajouter un autre foyer sur cette parcelle") }
                     Text(
@@ -575,6 +607,8 @@ private fun VilleCommuneFields(
     onVilleChange: (String) -> Unit,
     onCommuneChange: (String) -> Unit,
     zone: AgentZone? = null,
+    // Après un appui sur « Enregistrer » : champ vide = cadre et message rouges.
+    showErrors: Boolean = false,
 ) {
     // Agent affecté à une zone : province, ville et communes limitées à celle-ci (pas de "Autre"
     // de secours, le choix n'est pas censé sortir de la zone). Agent sans zone (compte de test,
@@ -595,7 +629,7 @@ private fun VilleCommuneFields(
             value = provinceOptions.firstOrNull { it.equals(province, ignoreCase = true) } ?: province,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Province/Région*") },
+            label = { Text("Province/Région*") }, isError = showErrors && province.isBlank(), supportingText = if (showErrors && province.isBlank()) { { Text("Province obligatoire.", color = MaterialTheme.colorScheme.error) } } else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = provinceExpanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
@@ -625,7 +659,7 @@ private fun VilleCommuneFields(
             value = if (villeOther) "Autre (saisie libre)" else ville,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Ville/Territoire*") },
+            label = { Text("Ville/Territoire*") }, isError = showErrors && ville.isBlank(), supportingText = if (showErrors && ville.isBlank()) { { Text("Ville obligatoire.", color = MaterialTheme.colorScheme.error) } } else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = villeExpanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
@@ -651,7 +685,7 @@ private fun VilleCommuneFields(
     if (villeOther) {
         OutlinedTextField(
             value = ville, onValueChange = { onVilleChange(it.uppercase()) },
-            label = { Text("Ville/Territoire*") }, singleLine = true,
+            label = { Text("Ville/Territoire*") }, isError = showErrors && ville.isBlank(), supportingText = if (showErrors && ville.isBlank()) { { Text("Ville obligatoire.", color = MaterialTheme.colorScheme.error) } } else null, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
     }
@@ -661,7 +695,7 @@ private fun VilleCommuneFields(
     if (communeOptions.isEmpty()) {
         OutlinedTextField(
             value = commune, onValueChange = { onCommuneChange(it.uppercase()) },
-            label = { Text("Commune/Secteur/Chefferie*") }, singleLine = true,
+            label = { Text("Commune/Secteur/Chefferie*") }, isError = showErrors && commune.isBlank(), supportingText = if (showErrors && commune.isBlank()) { { Text("Commune obligatoire.", color = MaterialTheme.colorScheme.error) } } else null, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
         return
@@ -675,7 +709,7 @@ private fun VilleCommuneFields(
             value = if (communeOther) "Autre (saisie libre)" else commune,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Commune/Secteur/Chefferie*") },
+            label = { Text("Commune/Secteur/Chefferie*") }, isError = showErrors && commune.isBlank(), supportingText = if (showErrors && commune.isBlank()) { { Text("Commune obligatoire.", color = MaterialTheme.colorScheme.error) } } else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = communeExpanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
@@ -699,7 +733,7 @@ private fun VilleCommuneFields(
     if (communeOther) {
         OutlinedTextField(
             value = commune, onValueChange = { onCommuneChange(it.uppercase()) },
-            label = { Text("Commune/Secteur/Chefferie*") }, singleLine = true,
+            label = { Text("Commune/Secteur/Chefferie*") }, isError = showErrors && commune.isBlank(), supportingText = if (showErrors && commune.isBlank()) { { Text("Commune obligatoire.", color = MaterialTheme.colorScheme.error) } } else null, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
     }
@@ -780,6 +814,7 @@ private fun MembersSection(
     onDateNaissanceChange: (String, String) -> Unit,
     onSexeChange: (String, String) -> Unit,
     onRelationChange: (String, String) -> Unit,
+    showErrors: Boolean = false,
 ) {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors()) {
         Column(Modifier.padding(16.dp)) {
@@ -828,10 +863,14 @@ private fun MembersSection(
                             OutlinedTextField(
                                 value = TextFieldValue(member.dateNaissance, TextRange(member.dateNaissance.length)),
                                 onValueChange = { onDateNaissanceChange(member.key, it.text) },
-                                label = { Text("Date de naissance (JJ-MM-AAAA)") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                                label = { Text("Date de naissance (JJ-MM-AAAA)*") }, singleLine = true, keyboardOptions = dateKeyboardOptions,
+                                isError = member.filled && dateErrorShown(member.dateNaissance, showErrors) != null,
+                                supportingText = (if (member.filled) dateErrorShown(member.dateNaissance, showErrors) else null)
+                                    ?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                             )
                             SexeSelector(value = member.sexe, onChange = { onSexeChange(member.key, it) })
+                            if (showErrors && member.sexeManquant) FieldError("Sexe obligatoire : cochez Masculin ou Féminin.")
                             RelationDropdown(value = member.relation, onChange = { onRelationChange(member.key, it) })
                         }
                         IconButton(onClick = { onRemove(member.key) }) {
@@ -981,3 +1020,18 @@ private fun StepCard(number: Int, title: String, content: @Composable ColumnScop
         }
     }
 }
+
+/** Texte rouge sous un champ obligatoire non renseigné. */
+@Composable
+private fun FieldError(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+    )
+}
+
+/** Erreur de date à afficher : dès que la date est entière (10 caractères), ou après « Enregistrer ». */
+private fun dateErrorShown(text: String, showErrors: Boolean): String? =
+    if (showErrors || text.length >= 10) birthDateError(text) else null

@@ -1,5 +1,7 @@
 package com.onip.facm01.agent;
 
+import com.onip.facm01.attendance.AttendanceRepository;
+
 import com.onip.facm01.household.HouseholdRepository;
 import com.onip.facm01.site.SiteRepository;
 import com.onip.facm01.zone.Zone;
@@ -28,6 +30,7 @@ public class AgentService {
     private final StaffMemberRepository staffMemberRepository;
     private final HouseholdRepository householdRepository;
     private final SiteRepository siteRepository;
+    private final AttendanceRepository attendanceRepository;
     private final PasswordEncoder passwordEncoder;
 
     public AgentService(
@@ -35,11 +38,13 @@ public class AgentService {
             StaffMemberRepository staffMemberRepository,
             HouseholdRepository householdRepository,
             SiteRepository siteRepository,
+            AttendanceRepository attendanceRepository,
             PasswordEncoder passwordEncoder) {
         this.agentRepository = agentRepository;
         this.staffMemberRepository = staffMemberRepository;
         this.householdRepository = householdRepository;
         this.siteRepository = siteRepository;
+        this.attendanceRepository = attendanceRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -494,6 +499,10 @@ public class AgentService {
         if (siteRepository.existsByAgent_Id(id)) {
             throw new IllegalArgumentException(
                     "Impossible de supprimer : ce compte a des fiches de repérage de site. Désactivez-le plutôt.");
+        }
+        if (attendanceRepository.existsByAgent_Id(id)) {
+            throw new IllegalArgumentException(
+                    "Impossible de supprimer : ce compte a des présences enregistrées. Désactivez-le plutôt.");
         }
         if (agentRepository.existsBySuperviseur_Id(id)) {
             throw new IllegalArgumentException(

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
 import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
 import com.onip.cartoonip.data.RelationOptions
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.UUID
 
 // Liste fixe des liens avec le chef de foyer (mêmes options que l'app React,
@@ -33,7 +37,12 @@ data class MemberInput(
     val dateNaissance: String = "",
     val sexe: String? = null,
     val relation: String = "",
-)
+) {
+    // Seules les fiches où un nom est saisi sont enregistrées : ce sont elles qui doivent être complètes.
+    val filled get() = nom.isNotBlank() || postnom.isNotBlank() || prenom.isNotBlank()
+    val sexeManquant get() = filled && sexe == null
+    val dateInvalide get() = filled && !isValidBirthDate(dateNaissance)
+}
 
 /**
  * Parcelle dont le foyer en cours reprend le GPS et l'adresse (un seul relevé par parcelle). Ces
@@ -93,6 +102,9 @@ data class CaptureUiState(
     val parcelleId: String? = null,
     // Même chef au même emplacement de la même parcelle : ce foyer est déjà sur l'appareil.
     val dejaEnregistre: Boolean = false,
+    // Passe à true quand l'agent appuie sur « Enregistrer » avec des champs manquants : les
+    // messages rouges s'affichent alors sous chacun de ces champs.
+    val showErrors: Boolean = false,
 ) {
     // À partir du deuxième foyer, il faut pouvoir distinguer les logements de la parcelle.
     val emplacementManquant get() = parcelleId != null && appartement.isBlank() && etage.isBlank()
@@ -103,6 +115,15 @@ data class CaptureUiState(
     // Le code étant dérivé du GPS + chef + adresse (cf. CodeGenerator), le GPS est désormais une
     // condition de génération, pas seulement de soumission.
     val canGenerateCode get() = hasLocation && chefFilled && addressFilled
+
+    // Précision GPS exigée : 5 m au plus. Au-delà, on n'enregistre pas (sauf foyer suivant d'une
+    // parcelle : la position, reprise du premier foyer, ne peut plus être relevée ici).
+    val gpsTropImprecis get() = parcelle == null && hasLocation && (locationPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS
+    // Quartier obligatoire, sauf s'il est repris d'une parcelle qui l'a déjà.
+    val quartierManquant get() = quartier.isBlank() && (parcelle == null || parcelle.quartierManquant)
+    val chefSexeManquant get() = chefSexe == null
+    val chefDateInvalide get() = !isValidBirthDate(chefDateNaissance)
+    val membresIncomplets get() = members.any { it.sexeManquant || it.dateInvalide }
     val hasPhoto get() = photoPaths.isNotEmpty()
     val canAddPhoto get() = photoPaths.size < MAX_HOUSEHOLD_PHOTOS
 
@@ -125,17 +146,23 @@ data class CaptureUiState(
     // Une précision GPS faible ne bloque pas l'enregistrement : l'agent est averti et confirme
     // (cf. gpsWarning), et le foyer est signalé à contrôler sur le tableau de bord.
     val canSubmit get() = canGenerateCode && generatedCode != null && hasLocation && membersConsistent &&
-        !emplacementManquant && !dejaEnregistre
+        !emplacementManquant && !dejaEnregistre && !gpsTropImprecis && !quartierManquant &&
+        !chefSexeManquant && !chefDateInvalide && !membresIncomplets
 
     // Ce qui bloque encore l'enregistrement, pour l'indiquer à l'agent sous le bouton grisé.
     val missingForSubmit: List<String>
         get() = buildList {
             if (!hasLocation) add("le GPS")
+            if (gpsTropImprecis) add("un relevé GPS de ${GPS_MAX_PRECISION_METERS.toInt()} m ou moins")
             if (province.isBlank()) add("la province")
             if (ville.isBlank()) add("la ville")
             if (commune.isBlank()) add("la commune")
+            if (quartierManquant) add("le quartier")
             if (emplacementManquant) add("l'appartement ou l'étage (ou une précision : annexe, fond de cour…)")
             if (chefNom.isBlank()) add("le nom du chef de foyer")
+            if (chefDateInvalide) add("la date de naissance du chef de foyer")
+            if (chefSexeManquant) add("le sexe du chef de foyer")
+            if (membresIncomplets) add("la date de naissance et le sexe de chaque membre saisi")
             val declared = declaredMembers
             when {
                 declared == null -> add("le nombre de membres (chef compris, au moins 1)")
@@ -436,6 +463,9 @@ class CaptureViewModel : ViewModel() {
 
     fun removePhoto(path: String) = update { copy(photoPaths = photoPaths.filterNot { it == path }) }
 
+    /** Appui sur « Enregistrer » alors que des champs manquent : affiche les messages en rouge. */
+    fun revealErrors() = update { copy(showErrors = true) }
+
     fun submit(onDone: (CapturedHousehold) -> Unit) {
         val state = _uiState.value
         if (!state.canSubmit) return
@@ -528,6 +558,22 @@ class CaptureViewModel : ViewModel() {
     fun resetForm() {
         _uiState.value = CaptureUiState()
     }
+}
+
+private val BIRTH_DATE = DateTimeFormatter.ofPattern("dd-MM-uuuu").withResolverStyle(ResolverStyle.STRICT)
+
+/** Date de naissance JJ-MM-AAAA complète, réelle, pas dans le futur ni avant 1900. */
+fun isValidBirthDate(text: String): Boolean {
+    val date = runCatching { LocalDate.parse(text.trim(), BIRTH_DATE) }.getOrNull() ?: return false
+    return !date.isAfter(LocalDate.now()) && date.year >= 1900
+}
+
+/** Message rouge sous le champ date (null = rien à signaler). */
+fun birthDateError(text: String): String? = when {
+    text.isBlank() -> "Date de naissance obligatoire."
+    isValidBirthDate(text) -> null
+    text.length < 10 -> "Date incomplète : JJ-MM-AAAA."
+    else -> "Date impossible ou dans le futur."
 }
 
 /** Formate une saisie de chiffres en JJ-MM-AAAA au fil de la frappe (ajoute les "-" tout seul).

@@ -125,6 +125,9 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        // Présences des agents (lecture seule, périmètre filtré par AttendanceService).
+                        .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         // Suppression définitive : super admin principal seul (contrôlé dans PurgeController).

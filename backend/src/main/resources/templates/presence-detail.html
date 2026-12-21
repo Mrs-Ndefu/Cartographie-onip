@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="'Présences — ' + ${d.agent().fullName}">Présences d'un agent</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+</head>
+<body>
+  <!-- Fiche de présence d'un agent : aujourd'hui, semaine, mois, année, calendrier du mois et
+       récapitulatif de l'année. Lecture seule ; les présences sont notées par le chef d'équipe. -->
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1>Adressage de Foyers — Fiche de présence</h1>
+    <nav class="topbar-nav">
+      <a th:href="@{/dashboard/presences}" class="link-btn">← Présences</a>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+
+  <section class="table-section">
+    <div class="table-card att-identity">
+      <div>
+        <h2 th:text="${d.agent().fullName}">Nom de l'agent</h2>
+        <span class="table-card-count">
+          <th:block th:if="${d.agent().matricule != null}" th:text="'Matricule ' + ${d.agent().matricule} + ' · '"></th:block>
+          <th:block th:text="'Chef d’équipe : ' + (${d.chef().isEmpty()} ? 'aucun' : ${d.chef()})">Chef</th:block>
+          <th:block th:if="${d.agent().zone != null}" th:text="' · Zone ' + ${d.agent().zone.code}"></th:block>
+        </span>
+        <span class="att-badge att-inactive" th:unless="${d.agent().active}">Compte bloqué</span>
+      </div>
+      <div class="att-today">
+        <span class="att-period-title">Aujourd'hui</span>
+        <span th:if="${d.today() != null}" class="att-badge att-badge-lg" th:classappend="${d.today().status.css()}"
+              th:text="${d.today().status.label()}">Présent</span>
+        <span th:if="${d.today() != null and d.today().note != null}" class="att-note" th:text="${d.today().note}">note</span>
+        <span th:if="${d.today() == null}" class="agent-muted">Pas encore noté</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="att-periods" aria-label="Taux de présence par période">
+    <div th:replace="~{presences :: period('Cette semaine', ${d.periods().weekLabel()}, ${d.week()})}"></div>
+    <div th:replace="~{presences :: period('Ce mois-ci', ${d.periods().monthLabel()}, ${d.month()})}"></div>
+    <div th:replace="~{presences :: period('Cette année', ${d.periods().yearLabel()}, ${d.year()})}"></div>
+  </section>
+
+  <section class="table-section">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h2 th:text="'Calendrier — ' + ${d.shownLabel()}">Calendrier</h2>
+          <span class="table-card-count">
+            <span class="att-badge att-present">Présent</span>
+            <span class="att-badge att-retard">En retard</span>
+            <span class="att-badge att-absent">Absent</span>
+            <span class="att-badge att-excuse">Absence justifiée</span>
+            <span class="att-badge att-none">Non noté</span>
+          </span>
+        </div>
+        <div class="att-month-nav">
+          <a class="btn btn-sm btn-outline-secondary"
+             th:href="@{/dashboard/presences/{id}(id=${d.agent().id}, mois=${prevMonth})}">← Mois précédent</a>
+          <a th:if="${nextMonth != null}" class="btn btn-sm btn-outline-secondary"
+             th:href="@{/dashboard/presences/{id}(id=${d.agent().id}, mois=${nextMonth})}">Mois suivant →</a>
+        </div>
+      </div>
+      <div class="att-calendar">
+        <div th:each="day : ${d.days()}" class="att-day"
+             th:classappend="${day.entry() != null ? day.entry().status.css() : 'att-none'} + (${day.weekend()} ? ' is-weekend' : '')"
+             th:title="${day.entry() != null ? day.entry().status.label() + (day.entry().note != null ? ' — ' + day.entry().note : '') + ' (noté par ' + day.entry().markedByName + ')' : 'Non noté'}">
+          <span class="att-day-label" th:text="${day.label()}">Lun 1</span>
+          <span class="att-day-status" th:text="${day.entry() != null ? day.entry().status.label() : '—'}">Présent</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="table-section">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h2 th:text="'Récapitulatif ' + ${d.periods().today().year}">Récapitulatif</h2>
+          <span class="table-card-count">Par mois : jours de présence, retards, absences et absences justifiées.</span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="hist-perf-table att-table">
+          <thead>
+            <tr>
+              <th>Mois</th>
+              <th class="num">Présent</th>
+              <th class="num">En retard</th>
+              <th class="num">Absent</th>
+              <th class="num">Justifiée</th>
+              <th>Taux de présence</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="m : ${d.months()}">
+              <td><a class="hist-member" th:href="@{/dashboard/presences/{id}(id=${d.agent().id}, mois=${m.month()})}" th:text="${m.label()}">Mois</a></td>
+              <td class="num" th:text="${m.stats().present()}">0</td>
+              <td class="num" th:text="${m.stats().retard()}">0</td>
+              <td class="num" th:text="${m.stats().absent()}">0</td>
+              <td class="num" th:text="${m.stats().excuse()}">0</td>
+              <td>
+                <div class="hist-rate" th:if="${m.stats().taux() != null}">
+                  <span class="hist-rate-bar"><span th:style="'width:' + ${m.stats().taux()} + '%'"></span></span>
+                  <span class="hist-rate-value" th:text="${m.stats().taux()} + ' %'">0 %</span>
+                </div>
+                <span th:if="${m.stats().taux() == null}" class="agent-muted">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="table-section" th:if="${!d.recent().isEmpty()}">
+    <div class="table-card">
+      <div class="table-card-header">
+        <div>
+          <h2>Retards, absences et remarques de l'année</h2>
+          <span class="table-card-count">Les 30 plus récents.</span>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="hist-perf-table att-table">
+          <thead>
+            <tr><th>Date</th><th>Statut</th><th>Remarque</th><th>Noté par</th></tr>
+          </thead>
+          <tbody>
+            <tr th:each="a : ${d.recent()}">
+              <td th:text="${#temporals.format(a.jour, 'dd/MM/yyyy')}">01/01/2026</td>
+              <td><span class="att-badge" th:classappend="${a.status.css()}" th:text="${a.status.label()}">Absent</span></td>
+              <td th:text="${a.note != null ? a.note : '—'}">-</td>
+              <td th:text="${a.markedByName}">Chef</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

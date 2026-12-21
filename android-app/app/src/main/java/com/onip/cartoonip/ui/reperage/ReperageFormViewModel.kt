@@ -7,6 +7,7 @@ import java.time.format.ResolverStyle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.GPS_MAX_PRECISION_METERS
 import com.onip.cartoonip.data.GpsWarmup
 import com.onip.cartoonip.data.LocationHelper
 import com.onip.cartoonip.data.QSection
@@ -210,6 +211,14 @@ class ReperageFormViewModel : ViewModel() {
 
     fun save(onDone: () -> Unit) {
         val state = _uiState.value
+        // Précision exigée : 5 m au plus (position facultative pour un site, mais vérifiée si relevée).
+        if ((state.gpsPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS) {
+            update {
+                copy(saveError = "Site non enregistré : précision GPS supérieure à ${GPS_MAX_PRECISION_METERS.toInt()} m. " +
+                    "Relevez à nouveau la position (entre 2 et ${GPS_MAX_PRECISION_METERS.toInt()} m).")
+            }
+            return
+        }
         update { copy(saving = true, saveError = null) }
         viewModelScope.launch {
             val now = Instant.now().toString()

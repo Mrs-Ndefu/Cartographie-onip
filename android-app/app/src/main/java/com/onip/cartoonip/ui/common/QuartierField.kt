@@ -6,6 +6,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,8 @@ fun QuartierField(
     // Quartiers de la zone de l'agent : s'ils sont renseignés, seuls ceux-là sont proposés (ceux
     // de la commune choisie s'il y en a, sinon tous), sans saisie libre.
     allowed: List<String> = emptyList(),
+    // Message rouge sous le champ (quartier obligatoire non renseigné) ; null = rien.
+    error: String? = null,
 ) {
     val restricted = allowed.isNotEmpty()
     val options = remember(ville, commune, allowed) {
@@ -51,6 +54,8 @@ fun QuartierField(
         OutlinedTextField(
             value = value, onValueChange = { onValueChange(it.uppercase()) },
             label = { Text("Quartier/Groupement") }, singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
             modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
         return
@@ -65,8 +70,10 @@ fun QuartierField(
             onValueChange = {},
             readOnly = true,
             label = { Text("Quartier/Groupement") },
+            isError = error != null && !other,
             supportingText = {
-                Text(if (restricted) "${options.size} quartier(s) de votre zone" else "${options.size} quartier(s) dans cette commune")
+                if (error != null && !other) Text(error, color = MaterialTheme.colorScheme.error)
+                else Text(if (restricted) "${options.size} quartier(s) de votre zone" else "${options.size} quartier(s) dans cette commune")
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -92,6 +99,8 @@ fun QuartierField(
         OutlinedTextField(
             value = value, onValueChange = { onValueChange(it.uppercase()) },
             label = { Text("Quartier/Groupement") }, singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
         )
     }

@@ -32,6 +32,8 @@
            reste accessible seulement par son profil). -->
       <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
          th:href="@{/dashboard/historique/superviseurs}" class="link-btn">Performances</a>
+      <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
+         th:href="@{/dashboard/presences}" class="link-btn">Présences</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
              th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">

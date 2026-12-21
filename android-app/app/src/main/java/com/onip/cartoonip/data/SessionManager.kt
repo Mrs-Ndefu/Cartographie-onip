@@ -91,6 +91,12 @@ class SessionManager(context: Context) {
         get() = prefs.getString(KEY_TEAM_OPS, null)
         set(value) = prefs.edit().putString(KEY_TEAM_OPS, value).apply()
 
+    // Présences notées hors connexion par le chef d'équipe (JSON de List<AttendanceDay>, une par
+    // jour), envoyées dès que le réseau revient (cf. AppContainer.flushAttendance).
+    var attendanceOpsJson: String?
+        get() = prefs.getString(KEY_ATTENDANCE_OPS, null)
+        set(value) = prefs.edit().putString(KEY_ATTENDANCE_OPS, value).apply()
+
     var teamUpdatedAt: Long
         get() = prefs.getLong(KEY_TEAM_UPDATED_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_TEAM_UPDATED_AT, value).apply()
@@ -180,7 +186,7 @@ class SessionManager(context: Context) {
             .remove(KEY_USERNAME).remove(KEY_FULL_NAME)
             .remove(KEY_ZONE_CODE).remove(KEY_ZONE_PLACE)
             .remove(KEY_ZONE_PROVINCE).remove(KEY_ZONE_VILLE).remove(KEY_ZONE_COMMUNES).remove(KEY_ZONE_QUARTIERS).remove(KEY_ZONES)
-            .remove(KEY_ROLE).remove(KEY_ZONE_SITES).remove(KEY_TEAM).remove(KEY_TEAM_UPDATED_AT).remove(KEY_TEAM_OPS)
+            .remove(KEY_ROLE).remove(KEY_ZONE_SITES).remove(KEY_TEAM).remove(KEY_TEAM_UPDATED_AT).remove(KEY_TEAM_OPS).remove(KEY_ATTENDANCE_OPS)
             .apply()
         _session.value = null
     }
@@ -215,6 +221,7 @@ class SessionManager(context: Context) {
         private const val KEY_TEAM = "team"
         private const val KEY_TEAM_UPDATED_AT = "team_updated_at"
         private const val KEY_TEAM_OPS = "team_ops"
+        private const val KEY_ATTENDANCE_OPS = "attendance_ops"
         private const val ZONE_COMMUNES_SEPARATOR = "|||"
         private const val KEY_TOKEN = "token"
         private const val KEY_AGENT_ID = "agent_id"

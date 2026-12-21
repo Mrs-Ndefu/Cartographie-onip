@@ -3,6 +3,7 @@ package com.onip.cartoonip.data
 import android.content.Context
 import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
+import com.onip.cartoonip.data.model.AttendanceDay
 import com.onip.cartoonip.data.model.TeamOp
 import com.onip.cartoonip.data.model.TerritoryRequest
 import com.onip.cartoonip.data.model.AgentZone
@@ -110,11 +111,49 @@ object AppContainer {
     /** Recharge l'équipe depuis le serveur (après envoi des changements en attente) et la garde
      *  sur l'appareil ; sans réseau, garde l'ancienne. */
     suspend fun refreshTeamCache(): List<AgentDto>? {
+        flushAttendance()
         flushTeamOps()
         if (pendingTeamOps().isNotEmpty()) return null
         val agents = runCatching { api().team.list() }.getOrNull() ?: return null
         saveTeam(agents)
         return agents
+    }
+
+    /** Présences notées hors connexion, en attente d'envoi (une par jour). */
+    fun pendingAttendance(): List<AttendanceDay> {
+        val json = sessionManager.attendanceOpsJson ?: return emptyList()
+        return runCatching {
+            Gson().fromJson<List<AttendanceDay>>(json, object : TypeToken<List<AttendanceDay>>() {}.type)
+        }.getOrNull().orEmpty()
+    }
+
+    /** Garde les présences d'un jour à envoyer plus tard (remplace celles déjà gardées pour ce jour). */
+    fun queueAttendance(day: AttendanceDay) {
+        val days = pendingAttendance().filterNot { it.date == day.date } + day
+        sessionManager.attendanceOpsJson = Gson().toJson(days)
+    }
+
+    /**
+     * Envoie les présences notées hors connexion. S'arrête au premier problème de réseau ; un jour
+     * refusé par le serveur (trop ancien, agent changé d'équipe…) est abandonné et son message renvoyé.
+     */
+    suspend fun flushAttendance(): List<String> {
+        val refused = mutableListOf<String>()
+        var remaining = pendingAttendance()
+        while (remaining.isNotEmpty()) {
+            val day = remaining.first()
+            try {
+                api().team.markAttendance(day)
+            } catch (e: java.io.IOException) {
+                break
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() == 401) break
+                refused += "Présences du ${day.date} refusées par le serveur (erreur ${e.code()})."
+            }
+            remaining = remaining.drop(1)
+            sessionManager.attendanceOpsJson = Gson().toJson(remaining)
+        }
+        return refused
     }
 
     fun pendingTeamOps(): List<TeamOp> {
