@@ -3,6 +3,7 @@ package com.onip.cartoonip.ui.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.onip.cartoonip.data.AppContainer
+import com.onip.cartoonip.data.SessionManager
 import com.onip.cartoonip.data.model.LoginRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +45,7 @@ class LoginViewModel : ViewModel() {
 
     fun login(onSuccess: () -> Unit) {
         val state = _uiState.value
-        val baseUrl = normalizeUrl(state.baseUrl)
+        val baseUrl = if (SessionManager.SERVER_EDITABLE) normalizeUrl(state.baseUrl) else SessionManager.DEFAULT_BASE_URL
         if (baseUrl.isBlank() || state.username.isBlank() || state.password.isBlank()) {
             _uiState.value = state.copy(error = "Adresse du serveur, identifiant et mot de passe sont requis.")
             return

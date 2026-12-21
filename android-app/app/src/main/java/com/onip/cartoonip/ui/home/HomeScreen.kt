@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -189,22 +188,12 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
             if (role == "CHEF_EQUIPE") {
                 HomeActionCard(
                     title = "Mon équipe",
-                    subtitle = "Confier des quartiers à vos agents, bloquer un agent",
+                    subtitle = "Présences du jour, quartiers confiés, blocage d'un agent",
                     count = 0,
                     countLabel = "",
                     icon = Icons.Filled.Groups,
                     accent = PendingOrange,
                     onClick = { onNavigate(Routes.TEAM) },
-                )
-                // Présences du jour de ses agents (cf. AttendanceScreen).
-                HomeActionCard(
-                    title = "Présences du jour",
-                    subtitle = "Noter chaque jour qui est présent, en retard ou absent",
-                    count = 0,
-                    countLabel = "",
-                    icon = Icons.Filled.EventAvailable,
-                    accent = PendingOrange,
-                    onClick = { onNavigate(Routes.ATTENDANCE) },
                 )
             }
         }

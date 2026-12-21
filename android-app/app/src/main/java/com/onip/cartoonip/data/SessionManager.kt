@@ -55,8 +55,12 @@ class SessionManager(context: Context) {
     private val _session = MutableStateFlow(loadSession())
     val session: StateFlow<Session?> = _session.asStateFlow()
 
+    // Version publiée : toujours l'adresse ONIP, jamais une adresse enregistrée sur l'appareil
+    // (sécurité : impossible de faire pointer l'app vers un autre serveur). L'adresse ne se
+    // choisit que dans la version de développement (émulateur, poste local).
     var lastBaseUrl: String
-        get() = prefs.getString(KEY_LAST_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
+        get() = if (!SERVER_EDITABLE) DEFAULT_BASE_URL
+            else prefs.getString(KEY_LAST_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL
         set(value) = prefs.edit().putString(KEY_LAST_BASE_URL, value).apply()
 
     // Identifiant de l'agent dont la session vient d'expirer : l'écran de connexion le
@@ -197,7 +201,7 @@ class SessionManager(context: Context) {
         val agentId = prefs.getString(KEY_AGENT_ID, null) ?: return null
         val username = prefs.getString(KEY_USERNAME, null) ?: return null
         val fullName = prefs.getString(KEY_FULL_NAME, null) ?: return null
-        return Session(baseUrl, token, agentId, username, fullName)
+        return Session(if (SERVER_EDITABLE) baseUrl else DEFAULT_BASE_URL, token, agentId, username, fullName)
     }
 
     companion object {
@@ -206,6 +210,8 @@ class SessionManager(context: Context) {
          * une ancienne adresse (serveur du bureau) passent seules à celle-ci après la mise à jour.
          */
         const val DEFAULT_BASE_URL = "https://adressage.onip.gouv.cd"
+        // Adresse du serveur modifiable seulement dans la version de développement.
+        val SERVER_EDITABLE = com.onip.cartoonip.BuildConfig.DEBUG
         private val LEGACY_BASE_URLS = setOf("https://172.16.0.214", "http://172.16.0.214", "http://172.16.0.214:8080")
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_ZONE_CODE = "zone_code"

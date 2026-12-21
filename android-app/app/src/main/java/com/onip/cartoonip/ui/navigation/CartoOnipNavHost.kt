@@ -21,7 +21,6 @@ import com.onip.cartoonip.ui.overview.OverviewScreen
 import com.onip.cartoonip.ui.profile.ProfileScreen
 import com.onip.cartoonip.ui.reperage.ReperageFormScreen
 import com.onip.cartoonip.ui.reperage.ReperageScreen
-import com.onip.cartoonip.ui.team.AttendanceScreen
 import com.onip.cartoonip.ui.team.TeamScreen
 
 @Composable
@@ -133,9 +132,6 @@ fun CartoOnipNavHost(navController: NavHostController = rememberNavController())
         }
         composable(Routes.TEAM) {
             TeamScreen(onBack = { navController.popBackStack() })
-        }
-        composable(Routes.ATTENDANCE) {
-            AttendanceScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.PROFILE) {
             ProfileScreen(

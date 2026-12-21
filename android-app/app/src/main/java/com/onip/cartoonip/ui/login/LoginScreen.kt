@@ -117,8 +117,9 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
             }
         }
 
-        // Adresse du serveur : remplie d'office (adresse ONIP), donc masquée pour éviter une
-        // modification par erreur. Affichée d'elle-même si une autre adresse est en place.
+        // Adresse du serveur : fixée sur l'adresse ONIP dans la version publiée (aucun réglage
+        // visible). Modifiable seulement dans la version de développement.
+        if (!SessionManager.SERVER_EDITABLE) return@Column
         val isDefaultServer = uiState.baseUrl.trim().trimEnd('/') == SessionManager.DEFAULT_BASE_URL
         var showServer by rememberSaveable { mutableStateOf(false) }
         if (showServer || !isDefaultServer) {

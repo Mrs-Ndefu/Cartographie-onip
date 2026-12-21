@@ -3994,3 +3994,58 @@ a.zone-sites-count:hover {
 .att-period-rate.is-mid { color: #c98a12; }
 .att-period-rate.is-low { color: #c0392b; }
 .att-period-rate.is-none { color: #9ca3af; }
+
+/* ---------- Affichage téléphone et petite tablette ---------- */
+
+@media (max-width: 760px) {
+  .topbar {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "logo title" "nav nav";
+    padding: 0.5rem 0.9rem;
+    row-gap: 0.4rem;
+  }
+  .topbar-logo { height: 42px; }
+  .topbar h1 {
+    font-size: 0.95rem;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .topbar-nav {
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    white-space: nowrap;
+    gap: 0.8rem;
+    padding-bottom: 0.25rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .topbar-nav > * { flex: 0 0 auto; }
+
+  .overview-row,
+  .hero-row {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+    margin-left: 0;
+    margin-right: 0;
+    flex-direction: column;
+  }
+  .overview-row .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: none;
+  }
+  .overview-row .chart-card { flex: none; min-height: 240px; }
+  .stat-card { min-width: 0; padding: 0.8rem 1rem; }
+  .stat-value { font-size: 1.5rem; }
+
+  .table-card { overflow-x: auto; }
+  .table-card table { min-width: 640px; }
+
+  .geo-grid { grid-template-columns: minmax(0, 1fr); }
+  .demo-section { padding: 1rem 0.9rem 1.5rem; }
+  .chart-card { padding: 0.9rem 1rem; min-width: 0; }
+  .chart-card:has(> table) { overflow-x: auto; }
+  input, select, textarea { max-width: 100%; }
+}

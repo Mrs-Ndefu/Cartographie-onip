@@ -56,15 +56,13 @@ private val PresenceColors = mapOf(
 )
 
 /**
- * « Présences » (chef d'équipe) : chaque jour, il note pour chacun de ses agents Présent, Retard,
- * Absent ou Absence justifiée. Il peut corriger les 7 derniers jours. Les superviseurs, l'admin
- * et la Direction générale consultent ces présences sur le tableau de bord web.
+ * Onglet « Présences » de « Mon équipe » (chef d'équipe) : chaque jour, il note pour chacun de
+ * ses agents Présent, Retard, Absent ou Absence justifiée, et peut corriger les 7 derniers jours.
+ * Les superviseurs, l'admin et la Direction générale les consultent sur le tableau de bord web.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AttendanceScreen(onBack: () -> Unit, viewModel: AttendanceViewModel = viewModel()) {
+fun AttendanceContent(snackbar: SnackbarHostState, viewModel: AttendanceViewModel) {
     val state by viewModel.state.collectAsState()
-    val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -73,77 +71,66 @@ fun AttendanceScreen(onBack: () -> Unit, viewModel: AttendanceViewModel = viewMo
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Présences de l'équipe", fontWeight = FontWeight.Bold) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Retour") } },
-                actions = { IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, contentDescription = "Actualiser") } },
+    Box(Modifier.fillMaxSize()) {
+        when {
+            state.loading && state.agents.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            state.error != null -> Column(
+                Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                Button(onClick = viewModel::refresh, modifier = Modifier.padding(top = 12.dp)) { Text("Réessayer") }
+            }
+            state.agents.isEmpty() -> Text(
+                "Aucun agent actif ne vous est encore affecté.",
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                state.loading && state.agents.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                state.error != null -> Column(
-                    Modifier.align(Alignment.Center).padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                    Button(onClick = viewModel::refresh, modifier = Modifier.padding(top = 12.dp)) { Text("Réessayer") }
-                }
-                state.agents.isEmpty() -> Text(
-                    "Aucun agent actif ne vous est encore affecté.",
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item { DayHeader(state, viewModel) }
-                    if (state.offline || state.pending) {
-                        item {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    if (state.pending) "Présences de ce jour gardées sur le téléphone : elles seront envoyées dès que le réseau revient."
-                                    else "Hors connexion : vos présences seront gardées sur le téléphone et envoyées dès que le réseau revient.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
-                        }
-                    }
-                    items(state.agents, key = { it.id }) { agent ->
-                        AgentPresenceCard(
-                            agent = agent,
-                            status = state.statuses[agent.id],
-                            note = state.notes[agent.id].orEmpty(),
-                            onStatus = { viewModel.setStatus(agent.id, it) },
-                            onNote = { viewModel.setNote(agent.id, it) },
-                        )
-                    }
+            else -> LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item { DayHeader(state, viewModel) }
+                if (state.offline || state.pending) {
                     item {
-                        if (!state.allMarked) {
-                            Text(
-                                "${state.agents.size - state.markedCount} agent(s) pas encore noté(s).",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(bottom = 6.dp),
-                            )
-                        }
-                        Button(
-                            onClick = viewModel::save,
-                            enabled = !state.saving && state.markedCount > 0,
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            if (state.saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
-                            else Text("Enregistrer les présences (${state.markedCount}/${state.agents.size})")
+                            Text(
+                                if (state.pending) "Présences de ce jour gardées sur le téléphone : elles seront envoyées dès que le réseau revient."
+                                else "Hors connexion : vos présences seront gardées sur le téléphone et envoyées dès que le réseau revient.",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(12.dp),
+                            )
                         }
+                    }
+                }
+                items(state.agents, key = { it.id }) { agent ->
+                    AgentPresenceCard(
+                        agent = agent,
+                        status = state.statuses[agent.id],
+                        note = state.notes[agent.id].orEmpty(),
+                        onStatus = { viewModel.setStatus(agent.id, it) },
+                        onNote = { viewModel.setNote(agent.id, it) },
+                    )
+                }
+                item {
+                    if (!state.allMarked) {
+                        Text(
+                            "${state.agents.size - state.markedCount} agent(s) pas encore noté(s).",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = !state.saving && state.markedCount > 0,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (state.saving) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        else Text("Enregistrer les présences (${state.markedCount}/${state.agents.size})")
                     }
                 }
             }

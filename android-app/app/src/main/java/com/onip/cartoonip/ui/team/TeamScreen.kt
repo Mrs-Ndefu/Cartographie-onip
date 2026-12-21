@@ -37,6 +37,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +75,9 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<AgentDto?>(null) }
     var blocking by remember { mutableStateOf<AgentDto?>(null) }
+    // Onglets : 0 = agents (quartiers, blocage), 1 = présences du jour.
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val attendanceViewModel: AttendanceViewModel = viewModel()
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -85,12 +91,23 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
             TopAppBar(
                 title = { Text("Mon équipe", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Retour") } },
-                actions = { IconButton(onClick = viewModel::refresh) { Icon(Icons.Filled.Refresh, contentDescription = "Actualiser") } },
+                actions = {
+                    IconButton(onClick = { if (tab == 0) viewModel.refresh() else attendanceViewModel.refresh() }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Actualiser")
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        TabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Agents") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Présences") })
+        }
+        if (tab == 1) {
+            AttendanceContent(snackbar, attendanceViewModel)
+        } else Box(Modifier.fillMaxSize()) {
             when {
                 state.loading && state.agents.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.error != null -> Column(
@@ -149,6 +166,7 @@ fun TeamScreen(onBack: () -> Unit, viewModel: TeamViewModel = viewModel()) {
                     }
                 }
             }
+        }
         }
     }
 

@@ -14,7 +14,6 @@ object Routes {
     const val OVERVIEW = "overview"
     const val PROFILE = "profile"
     const val TEAM = "team"
-    const val ATTENDANCE = "attendance"
 
     fun captureEdit(id: String) = "capture/$id"
     fun captureParcelle(id: String) = "capture/parcelle/$id"
