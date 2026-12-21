@@ -2,6 +2,7 @@ package com.onip.cartoonip.ui.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.onip.cartoonip.ui.common.PasswordField
+import com.onip.cartoonip.BuildConfig
 import com.onip.cartoonip.R
 import com.onip.cartoonip.data.SessionManager
 
@@ -43,6 +45,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
     // Arrangement.Top (pas Center) : avec verticalScroll, un contenu plus haut que l'écran (clavier
     // ouvert notamment, via imePadding) pousserait sinon le logo au-dessus du bord visible sans
     // aucun moyen d'y remonter — il resterait invisible en permanence.
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -143,5 +146,15 @@ fun LoginScreen(onLoginSuccess: () -> Unit, viewModel: LoginViewModel = viewMode
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) { Text("Paramètres du serveur") }
         }
+    }
+
+    // Version de l'application, en bas à droite : permet de vérifier d'un coup d'œil qu'une
+    // tablette a bien la dernière version.
+    Text(
+        text = "Version ${BuildConfig.VERSION_NAME}",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+    )
     }
 }
