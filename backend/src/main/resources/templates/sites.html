@@ -181,6 +181,12 @@
                     </button>
                   </form>
                 </th:block>
+                <form th:if="${estPrincipal}" th:action="@{/dashboard/sites/{id}/delete(id=${s.id})}" method="post"
+                        class="js-confirm-form" data-confirm-title="Supprimer définitivement cette fiche ?" data-confirm-label="Supprimer définitivement"
+                        th:data-confirm-detail="${s.nomSite ?: '(sans nom)'} + ' — la fiche sera effacée de la base. Action irréversible (seule une sauvegarde permet de la retrouver).'">
+                    <input type="hidden" name="returnTo" th:value="${retirees} ? '/dashboard/sites?retirees=true' : '/dashboard/sites'">
+                    <button type="submit" class="btn btn-sm btn-danger btn-icon" title="Supprimer définitivement" aria-label="Supprimer définitivement"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5 5.5l.8 10.6a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L15 5.5M8.5 9v5M11.5 9v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  </form>
                 </div>
               </td>
             </tr>

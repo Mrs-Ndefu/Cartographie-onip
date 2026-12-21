@@ -4,6 +4,12 @@
   display: none !important;
 }
 
+/* Taille de base du texte : 17 px au lieu de 16 px. Toutes les tailles du tableau de bord (et
+   de Bootstrap) sont en rem, donc tout le texte grandit d'environ 6 % dans les mêmes proportions. */
+html {
+  font-size: 106.25%;
+}
+
 :root {
   --brand: #0f5fa8;
   --brand-dark: #0b4a84;
@@ -3893,3 +3899,64 @@ a.zone-sites-count:hover {
   padding: 0.3rem 0;
   border-bottom: 1px solid #eef1f5;
 }
+
+
+/* Performances : objectif quotidien (30 foyers par jour) et évolution sur 7 jours. */
+.hist-chip-good {
+  background: #e7f4ea;
+  border-color: #b9dcc2;
+  color: #1d6b34;
+}
+.hist-today {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 84px;
+}
+.hist-today-value { font-variant-numeric: tabular-nums; color: #1c2530; }
+.hist-today-value span { color: #5b6673; }
+.hist-today .hist-rate-bar span { background: #c98a12; }
+.hist-today.is-met .hist-rate-bar span { background: #1d8a3e; }
+.hist-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 30px;
+  padding-bottom: 1px;
+  border-bottom: 1px solid #d5dae1;
+}
+.hist-day {
+  display: flex;
+  align-items: flex-end;
+  width: 10px;
+  height: 100%;
+}
+.hist-day-bar {
+  display: block;
+  width: 100%;
+  background: #c98a12;
+  border-radius: 3px 3px 0 0;
+}
+.hist-day.is-met .hist-day-bar { background: #1d8a3e; }
+.hist-days-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: #5b6673;
+  white-space: nowrap;
+}
+.hist-day-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #c98a12;
+  vertical-align: -1px;
+}
+.hist-day-key.is-met { background: #1d8a3e; }
+.hist-daily-table td, .hist-daily-table th { white-space: nowrap; }
+.hist-daily-cell { font-variant-numeric: tabular-nums; }
+.hist-daily-cell.is-met { background: #e7f4ea; color: #1d6b34; }
+.hist-daily-cell.is-below { background: #fdf3e1; color: #7a4f00; }
+.hist-daily-obj { color: #5b6673; font-size: 0.8em; }
+.hist-daily-sup { vertical-align: top; font-weight: 600; }

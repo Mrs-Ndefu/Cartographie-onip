@@ -35,12 +35,64 @@ public class SupervisorHistoryService {
 
     public enum ZoneStatus { IN_ZONE, OUT_OF_ZONE, NO_ZONE }
 
+    /** Objectif quotidien : foyers à enregistrer par jour par chaque agent ou chef d'équipe qui adresse. */
+    public static final int OBJECTIF_JOUR = 30;
+    /** Nombre de jours suivis dans l'évolution journalière (aujourd'hui compris). */
+    public static final int JOURS_SUIVIS = 7;
+
+    /** Un jour de l'évolution : libellé (« lun. 15/12 »), foyers enregistrés, objectif du jour. */
+    public record Jour(String label, int foyers, int objectif) {
+        public boolean atteint() {
+            return objectif > 0 && foyers >= objectif;
+        }
+
+        // Hauteur de la barre (0 à 100 % de l'objectif, plafonnée).
+        public int pct() {
+            return objectif == 0 ? (foyers > 0 ? 100 : 0) : Math.min(100, Math.round(foyers * 100f / objectif));
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter JOUR_LABEL =
+            java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM", java.util.Locale.FRENCH);
+
+    /** Les JOURS_SUIVIS derniers jours (du plus ancien à aujourd'hui), fuseau du projet. */
+    public static List<java.time.LocalDate> derniersJours() {
+        java.time.LocalDate today = java.time.LocalDate.now(DashboardService.ZONE);
+        List<java.time.LocalDate> days = new ArrayList<>();
+        for (int i = JOURS_SUIVIS - 1; i >= 0; i--) {
+            days.add(today.minusDays(i));
+        }
+        return days;
+    }
+
     private record HistoryRow(HouseholdDto household, Agent agent, ZoneStatus zoneStatus) {
     }
 
     /** Performances d'un membre (ou total d'une équipe quand agent == null). */
+    // jours : foyers enregistrés chacun des JOURS_SUIVIS derniers jours, avec l'objectif du jour
+    // (OBJECTIF_JOUR pour une personne ; pour une équipe, OBJECTIF_JOUR par membre qui a adressé ce jour-là).
     public record Performance(Agent agent, boolean chef, int foyers, int complets, int aCompleter,
-                              int horsZone, int sites, int septJours, Instant derniereActivite) {
+                              int horsZone, int sites, int septJours, Instant derniereActivite, List<Jour> jours) {
+        public Jour aujourdHui() {
+            return jours.get(jours.size() - 1);
+        }
+
+        // Jours de la période où l'objectif a été atteint.
+        public long joursAtteints() {
+            return jours.stream().filter(Jour::atteint).count();
+        }
+
+        // Jours de la période avec au moins un foyer.
+        public long joursActifs() {
+            return jours.stream().filter(j -> j.foyers() > 0).count();
+        }
+
+        // Moyenne de foyers par jour travaillé sur la période (null sans activité).
+        public Integer moyenneJour() {
+            long actifs = joursActifs();
+            return actifs == 0 ? null : Math.round((float) jours.stream().mapToInt(Jour::foyers).sum() / actifs);
+        }
+
         // Part des foyers complets, en % entier (0 sans foyer).
         public int tauxComplet() {
             return foyers == 0 ? 0 : Math.round(complets * 100f / foyers);
@@ -169,11 +221,18 @@ public class SupervisorHistoryService {
 
         // Performances par agent.
         Map<UUID, int[]> counts = new HashMap<>(); // foyers, complets, horsZone, septJours
+        Map<UUID, int[]> perDay = new HashMap<>(); // foyers de chacun des JOURS_SUIVIS derniers jours
         Map<UUID, Instant> lastActivity = new HashMap<>();
         Instant weekAgo = Instant.now().minus(Duration.ofDays(7));
+        List<java.time.LocalDate> days = derniersJours();
         for (HistoryRow r : all) {
             UUID id = r.agent().getId();
             int[] c = counts.computeIfAbsent(id, k -> new int[4]);
+            Instant createdAt = r.household().createdAt();
+            if (createdAt != null) {
+                int d = days.indexOf(createdAt.atZone(DashboardService.ZONE).toLocalDate());
+                if (d >= 0) perDay.computeIfAbsent(id, k -> new int[JOURS_SUIVIS])[d]++;
+            }
             c[0]++;
             if (r.household().status() == HouseholdStatus.COMPLET) c[1]++;
             if (r.zoneStatus() == ZoneStatus.OUT_OF_ZONE) c[2]++;
@@ -193,16 +252,16 @@ public class SupervisorHistoryService {
         List<Team> teams = new ArrayList<>();
         teamsByChef.forEach((chef, members) -> {
             List<Performance> perf = new ArrayList<>();
-            perf.add(performance(chef, true, counts, sites, lastActivity));
+            perf.add(performance(chef, true, counts, perDay, sites, lastActivity));
             members.stream()
-                    .map(a -> performance(a, false, counts, sites, lastActivity))
+                    .map(a -> performance(a, false, counts, perDay, sites, lastActivity))
                     .sorted(Comparator.comparingInt(Performance::foyers).reversed())
                     .forEach(perf::add);
             teams.add(new Team(chef, perf, sum(perf)));
         });
         if (!withoutChef.isEmpty()) {
             List<Performance> perf = withoutChef.stream()
-                    .map(a -> performance(a, false, counts, sites, lastActivity))
+                    .map(a -> performance(a, false, counts, perDay, sites, lastActivity))
                     .sorted(Comparator.comparingInt(Performance::foyers).reversed())
                     .toList();
             teams.add(new Team(null, perf, sum(perf)));
@@ -216,17 +275,33 @@ public class SupervisorHistoryService {
                 inZone, outOfZone, noZone);
     }
 
-    private static Performance performance(Agent agent, boolean chef, Map<UUID, int[]> counts,
+    private static Performance performance(Agent agent, boolean chef, Map<UUID, int[]> counts, Map<UUID, int[]> perDay,
                                            Map<UUID, Integer> sites, Map<UUID, Instant> lastActivity) {
         int[] c = counts.getOrDefault(agent.getId(), new int[4]);
+        int[] d = perDay.getOrDefault(agent.getId(), new int[JOURS_SUIVIS]);
+        List<java.time.LocalDate> days = derniersJours();
+        List<Jour> jours = new ArrayList<>();
+        for (int i = 0; i < JOURS_SUIVIS; i++) {
+            jours.add(new Jour(days.get(i).format(JOUR_LABEL), d[i], OBJECTIF_JOUR));
+        }
         return new Performance(agent, chef, c[0], c[1], c[0] - c[1], c[2],
-                sites.getOrDefault(agent.getId(), 0), c[3], lastActivity.get(agent.getId()));
+                sites.getOrDefault(agent.getId(), 0), c[3], lastActivity.get(agent.getId()), jours);
     }
 
     private static Performance sum(List<Performance> list) {
         int foyers = 0, complets = 0, horsZone = 0, sites = 0, septJours = 0;
         Instant last = null;
+        List<java.time.LocalDate> days = derniersJours();
+        int[] dayFoyers = new int[JOURS_SUIVIS];
+        int[] dayObjectif = new int[JOURS_SUIVIS];
         for (Performance p : list) {
+            for (int i = 0; i < JOURS_SUIVIS; i++) {
+                Jour j = p.jours().get(i);
+                dayFoyers[i] += j.foyers();
+                // Équipe : objectif de chaque personne qui a adressé ce jour-là (un total d'équipe
+                // apporte déjà le sien) ; un membre absent ou sans adressage ne compte pas.
+                dayObjectif[i] += p.agent() == null ? j.objectif() : (j.foyers() > 0 ? j.objectif() : 0);
+            }
             foyers += p.foyers();
             complets += p.complets();
             horsZone += p.horsZone();
@@ -236,11 +311,15 @@ public class SupervisorHistoryService {
                 last = p.derniereActivite();
             }
         }
-        return new Performance(null, false, foyers, complets, foyers - complets, horsZone, sites, septJours, last);
+        List<Jour> jours = new ArrayList<>();
+        for (int i = 0; i < JOURS_SUIVIS; i++) {
+            jours.add(new Jour(days.get(i).format(JOUR_LABEL), dayFoyers[i], dayObjectif[i]));
+        }
+        return new Performance(null, false, foyers, complets, foyers - complets, horsZone, sites, septJours, last, jours);
     }
 
     private static Performance empty() {
-        return new Performance(null, false, 0, 0, 0, 0, 0, 0, null);
+        return sum(List.of());
     }
 
     // Dans la zone : même province, même ville, et commune parmi celles de la zone (sans tenir

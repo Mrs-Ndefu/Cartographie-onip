@@ -56,12 +56,12 @@
           <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
         </select></label>
       <label><span>Ville</span>
-        <select name="ville" class="filter-select" data-reset="zoneId commune quartier" th:disabled="${geo.province == null}">
+        <select name="ville" class="filter-select" data-reset="zoneId commune quartier">
           <option value="">Toutes</option>
           <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
         </select></label>
       <label><span>Commune</span>
-        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${geo.ville == null or zoneId != null}">
+        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${zoneId != null}">
           <option value="">Toutes</option>
           <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
         </select></label>
@@ -87,13 +87,13 @@
 
   <section class="hero-row">
     <div class="population-hero">
-      <!-- Totaux de toute la RDC : ne dépendent pas des filtres. -->
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(totalFoyers)}" th:data-target="${totalFoyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(totalFoyers)} + ' foyers'">0</span>
-      <span class="population-hero-label">Total foyers</span>
+      <!-- Totaux selon les filtres de la page (toute la RDC sans filtre). -->
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
+      <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
     </div>
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(totalPopulation)}" th:data-target="${totalPopulation}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(totalPopulation)} + ' personnes'">0</span>
-      <span class="population-hero-label">Population totale</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.population)}" th:data-target="${resume.population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.population)} + ' personnes'">0</span>
+      <span class="population-hero-label" th:text="${filtered} ? 'Population (selon les filtres)' : 'Population totale'">Population totale</span>
     </div>
   </section>
 
@@ -121,6 +121,11 @@
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.population)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</span><span class="stat-label">Personnes recensées (selon les filtres)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
+      <div class="stat-card complet"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></div>
+      <div class="stat-card incomplet"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.aujourdHui)}">0</span><span class="stat-label">Enregistrés aujourd'hui</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.ceMois)}">0</span><span class="stat-label">Enregistrés ce mois-ci</span></div>
+      <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.sites)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.sites)}">0</span><span class="stat-label">Fiches de repérage</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.couverts())}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.couverts())}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
       <div class="stat-card"><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.quartiersTotal)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.quartiersTotal)}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
@@ -135,8 +140,8 @@
         <p th:if="${geo.rows.isEmpty()}" class="geo-empty">Aucun enregistrement pour ces filtres.</p>
       </div>
       <div class="chart-card">
-        <h2 th:text="'Foyers enregistrés par mois — ' + ${placeLabel}">Foyers enregistrés par mois</h2>
-        <div class="geo-chart-wrap" style="height:260px"><canvas id="month-chart" role="img" aria-label="Foyers enregistrés par mois sur les 12 derniers mois"></canvas></div>
+        <h2 th:text="'Foyers enregistrés par mois — ' + ${placeLabel} + ' (' + ${resume.periode} + ')'">Foyers enregistrés par mois</h2>
+        <div class="geo-chart-wrap" style="height:260px"><canvas id="month-chart" role="img" th:aria-label="'Foyers enregistrés par mois : ' + ${resume.periode}"></canvas></div>
       </div>
     </div>
 
@@ -271,12 +276,12 @@
           <option th:each="pr : ${provinces}" th:value="${pr}" th:text="${pr}" th:selected="${geo.province != null and #strings.equalsIgnoreCase(pr, geo.province)}">Province</option>
         </select></label>
       <label><span>Ville</span>
-        <select name="ville" class="filter-select" data-reset="zoneId commune quartier" th:disabled="${geo.province == null}">
+        <select name="ville" class="filter-select" data-reset="zoneId commune quartier">
           <option value="">Toutes</option>
           <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
         </select></label>
       <label><span>Commune</span>
-        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${geo.ville == null or zoneId != null}">
+        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${zoneId != null}">
           <option value="">Toutes</option>
           <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
         </select></label>
@@ -515,7 +520,7 @@
       anonymous: /*[[${mapAnonymous}]]*/ true
     };
     const geoRows = /*[[${geo.rows}]]*/ [];
-    const geoMonths = /*[[${geo.months}]]*/ [];
+    const geoMonths = /*[[${resume.months}]]*/ [];
     const BRAND = '#0f5fa8';
     const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0, callback: function (v) { return window.formatCompact ? window.formatCompact(v) : v; } }, beginAtZero: true };
     const shown = geoRows.filter(function (r) { return r.foyers > 0; }).slice(0, 15);

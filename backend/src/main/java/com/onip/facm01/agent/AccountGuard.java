@@ -19,6 +19,11 @@ public class AccountGuard {
         this.principalUsername = Identifiers.normalize(principalUsername);
     }
 
+    /** Un super admin principal est-il désigné sur ce serveur ? */
+    public boolean hasPrincipal() {
+        return !principalUsername.isEmpty();
+    }
+
     public boolean isPrincipal(Agent actor) {
         return actor != null && !principalUsername.isEmpty()
                 && actor.getRole() == AgentRole.SUPER_ADMIN

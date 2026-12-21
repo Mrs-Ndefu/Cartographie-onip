@@ -127,6 +127,9 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
+                        // Suppression définitive : super admin principal seul (contrôlé dans PurgeController).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/households/*/delete", "/dashboard/sites/*/delete")
+                        .hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/archive")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/restore")

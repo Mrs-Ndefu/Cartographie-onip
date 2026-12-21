@@ -72,6 +72,11 @@
         <span class="hist-grade hist-grade-moyen">Moyen</span> 50 à 69 ·
         <span class="hist-grade hist-grade-mediocre">Médiocre</span> moins de 50
       </p>
+      <p class="hist-legend">
+        Objectif : <strong th:text="${T(com.onip.facm01.dashboard.SupervisorHistoryService).OBJECTIF_JOUR} + ' foyers par jour'">30 foyers par jour</strong> pour chaque agent ou chef d'équipe qui adresse
+        (pour une équipe : l'objectif de chaque membre qui a adressé ce jour-là).
+        Barres des 7 derniers jours : <span class="hist-day-key is-met"></span> objectif atteint · <span class="hist-day-key"></span> en dessous.
+      </p>
     </div>
     <p th:if="${teams.isEmpty()}" class="hist-empty">Aucun chef d'équipe ni agent ne vous est encore affecté.</p>
     <th:block th:each="t : ${teams}"><div th:replace="~{historique :: teamCard(${t})}"></div></th:block>
@@ -94,6 +99,9 @@
           <span class="hist-chip"><strong th:text="${t.total().foyers()}">0</strong> foyers</span>
           <span class="hist-chip"><strong th:text="${t.total().tauxComplet()} + ' %'">0 %</strong> complets</span>
           <span class="hist-chip"><strong th:text="${t.total().septJours()}">0</strong> sur 7 jours</span>
+          <span class="hist-chip" th:classappend="${t.total().aujourdHui().atteint()} ? 'hist-chip-good'"
+                th:title="'Objectif du jour : ' + ${t.total().aujourdHui().objectif()} + ' foyers (membres qui ont adressé ce jour)'">
+            <strong th:text="${t.total().aujourdHui().objectif() > 0} ? ${t.total().aujourdHui().foyers()} + ' / ' + ${t.total().aujourdHui().objectif()} : '0'">0</strong> aujourd'hui</span>
           <span th:if="${t.total().horsZone() > 0}" class="hist-chip hist-chip-warn"><strong th:text="${t.total().horsZone()}">0</strong> hors zone</span>
         </div>
       </div>
@@ -108,7 +116,8 @@
               <th class="num">À compléter</th>
               <th class="num">Hors zone</th>
               <th class="num">Sites</th>
-              <th class="num">7 derniers jours</th>
+              <th>Aujourd'hui</th>
+              <th>7 derniers jours</th>
               <th>Dernière activité</th>
               <th>Appréciation</th>
             </tr>
@@ -137,7 +146,8 @@
                 <span th:if="${m.horsZone() == 0}" class="agent-muted">0</span>
               </td>
               <td class="num" th:text="${m.sites()}">0</td>
-              <td class="num" th:text="${m.septJours()}">0</td>
+              <td th:replace="~{historique :: today(${m})}"></td>
+              <td th:replace="~{historique :: days(${m})}"></td>
               <td>
                 <span th:if="${m.derniereActivite() != null}" class="hist-activity"
                       th:classappend="${m.actifRecemment()} ? 'is-recent'"
@@ -155,7 +165,8 @@
               <td class="num" th:text="${t.total().aCompleter()}">0</td>
               <td class="num" th:text="${t.total().horsZone()}">0</td>
               <td class="num" th:text="${t.total().sites()}">0</td>
-              <td class="num" th:text="${t.total().septJours()}">0</td>
+              <td th:replace="~{historique :: today(${t.total()})}"></td>
+              <td th:replace="~{historique :: days(${t.total()})}"></td>
               <td th:text="${t.total().derniereActivite() != null ? #temporals.format(t.total().derniereActivite(), 'dd/MM/yyyy') : '—'}">—</td>
               <td th:replace="~{historique :: grade(${t.total()})}"></td>
             </tr>
@@ -164,6 +175,28 @@
       </div>
     </div>
   </div>
+
+  <!-- Cellule « Aujourd'hui » : foyers du jour face à l'objectif, avec une barre. -->
+  <table th:remove="all"><tr><td th:fragment="today(p)" class="hist-today-cell">
+    <div class="hist-today" th:with="j=${p.aujourdHui()}" th:classappend="${j.atteint()} ? 'is-met'"
+         th:title="${j.objectif() == 0} ? 'Aucun foyer enregistré ce jour' : (${j.foyers()} + ' foyer(s) sur un objectif de ' + ${j.objectif()})">
+      <span class="hist-today-value"><strong th:text="${j.foyers()}">0</strong><span th:if="${j.objectif() > 0}" th:text="' / ' + ${j.objectif()}"> / 30</span></span>
+      <span class="hist-rate-bar"><span th:style="'width:' + ${j.pct()} + '%'"></span></span>
+    </div>
+  </td></tr></table>
+
+  <!-- Cellule « 7 derniers jours » : une barre par jour (hauteur = part de l'objectif). -->
+  <table th:remove="all"><tr><td th:fragment="days(p)" class="hist-days-cell">
+    <div class="hist-days" role="img"
+         th:aria-label="${p.septJours()} + ' foyers sur 7 jours, objectif atteint ' + ${p.joursAtteints()} + ' jour(s)'">
+      <span th:each="j : ${p.jours()}" class="hist-day" th:classappend="${j.atteint()} ? 'is-met'"
+            th:title="${j.label()} + ' : ' + ${j.foyers()} + ' foyer(s)' + (${j.objectif() > 0} ? ' / objectif ' + ${j.objectif()} : '')">
+        <span class="hist-day-bar" th:style="'height:' + ${T(java.lang.Math).max(j.foyers() > 0 ? 8 : 0, j.pct())} + '%'"></span>
+      </span>
+    </div>
+    <span class="hist-days-meta" th:text="${p.septJours()} + ' foyers · objectif atteint ' + ${p.joursAtteints()} + ' j / 7'
+          + (${p.moyenneJour() != null} ? ' · moy. ' + ${p.moyenneJour()} + ' / jour travaillé' : '')">0</span>
+  </td></tr></table>
 
   <!-- Cellule « Appréciation » (membre ou total d'équipe). -->
   <table th:remove="all"><tr><td th:fragment="grade(p)">

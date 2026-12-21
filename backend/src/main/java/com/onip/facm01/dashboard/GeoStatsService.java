@@ -158,6 +158,81 @@ public class GeoStatsService {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Chiffres du haut des pages (tableau de bord et Statistiques), selon les filtres : foyers non
+     * retirés, complets, incomplets, retirés, personnes, enregistrements du jour, du mois et de
+     * l'année, et enregistrements par mois (la période choisie, sinon les 12 derniers mois).
+     * incompleteScope : pour un SUPERVISEUR, les comptes de son équipe — ses « incomplets » ne
+     * comptent qu'eux (comme la cloche) ; null = tous.
+     */
+    public record Summary(long foyers, long complets, long incomplets, long retires, long population,
+                          long aujourdHui, long ceMois, long cetteAnnee, List<Month> months, String periode) {
+    }
+
+    public Summary summary(Criteria f, List<UUID> incompleteScope) {
+        List<Object> args = new ArrayList<>();
+        String where = householdWhere(f, args);
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(DashboardService.ZONE);
+        List<Object> countArgs = new ArrayList<>();
+        countArgs.add(Timestamp.from(now.toLocalDate().atStartOfDay(DashboardService.ZONE).toInstant()));
+        countArgs.add(Timestamp.from(now.toLocalDate().withDayOfMonth(1).atStartOfDay(DashboardService.ZONE).toInstant()));
+        countArgs.add(Timestamp.from(now.toLocalDate().withDayOfYear(1).atStartOfDay(DashboardService.ZONE).toInstant()));
+        countArgs.addAll(args);
+        long[] n = new long[6];
+        jdbc.query("SELECT COUNT(*) FILTER (WHERE NOT h.archived), "
+                        + "COUNT(*) FILTER (WHERE NOT h.archived AND h.status = 'COMPLET'), "
+                        + "COUNT(*) FILTER (WHERE h.archived), "
+                        + "COUNT(*) FILTER (WHERE NOT h.archived AND h.created_at >= ?), "
+                        + "COUNT(*) FILTER (WHERE NOT h.archived AND h.created_at >= ?), "
+                        + "COUNT(*) FILTER (WHERE NOT h.archived AND h.created_at >= ?) "
+                        + "FROM households h WHERE TRUE" + where,
+                rs -> {
+                    for (int i = 0; i < 6; i++) {
+                        n[i] = rs.getLong(i + 1);
+                    }
+                }, countArgs.toArray());
+        long incomplets = n[0] - n[1];
+        if (incompleteScope != null) {
+            if (incompleteScope.isEmpty()) {
+                incomplets = 0;
+            } else {
+                List<Object> scopeArgs = new ArrayList<>(args);
+                scopeArgs.addAll(incompleteScope);
+                Long team = jdbc.queryForObject("SELECT COUNT(*) FROM households h WHERE h.archived = false"
+                        + " AND h.status <> 'COMPLET'" + where + " AND h.agent_id IN ("
+                        + String.join(", ", incompleteScope.stream().map(id -> "?").toList()) + ")",
+                        Long.class, scopeArgs.toArray());
+                incomplets = team == null ? 0 : team;
+            }
+        }
+        Long personnes = jdbc.queryForObject("SELECT COUNT(*) FROM household_members m JOIN households h "
+                + "ON h.id = m.household_id WHERE h.archived = false" + where, Long.class, args.toArray());
+        return new Summary(n[0], n[1], incomplets, n[2], personnes == null ? 0 : personnes, n[3], n[4], n[5],
+                months(f, where, args), periode(f));
+    }
+
+    /**
+     * Province et ville d'une commune (ou province d'une ville) choisie seule dans les filtres,
+     * d'après les foyers enregistrés : [province, ville], null si introuvable ou ambiguë.
+     */
+    public String[] parents(String ville, String commune) {
+        String c = clean(commune);
+        String v = clean(ville);
+        if (c == null && v == null) {
+            return null;
+        }
+        String column = c != null ? "h.commune" : "h.ville";
+        List<String[]> found = jdbc.query("SELECT DISTINCT UPPER(TRIM(h.province)), UPPER(TRIM(h.ville)) FROM households h "
+                        + "WHERE UPPER(TRIM(" + column + ")) = ? AND h.province IS NOT NULL AND TRIM(h.province) <> ''"
+                        + (c != null && v != null ? " AND UPPER(TRIM(h.ville)) = ?" : ""),
+                (rs, i) -> new String[]{rs.getString(1), rs.getString(2)},
+                c != null && v != null ? new Object[]{c, v} : new Object[]{c != null ? c : v});
+        if (found.size() != 1) {
+            return null;
+        }
+        return found.get(0);
+    }
+
     /** Totaux de toute la RDC, sans filtre : foyers et personnes des foyers non retirés. */
     public long[] globalTotals() {
         Long foyers = jdbc.queryForObject("SELECT COUNT(*) FROM households h WHERE h.archived = false", Long.class);
@@ -245,7 +320,7 @@ public class GeoStatsService {
         List<Quartier> allQuartiers = quartiers(householdWhere, args);
         return new GeoStats(f.province(), f.ville(), f.commune(), child, place, crumbs, total, rows,
                 allQuartiers.subList(0, Math.min(quartiersMax, allQuartiers.size())), allQuartiers.size(),
-                months(householdWhere, args), parcelles(householdWhere, args));
+                months(f, householdWhere, args), parcelles(householdWhere, args));
     }
 
     // Parcelles distinctes : les foyers d'un même immeuble ou d'une même concession, rattachés au
@@ -482,15 +557,48 @@ public class GeoStatsService {
                 r.dernier() == null ? "" : r.dernier().atZone(DashboardService.ZONE).toLocalDate().toString()) + "\n";
     }
 
-    // Enregistrements de foyers des 12 derniers mois (mois en cours compris), avec les filtres.
-    private List<Month> months(String householdWhere, List<Object> args) {
+    /** Nombre de mois au plus dans le graphique « Foyers enregistrés par mois ». */
+    public static final int MOIS_MAX = 36;
+
+    // Mois du graphique : ceux de la période choisie (du mois de début au mois de fin, au plus
+    // MOIS_MAX, les plus récents), sinon les 12 derniers mois (mois en cours compris).
+    private static List<YearMonth> monthRange(Criteria f) {
         YearMonth current = YearMonth.now(DashboardService.ZONE);
-        YearMonth first = current.minusMonths(11);
+        YearMonth last = f.dateTo() == null ? current : YearMonth.from(f.dateTo().atZone(DashboardService.ZONE));
+        YearMonth first = f.dateFrom() == null ? last.minusMonths(11) : YearMonth.from(f.dateFrom().atZone(DashboardService.ZONE));
+        if (first.isAfter(last)) {
+            first = last;
+        }
+        if (first.plusMonths(MOIS_MAX - 1).isBefore(last)) {
+            first = last.minusMonths(MOIS_MAX - 1);
+        }
+        List<YearMonth> months = new ArrayList<>();
+        for (YearMonth m = first; !m.isAfter(last); m = m.plusMonths(1)) {
+            months.add(m);
+        }
+        return months;
+    }
+
+    // Libellé de la période du graphique : « 12 derniers mois » ou « janv. 2026 – déc. 2026 ».
+    private static String periode(Criteria f) {
+        if (f.dateFrom() == null && f.dateTo() == null) {
+            return "12 derniers mois";
+        }
+        List<YearMonth> months = monthRange(f);
+        String first = months.get(0).atDay(1).format(MONTH_LABEL);
+        String last = months.get(months.size() - 1).atDay(1).format(MONTH_LABEL);
+        return first.equals(last) ? first : first + " – " + last;
+    }
+
+    // Enregistrements de foyers par mois (cf. monthRange), avec les filtres.
+    private List<Month> months(Criteria f, String householdWhere, List<Object> args) {
+        List<YearMonth> range = monthRange(f);
+        YearMonth first = range.get(0);
         List<Object> monthArgs = new ArrayList<>(args);
         monthArgs.add(Timestamp.from(first.atDay(1).atStartOfDay(DashboardService.ZONE).toInstant()));
         Map<YearMonth, Long> counts = new LinkedHashMap<>();
-        for (int i = 0; i < 12; i++) {
-            counts.put(first.plusMonths(i), 0L);
+        for (YearMonth m : range) {
+            counts.put(m, 0L);
         }
         jdbc.query("SELECT h.created_at FROM households h WHERE h.archived = false" + householdWhere + " AND h.created_at >= ?",
                 rs -> {

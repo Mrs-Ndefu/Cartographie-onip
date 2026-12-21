@@ -31,6 +31,12 @@
             th:data-confirm-detail="${household.codeMenage} + ' — il sera archivé (consultable dans les foyers retirés), pas supprimé.'">
         <button type="submit" class="btn btn-sm btn-outline-danger">Rejeter</button>
       </form>
+      <form th:if="${estPrincipal}" th:action="@{/dashboard/households/{id}/delete(id=${household.id})}" method="post" style="display:inline"
+                        class="js-confirm-form" data-confirm-title="Supprimer définitivement ce foyer ?" data-confirm-label="Supprimer définitivement"
+                        th:data-confirm-detail="${household.codeMenage} + ' — le foyer, ses membres, son historique et ses photos seront effacés de la base. Action irréversible (seule une sauvegarde permet de le retrouver).'">
+                    <input type="hidden" name="returnTo" value="/dashboard">
+                    <button type="submit" class="btn btn-sm btn-danger">Supprimer définitivement</button>
+                  </form>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">

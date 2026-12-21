@@ -45,12 +45,12 @@
 
   <section class="hero-row">
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(total)}" th:data-target="${total}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(total)} + ' foyers'">0</span>
-      <span class="population-hero-label">Total foyers</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
+      <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
     </div>
     <div class="population-hero">
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(population)}" th:data-target="${population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(population)} + ' personnes'">0</span>
-      <span class="population-hero-label">Population totale</span>
+      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.population)}" th:data-target="${resume.population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.population)} + ' personnes'">0</span>
+      <span class="population-hero-label" th:text="${filtered} ? 'Population (selon les filtres)' : 'Population totale'">Population totale</span>
     </div>
   </section>
 
@@ -62,32 +62,33 @@
   <section class="overview-row">
     <div class="stat-grid">
       <div class="stat-card complet">
-        <span class="stat-value" th:text="${countComplet}">0</span>
+        <span class="stat-value" th:text="${resume.complets}">0</span>
         <span class="stat-label">Complets</span>
       </div>
       <div class="stat-card incomplet">
-        <span class="stat-value" th:text="${countIncomplet}">0</span>
+        <span class="stat-value" th:text="${resume.incomplets}">0</span>
         <span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Incomplets (mon équipe)' : 'Incomplets'">Incomplets</span>
       </div>
       <div class="stat-card archive">
-        <span class="stat-value" th:text="${countArchived}">0</span>
+        <span class="stat-value" th:text="${resume.retires}">0</span>
         <span class="stat-label">Retirés</span>
       </div>
       <div class="stat-card">
-        <span class="stat-value" th:text="${registrationCounts.today}">0</span>
+        <span class="stat-value" th:text="${resume.aujourdHui}">0</span>
         <span class="stat-label">Aujourd'hui</span>
       </div>
       <div class="stat-card">
-        <span class="stat-value" th:text="${registrationCounts.thisMonth}">0</span>
+        <span class="stat-value" th:text="${resume.ceMois}">0</span>
         <span class="stat-label">Ce mois-ci</span>
       </div>
       <div class="stat-card">
-        <span class="stat-value" th:text="${registrationCounts.thisYear}">0</span>
+        <span class="stat-value" th:text="${resume.cetteAnnee}">0</span>
         <span class="stat-label">Cette année</span>
       </div>
     </div>
     <div class="chart-card">
-      <h2>Enregistrements mensuels (12 derniers mois)</h2>
+      <h2 th:text="'Enregistrements mensuels — ' + ${resume.periode}">Enregistrements mensuels</h2>
+      <p th:if="${filtered}" class="geo-card-note">Tous les chiffres de cette ligne suivent les filtres du tableau (lieu, zone, période), sauf le statut.</p>
       <canvas id="monthly-chart"></canvas>
     </div>
   </section>
@@ -235,6 +236,12 @@
                       </svg>
                     </button>
                   </form>
+                  <form th:if="${estPrincipal}" th:action="@{/dashboard/households/{id}/delete(id=${h.id})}" method="post"
+                        class="js-confirm-form" data-confirm-title="Supprimer définitivement ce foyer ?" data-confirm-label="Supprimer définitivement"
+                        th:data-confirm-detail="${h.codeMenage} + ' — le foyer, ses membres, son historique et ses photos seront effacés de la base. Action irréversible (seule une sauvegarde permet de le retrouver).'">
+                    <input type="hidden" name="returnTo" value="/dashboard">
+                    <button type="submit" class="btn btn-sm btn-danger btn-icon" title="Supprimer définitivement" aria-label="Supprimer définitivement"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5 5.5l.8 10.6a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L15 5.5M8.5 9v5M11.5 9v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  </form>
                 </div>
               </td>
             </tr>
@@ -326,7 +333,7 @@
       });
     })();
 
-    const monthlyRegistrations = /*[[${monthlyRegistrations}]]*/ [];
+    const monthlyRegistrations = /*[[${resume.months}]]*/ [];
 
     new Chart(document.getElementById('monthly-chart'), {
       type: 'bar',
@@ -334,7 +341,7 @@
         labels: monthlyRegistrations.map(function (m) { return m.label; }),
         datasets: [{
           label: 'Foyers enregistrés',
-          data: monthlyRegistrations.map(function (m) { return m.count; }),
+          data: monthlyRegistrations.map(function (m) { return m.foyers; }),
           backgroundColor: '#178a17'
         }]
       },
@@ -369,6 +376,7 @@
       var gpsCible = /*[[${gpsCible}]]*/ 3;
       var zoneSelect = document.querySelector('select[name="zoneId"]');
       var canRemove = /*[[${currentAgent != null and currentAgent.role.canRemoveHouseholds()}]]*/ false;
+      var canPurge = /*[[${estPrincipal}]]*/ false;
       var communeSelect = document.querySelector('select[name="commune"]');
       var quartierSelect = document.querySelector('select[name="quartier"]');
       var dateInputs = document.querySelectorAll('.filter-date');
@@ -512,6 +520,17 @@
                   + '<input type="hidden" name="' + csrfParam + '" value="' + csrfToken + '">'
                   + '<button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Retirer" aria-label="Retirer">'
                   + '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="3" rx="0.8" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 7.5V15a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M8 11h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+                  + '</button>'
+                  + '</form>'
+                : '')
+          +   (canPurge
+                ? '<form method="post" action="/dashboard/households/' + h.id + '/delete" class="js-confirm-form"'
+                  + ' data-confirm-title="Supprimer définitivement ce foyer ?" data-confirm-label="Supprimer définitivement"'
+                  + ' data-confirm-detail="' + escapeHtml(code).replace(/"/g, '&quot;') + ' — le foyer, ses membres, son historique et ses photos seront effacés de la base. Action irréversible (seule une sauvegarde permet de le retrouver).">'
+                  + '<input type="hidden" name="' + csrfParam + '" value="' + csrfToken + '">'
+                  + '<input type="hidden" name="returnTo" value="/dashboard">'
+                  + '<button type="submit" class="btn btn-sm btn-danger btn-icon" title="Supprimer définitivement" aria-label="Supprimer définitivement">'
+                  + '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5 5.5l.8 10.6a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L15 5.5M8.5 9v5M11.5 9v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
                   + '</button>'
                   + '</form>'
                 : '')

@@ -68,6 +68,11 @@
         <span class="hist-grade hist-grade-moyen">Moyen</span> 50 à 69 ·
         <span class="hist-grade hist-grade-mediocre">Médiocre</span> moins de 50
       </p>
+      <p class="hist-legend">
+        Objectif : <strong th:text="${T(com.onip.facm01.dashboard.SupervisorHistoryService).OBJECTIF_JOUR} + ' foyers par jour'">30 foyers par jour</strong> pour chaque agent ou chef d'équipe qui adresse
+        (pour une équipe : l'objectif de chaque membre qui a adressé ce jour-là).
+        Barres des 7 derniers jours : <span class="hist-day-key is-met"></span> objectif atteint · <span class="hist-day-key"></span> en dessous.
+      </p>
     </div>
     <p th:if="${history.supervisors().isEmpty()}" class="hist-empty">Aucun superviseur actif.</p>
     <div class="table-card hist-team" th:if="${!history.supervisors().isEmpty()}">
@@ -82,7 +87,8 @@
               <th>Complets</th>
               <th class="num">Hors zone</th>
               <th class="num">Sites</th>
-              <th class="num">7 derniers jours</th>
+              <th>Aujourd'hui</th>
+              <th>7 derniers jours</th>
               <th>Dernière activité</th>
               <th>Appréciation</th>
             </tr>
@@ -107,7 +113,8 @@
                 <span th:if="${b.total().horsZone() == 0}" class="agent-muted">0</span>
               </td>
               <td class="num" th:text="${b.total().sites()}">0</td>
-              <td class="num" th:text="${b.total().septJours()}">0</td>
+              <td th:replace="~{historique :: today(${b.total()})}"></td>
+              <td th:replace="~{historique :: days(${b.total()})}"></td>
               <td>
                 <span th:if="${b.total().derniereActivite() != null}" class="hist-activity"
                       th:classappend="${b.total().actifRecemment()} ? 'is-recent'"
@@ -121,6 +128,64 @@
       </div>
     </div>
   </section>
+
+  <!-- Évolution journalière de toutes les équipes (7 derniers jours), face à l'objectif du jour. -->
+  <section class="table-section" th:if="${history.teamCount() > 0 or !history.unassigned().teams().isEmpty()}"
+           th:with="jours=${T(com.onip.facm01.dashboard.SupervisorHistoryService).derniersJours()}">
+    <div class="hist-section-head">
+      <h2 class="hist-section-title">Évolution journalière des équipes</h2>
+      <p class="hist-legend">Foyers enregistrés chaque jour par chaque équipe, sur l'objectif du jour
+        (<span th:text="${T(com.onip.facm01.dashboard.SupervisorHistoryService).OBJECTIF_JOUR}">30</span> par membre qui a adressé).
+        En vert : objectif atteint.</p>
+    </div>
+    <div class="table-card hist-team">
+      <div class="table-scroll">
+        <table class="hist-perf-table hist-daily-table">
+          <thead>
+            <tr>
+              <th>Superviseur</th>
+              <th>Équipe</th>
+              <th class="num" th:each="d : ${history.supervisors().isEmpty() ? history.unassigned().total().jours() : history.supervisors().get(0).total().jours()}"
+                  th:text="${d.label()}">lun. 15/12</th>
+              <th class="num">Jours atteints</th>
+            </tr>
+          </thead>
+          <tbody>
+            <th:block th:each="b : ${history.supervisors()}">
+              <tr th:each="t, it : ${b.history().teams()}" th:with="p=${t.total()}">
+                <td th:if="${it.first}" th:rowspan="${it.size}" class="hist-daily-sup">
+                  <a class="hist-member" th:href="'#sup-' + ${b.superviseur().id}" th:text="${b.superviseur().fullName}">Superviseur</a>
+                </td>
+                <td th:text="${t.chef() != null ? t.chef().fullName : 'Agents sans chef d''équipe'}">Équipe</td>
+                <th:block th:each="j : ${p.jours()}"><td th:replace="~{historique-admin :: dayCell(${j})}"></td></th:block>
+                <td class="num" th:text="${p.joursAtteints()} + ' / 7'">0 / 7</td>
+              </tr>
+            </th:block>
+            <tr th:each="t, it : ${history.unassigned().teams()}" th:with="p=${t.total()}">
+              <td th:if="${it.first}" th:rowspan="${it.size}" class="hist-daily-sup agent-muted">Sans superviseur</td>
+              <td th:text="${t.chef() != null ? t.chef().fullName : 'Agents sans chef d''équipe'}">Équipe</td>
+              <th:block th:each="j : ${p.jours()}"><td th:replace="~{historique-admin :: dayCell(${j})}"></td></th:block>
+              <td class="num" th:text="${p.joursAtteints()} + ' / 7'">0 / 7</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr th:with="p=${history.total()}">
+              <th colspan="2">Toutes les équipes</th>
+              <th:block th:each="j : ${p.jours()}"><td th:replace="~{historique-admin :: dayCell(${j})}"></td></th:block>
+              <td class="num" th:text="${p.joursAtteints()} + ' / 7'">0 / 7</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Case d'un jour : foyers / objectif, en vert si l'objectif est atteint. -->
+  <table th:remove="all"><tr><td th:fragment="dayCell(j)" class="num hist-daily-cell"
+      th:classappend="${j.atteint()} ? 'is-met' : (${j.foyers() > 0} ? 'is-below' : '')"
+      th:title="${j.label()} + ' : ' + ${j.foyers()} + ' foyer(s)' + (${j.objectif() > 0} ? ' sur un objectif de ' + ${j.objectif()} : '')">
+    <strong th:text="${j.foyers()}">0</strong><span th:if="${j.objectif() > 0}" class="hist-daily-obj" th:text="' / ' + ${j.objectif()}"> / 30</span>
+  </td></tr></table>
 
   <!-- Détail : chaque superviseur, puis ses équipes (chef d'équipe en tête). -->
   <section class="table-section hist-sup" th:each="b : ${history.supervisors()}" th:id="'sup-' + ${b.superviseur().id}">

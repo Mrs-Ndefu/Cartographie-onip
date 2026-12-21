@@ -148,19 +148,19 @@ public class DashboardController {
         // Sites de repérage, affichés sur la même carte (couche distincte, filtrable côté page).
         model.addAttribute("sitePoints", siteService.mapPoints(province, ville, commune));
 
-        long countComplet = householdRepository.countByStatusAndArchivedFalse(HouseholdStatus.COMPLET);
-        // Volontairement tous ménages confondus (retirés ou non) : ce compteur ne doit pas
-        // bouger quand un ménage est retiré/restauré, seul le compteur "Retirés" en dessous
-        // reflète ce mouvement.
-        model.addAttribute("total", householdRepository.count());
-        model.addAttribute("population", dashboardService.populationTotal());
-        model.addAttribute("countComplet", countComplet);
+        // Cloche : tous les incomplets à traiter, quels que soient les filtres.
         model.addAttribute("countIncomplet", teamScope.countIncompleteHouseholds(scope));
         model.addAttribute("countSitesIncomplets", teamScope.countIncompleteSites(scope));
-        model.addAttribute("countArchived", householdRepository.countByArchivedTrue());
 
-        model.addAttribute("registrationCounts", dashboardService.registrationCounts());
-        model.addAttribute("monthlyRegistrations", dashboardService.monthlyRegistrations(12));
+        // Chiffres du haut de la page (total, population, complets, incomplets, retirés, jour,
+        // mois, année, graphique mensuel) : mêmes filtres de lieu, de zone et de période que le
+        // tableau. Le statut ne s'y applique pas (complets et incomplets restent tous deux visibles).
+        Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
+        String[] lieu = resolvePlace(province, ville, commune);
+        GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, "", zone, dateFrom, dateTo);
+        model.addAttribute("resume", geoStatsService.summary(criteria, scope));
+        model.addAttribute("filtered", zone != null || criteria.province() != null || criteria.commune() != null
+                || dateFrom != null || dateTo != null);
 
         return "dashboard";
     }
@@ -189,7 +189,8 @@ public class DashboardController {
             Model model) {
         addCurrentAgent(authentication, model);
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
-        GeoStatsService.Criteria criteria = statsCriteria(province, ville, commune, quartier, statut, zone, dateFrom, dateTo);
+        String[] lieu = resolvePlace(province, ville, commune);
+        GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, statut, zone, dateFrom, dateTo);
         GeoStatsService.GeoStats geo = geoStatsService.stats(criteria);
         model.addAttribute("geo", geo);
         model.addAttribute("criteria", criteria);
@@ -202,10 +203,9 @@ public class DashboardController {
         List<UUID> scope = teamScope.incompleteScope(authentication.getName());
         model.addAttribute("countIncomplet", teamScope.countIncompleteHouseholds(scope));
         model.addAttribute("countSitesIncomplets", teamScope.countIncompleteSites(scope));
-        // Total foyers et population : toujours toute la RDC, quels que soient les filtres.
-        long[] totals = geoStatsService.globalTotals();
-        model.addAttribute("totalFoyers", totals[0]);
-        model.addAttribute("totalPopulation", totals[1]);
+        // Chiffres du haut de la page (total foyers, population, complets, incomplets, jour, mois,
+        // année) : selon tous les filtres de la page.
+        model.addAttribute("resume", geoStatsService.summary(criteria, scope));
         // Nom du lieu dans les titres : la zone choisie, sinon le lieu (RDC, province, ville...).
         model.addAttribute("placeLabel", zone != null ? zone.getName() : geo.place());
         model.addAttribute("links", new StatsLinks(zone == null ? null : zone.getId().toString(), criteria.statut(),
@@ -249,6 +249,21 @@ public class DashboardController {
         model.addAttribute("filtered", zone != null || criteria.province() != null || !criteria.statut().isEmpty()
                 || dateFrom != null || dateTo != null);
         return "stats";
+    }
+
+    // Lieu choisi dans les filtres : une commune (ou une ville) choisie sans sa province ou sa ville
+    // les retrouve d'après les foyers enregistrés, pour filtrer sans passer par chaque niveau.
+    private String[] resolvePlace(String province, String ville, String commune) {
+        boolean noProvince = province == null || province.isBlank();
+        boolean noVille = ville == null || ville.isBlank();
+        boolean hasCommune = commune != null && !commune.isBlank();
+        if ((noProvince || (noVille && hasCommune)) && (hasCommune || !noVille)) {
+            String[] parents = geoStatsService.parents(ville, commune);
+            if (parents != null) {
+                return new String[]{parents[0], noVille && hasCommune ? parents[1] : ville, commune};
+            }
+        }
+        return new String[]{province, ville, commune};
     }
 
     // Filtres de la page Statistiques ; une zone impose sa province et sa ville et limite à ses
