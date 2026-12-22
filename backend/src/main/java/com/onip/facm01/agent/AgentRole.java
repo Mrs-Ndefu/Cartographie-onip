@@ -24,6 +24,10 @@ public enum AgentRole {
     // canBeManagedBy).
     CHEF_EQUIPE,
     DIRECTION_GENERALE,
+    // Ressources humaines (SIRH) : tient les dossiers du personnel (création, import Excel, pièces
+    // jointes, liaison aux comptes). Pas d'accès aux foyers ni à la gestion des comptes ; consulte
+    // les campagnes et les présences. Compte web uniquement, créé par l'ADMIN ou le SUPER_ADMIN.
+    GESTIONNAIRE_RH,
     AGENT;
 
     // Libellé affiché dans le tableau de bord.
@@ -35,6 +39,7 @@ public enum AgentRole {
             case SUPERVISEUR -> "Superviseur";
             case CHEF_EQUIPE -> "Chef d'équipe";
             case DIRECTION_GENERALE -> "Direction générale";
+            case GESTIONNAIRE_RH -> "Gestionnaire RH";
             case AGENT -> "Agent";
         };
     }
@@ -146,6 +151,16 @@ public enum AgentRole {
 
     // Page d'accueil après connexion au tableau de bord web (cf. SecurityConfig#dashboardFilterChain,
     // qui applique la même logique dans son successHandler — ce booléen y sert de référence).
+    // Dossiers du personnel (SIRH) : consultation (Direction générale et super-superviseur en lecture
+    // seule) et gestion (ressources humaines et administrateurs). Cf. PersonnelService, SecurityConfig.
+    public boolean canViewPersonnel() {
+        return canManagePersonnel() || this == SUPER_SUPERVISEUR || this == DIRECTION_GENERALE;
+    }
+
+    public boolean canManagePersonnel() {
+        return isAdminTier() || this == GESTIONNAIRE_RH;
+    }
+
     public String homePath() {
         return "/dashboard/accueil";
     }
@@ -155,11 +170,11 @@ public enum AgentRole {
     // CHEF_EQUIPE (plus directement des AGENT) ; un CHEF_EQUIPE crée des AGENT.
     public List<AgentRole> assignableRoles() {
         return switch (this) {
-            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
-            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, AGENT);
+            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT);
+            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT);
             case SUPERVISEUR -> List.of(CHEF_EQUIPE);
             case CHEF_EQUIPE -> List.of(AGENT);
-            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, AGENT -> List.of();
+            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT -> List.of();
         };
     }
 

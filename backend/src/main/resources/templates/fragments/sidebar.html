@@ -8,6 +8,7 @@
                    registre=${foyers or r == 'CHEF_EQUIPE'},
                    stats=${foyers or r == 'DIRECTION_GENERALE'},
                    perf=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE'},
+                   dossiers=${menuRole.canViewPersonnel()},
                    p=${menuPath}">
   <input type="checkbox" id="sirh-menu-toggle" class="sirh-menu-toggle" aria-hidden="true">
   <label for="sirh-menu-toggle" class="sirh-menu-button" title="Menu">☰</label>
@@ -36,6 +37,8 @@
     </th:block>
 
     <div class="sirh-group">Personnel</div>
+    <a th:if="${dossiers}" th:href="@{/dashboard/personnel}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/personnel')} ? 'active'">
+      <span class="sirh-ico">▤</span>Dossiers du personnel</a>
     <a th:if="${registre}" th:href="@{/dashboard/agents}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/agents')} ? 'active'">
       <span class="sirh-ico">☷</span>Registre des agents</a>
     <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">✎</span>Contrats et affectations<em>bientôt</em></span>

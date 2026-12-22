@@ -98,7 +98,12 @@
 
     <!-- Modules à venir -->
     <section class="acc-kpis acc-soon" aria-label="Modules à venir">
-      <div class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
+      <a th:if="${effectifs != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/personnel}">
+        <span class="acc-kpi-label">Effectif ONIP / recrutés</span>
+        <span class="acc-kpi-value"><span th:text="${effectifs.onipActifs()}">0</span> / <span th:text="${effectifs.recruesActives()}">0</span></span>
+        <span class="acc-kpi-sub" th:text="${effectifs.dossiers()} + ' dossier(s) · ' + ${effectifs.sansCompte()} + ' sans compte'">-</span>
+      </a>
+      <div th:unless="${effectifs != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>

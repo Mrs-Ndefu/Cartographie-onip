@@ -4,6 +4,7 @@ import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.campagne.CampagneService;
 import com.onip.facm01.campagne.CampagneStatut;
+import com.onip.facm01.personnel.PersonnelService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,11 +18,14 @@ public class AccueilController {
     private final AccueilService accueilService;
     private final AgentRepository agentRepository;
     private final CampagneService campagneService;
+    private final PersonnelService personnelService;
 
-    public AccueilController(AccueilService accueilService, AgentRepository agentRepository, CampagneService campagneService) {
+    public AccueilController(AccueilService accueilService, AgentRepository agentRepository, CampagneService campagneService,
+                             PersonnelService personnelService) {
         this.accueilService = accueilService;
         this.agentRepository = agentRepository;
         this.campagneService = campagneService;
+        this.personnelService = personnelService;
     }
 
     @GetMapping("/dashboard/accueil")
@@ -30,6 +34,7 @@ public class AccueilController {
         model.addAttribute("currentAgent", AgentDto.from(agent));
         model.addAttribute("a", accueilService.accueil(agent));
         model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
+        model.addAttribute("effectifs", agent.getRole().canViewPersonnel() ? personnelService.effectifs() : null);
         // Campagnes en cours que ce compte peut voir (le superviseur et le chef d'équipe : les leurs).
         model.addAttribute("campagnesEnCours", campagneService.visibles(agent).stream()
                 .filter(c -> c.getStatut() == CampagneStatut.EN_COURS).map(campagneService::resume).toList());

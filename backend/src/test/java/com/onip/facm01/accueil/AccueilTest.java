@@ -34,7 +34,7 @@ class AccueilTest {
     @Test
     void everyWebRoleOpensTheHomeWithItsMenu() throws Exception {
         for (AgentRole role : List.of(AgentRole.SUPER_ADMIN, AgentRole.ADMIN, AgentRole.SUPER_SUPERVISEUR,
-                AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.DIRECTION_GENERALE)) {
+                AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.DIRECTION_GENERALE, AgentRole.GESTIONNAIRE_RH)) {
             String login = "acc." + role.name().toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 6) + "@test.local";
             agentRepository.save(new Agent(UUID.randomUUID(), login, "x", "ACCUEIL " + role.name(), role));
             String html = mvc.perform(get("/dashboard/accueil").with(user(login).roles(role.name())))

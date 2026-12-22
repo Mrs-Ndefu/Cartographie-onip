@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dossier du personnel — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1 th:text="${d.nomComplet}">Dossier</h1>
+    <nav class="topbar-nav">
+      <a th:href="@{/dashboard/personnel}" class="link-btn">← Personnel</a>
+      <a th:if="${peutGerer}" th:href="@{/dashboard/personnel/{id}/edit(id=${d.id})}" class="link-btn">Modifier</a>
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+  <main class="acc-main">
+    <p class="acc-hello camp-meta">
+      <span class="camp-badge" th:classappend="${d.statut.css()}" th:text="${d.statut.label()}">Actif</span>
+      <span th:text="${d.type.label()} + ' · matricule ' + ${d.matricule}">type</span>
+      <span th:if="${d.fonction != null}" th:text="' · ' + ${d.fonction}"></span>
+    </p>
+    <div class="pers-grid">
+      <section class="acc-card">
+        <h2>Identité</h2>
+        <dl class="pers-dl">
+          <dt>Nom complet</dt><dd th:text="${d.nomComplet}">-</dd>
+          <dt>Sexe</dt><dd th:text="${d.sexe == 'M'} ? 'Masculin' : (${d.sexe == 'F'} ? 'Féminin' : '—')">-</dd>
+          <dt>Naissance</dt><dd><span th:text="${d.dateNaissance != null} ? ${#temporals.format(d.dateNaissance, 'dd/MM/yyyy')} : '—'">-</span>
+            <span th:if="${d.lieuNaissance != null}" th:text="' à ' + ${d.lieuNaissance}"></span>
+            <span th:if="${age != null}" th:text="' (' + ${age} + ' ans)'"></span></dd>
+          <dt>État civil</dt><dd th:text="${d.etatCivil} ?: '—'">-</dd>
+          <dt>Enfants</dt><dd th:text="${d.nombreEnfants} ?: '—'">-</dd>
+          <dt>Nationalité</dt><dd th:text="${d.nationalite} ?: '—'">-</dd>
+          <dt>Pièce d'identité</dt><dd th:text="${d.pieceType != null or d.pieceNumero != null} ? (${d.pieceType} ?: '') + ' ' + (${d.pieceNumero} ?: '') : '—'">-</dd>
+          <dt>Niveau d'études</dt><dd th:text="${d.niveauEtudes} ?: '—'">-</dd>
+        </dl>
+      </section>
+      <section class="acc-card">
+        <h2>Emploi</h2>
+        <dl class="pers-dl">
+          <dt>Type</dt><dd th:text="${d.type.label()}">-</dd>
+          <dt>Fonction</dt><dd th:text="${d.fonction} ?: '—'">-</dd>
+          <dt>Grade</dt><dd th:text="${d.grade} ?: '—'">-</dd>
+          <dt>Date d'entrée</dt><dd th:text="${d.dateEntree != null} ? ${#temporals.format(d.dateEntree, 'dd/MM/yyyy')} : '—'">-</dd>
+          <dt>Statut</dt><dd th:text="${d.statut.label()}">-</dd>
+          <th:block th:if="${d.dateSortie != null}">
+          <dt>Sortie</dt><dd th:text="${#temporals.format(d.dateSortie, 'dd/MM/yyyy')} + (${d.motifSortie != null} ? ' — ' + ${d.motifSortie} : '')">-</dd>
+          </th:block>
+        </dl>
+        <h2 class="mt-3">Contacts</h2>
+        <dl class="pers-dl">
+          <dt>Téléphone</dt><dd th:text="${d.telephone} ?: '—'">-</dd>
+          <dt>E-mail</dt><dd th:text="${d.email} ?: '—'">-</dd>
+          <dt>Adresse</dt><dd th:text="${d.adresse} ?: '—'">-</dd>
+          <dt>En cas d'urgence</dt><dd th:text="${d.urgenceNom != null or d.urgenceTelephone != null} ? (${d.urgenceNom} ?: '') + ' ' + (${d.urgenceTelephone} ?: '') : '—'">-</dd>
+        </dl>
+        <p th:if="${d.observations != null}" class="acc-card-sub pers-obs" th:text="${d.observations}">obs</p>
+      </section>
+    </div>
+
+    <section class="acc-card mt-3" id="compte">
+      <h2>Compte de l'application</h2>
+      <th:block th:if="${d.agent != null}">
+        <p><strong th:text="${d.agent.fullName}">Nom</strong> —
+          <span th:text="${d.agent.username}">login</span> · <span th:text="${d.agent.role.label()}">rôle</span>
+          <span th:unless="${d.agent.active}" class="camp-low"> · compte désactivé</span></p>
+        <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/compte/delier(id=${d.id})}" method="post"
+              onsubmit="return confirm('Retirer le lien entre ce dossier et ce compte ? Le compte n\'est pas modifié.')">
+          <button class="btn btn-sm btn-outline-secondary">Délier</button>
+        </form>
+      </th:block>
+      <th:block th:if="${d.agent == null}">
+        <p class="acc-card-sub">Aucun compte lié : cette personne n'utilise pas l'application, ou son compte n'a pas encore été relié.</p>
+        <form th:if="${peutGerer and comptesLiables != null and !comptesLiables.isEmpty()}" th:action="@{/dashboard/personnel/{id}/compte(id=${d.id})}" method="post" class="pers-inline">
+          <select name="agent" class="form-select form-select-sm" required>
+            <option value="">Choisir un compte…</option>
+            <option th:each="a : ${comptesLiables}" th:value="${a.id}" th:text="${a.fullName} + ' — ' + ${a.username} + ' (' + ${a.role.label()} + ')'">compte</option>
+          </select>
+          <button class="btn btn-sm btn-primary">Lier</button>
+        </form>
+      </th:block>
+    </section>
+
+    <section class="acc-card mt-3" th:if="${d.agent != null}">
+      <h2>Campagnes</h2>
+      <p th:if="${campagnes.isEmpty()}" class="acc-card-sub">Pas encore membre d'une campagne.</p>
+      <ul th:unless="${campagnes.isEmpty()}" class="pers-list">
+        <li th:each="m : ${campagnes}">
+          <a th:href="@{/dashboard/campagnes/{id}(id=${m.campagne.id})}" th:text="${m.campagne.nom}">campagne</a>
+          <span class="camp-badge" th:classappend="${m.campagne.statut.css()}" th:text="${m.campagne.statut.label()}">statut</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="acc-card mt-3" id="pieces">
+      <h2>Pièces jointes (<span th:text="${pieces.size()}">0</span>)</h2>
+      <p th:if="${pieces.isEmpty()}" class="acc-card-sub">Aucune pièce : carte d'électeur, CV, diplôme, contrat…</p>
+      <table th:unless="${pieces.isEmpty()}" class="households-table camp-table">
+        <thead><tr><th>Pièce</th><th>Fichier</th><th class="num">Taille</th><th>Déposée</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="p : ${pieces}">
+            <td th:text="${p.categorie().label()}">cat</td>
+            <td><a th:href="@{/dashboard/personnel/{id}/pieces/{p}(id=${d.id},p=${p.id()})}" th:text="${p.nomFichier()}">fichier</a></td>
+            <td class="num" th:text="${p.tailleLisible()}">0</td>
+            <td th:text="${#temporals.format(p.deposeAt(), 'dd/MM/yyyy HH:mm')} + (${p.deposePar() != null} ? ' · ' + ${p.deposePar()} : '')">date</td>
+            <td><form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/pieces/{p}/supprimer(id=${d.id},p=${p.id()})}" method="post"
+                      onsubmit="return confirm('Supprimer cette pièce du dossier ?')">
+                <button class="btn btn-sm btn-link text-danger p-0">Supprimer</button></form></td>
+          </tr>
+        </tbody>
+      </table>
+      <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/pieces(id=${d.id})}" method="post" enctype="multipart/form-data" class="pers-inline mt-2">
+        <select name="categorie" class="form-select form-select-sm">
+          <option th:each="c : ${categories}" th:value="${c}" th:text="${c.label()}">cat</option>
+        </select>
+        <input type="file" name="fichier" accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm" required>
+        <button class="btn btn-sm btn-primary">Ajouter</button>
+        <small class="acc-card-sub">PDF, JPEG ou PNG, 10 Mo au plus.</small>
+      </form>
+    </section>
+
+    <section class="acc-card mt-3">
+      <h2>Journal du dossier</h2>
+      <ul class="pers-journal">
+        <li th:each="j : ${journal}">
+          <span class="pers-journal-date" th:text="${#temporals.format(j.at, 'dd/MM/yyyy HH:mm')}">date</span>
+          <span th:text="${j.action}">action</span>
+          <span class="acc-card-sub" th:if="${j.par != null}" th:text="'— ' + ${j.par}">par</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

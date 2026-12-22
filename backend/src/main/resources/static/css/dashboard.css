@@ -4219,3 +4219,33 @@ body:has(.sirh-sidebar) .topbar h1 { text-align: left; font-size: 1.05rem; margi
   .acc-camp { grid-template-columns: 1fr; gap: 0.3rem; }
   .acc-camp-nums { white-space: normal; }
 }
+
+/* --- Dossiers du personnel --- */
+.pers-filtres { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pers-filtres input[type=search] { min-width: 240px; }
+.pers-filtres select { width: auto; }
+.pers-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pers-actl, .pers-inline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pers-inline select, .pers-inline input[type=file] { width: auto; max-width: 420px; }
+.pers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1rem; }
+.pers-grid h2, #compte h2, #pieces h2 { font-size: 1rem; font-weight: 800; }
+.pers-dl { display: grid; grid-template-columns: 150px 1fr; gap: 0.35rem 0.8rem; margin: 0; font-size: 0.88rem; }
+.pers-dl dt { color: var(--ink-muted); font-weight: 600; }
+.pers-dl dd { margin: 0; }
+.pers-obs { white-space: pre-line; }
+.pers-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.pers-journal { list-style: none; padding: 0; margin: 0; font-size: 0.85rem; }
+.pers-journal li { padding: 0.3rem 0; border-top: 1px solid var(--border); }
+.pers-journal li:first-child { border-top: 0; }
+.pers-journal-date { color: var(--ink-muted); margin-right: 0.6rem; font-variant-numeric: tabular-nums; }
+.pers-erreurs { color: #b91c1c; font-size: 0.85rem; margin: 0; }
+.pers-etapes { font-size: 0.88rem; line-height: 1.6; }
+.pers-span2 { grid-column: span 2; }
+.pers-form fieldset { padding: 1rem 1.2rem; }
+.pers-actif { background: #dcfce7; color: #166534; }
+.pers-suspendu { background: #fef3c7; color: #92400e; }
+.pers-sorti { background: #e5e7eb; color: #374151; }
+@media (max-width: 760px) {
+  .pers-dl { grid-template-columns: 1fr; }
+  .pers-span2 { grid-column: auto; }
+}
