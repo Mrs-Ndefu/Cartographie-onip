@@ -34,11 +34,22 @@
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
   <main class="acc-main">
-    <p class="acc-hello camp-meta">
-      <span class="camp-badge" th:classappend="${d.statut.css()}" th:text="${d.statut.label()}">Actif</span>
-      <span th:text="${d.type.label()} + ' · matricule ' + ${d.matricule}">type</span>
-      <span th:if="${d.fonction != null}" th:text="' · ' + ${d.fonction}"></span>
-    </p>
+    <section class="det-hero">
+      <span class="det-avatar" th:text="${#strings.isEmpty(d.nomComplet)} ? '?' : ${#strings.toUpperCase(#strings.substring(d.nomComplet,0,1))}">A</span>
+      <div class="det-hero-body">
+        <span class="det-eyebrow">Dossier du personnel</span>
+        <h2 th:text="${d.nomComplet}">Nom</h2>
+        <div class="det-hero-meta">
+          <span class="camp-badge" th:classappend="${d.statut.css()}" th:text="${d.statut.label()}">Actif</span>
+          <span class="det-chip" th:text="${d.type.label()}">type</span>
+          <span class="det-chip" th:text="'Matricule ' + ${d.matricule}">mat</span>
+          <span class="det-chip" th:if="${d.fonction != null}" th:text="${d.fonction}">fonction</span>
+        </div>
+      </div>
+      <div class="det-hero-actions" th:if="${peutGerer}">
+        <a class="det-btn" th:href="@{/dashboard/personnel/{id}/edit(id=${d.id})}"><svg aria-hidden="true"><use href="#si-pencil"/></svg>Modifier</a>
+      </div>
+    </section>
     <div class="pers-grid">
       <section class="acc-card">
         <h2>Identité</h2>

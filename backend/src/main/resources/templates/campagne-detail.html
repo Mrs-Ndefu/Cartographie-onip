@@ -157,7 +157,7 @@
       <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs qui ne sont pas déjà dans une autre campagne en cours ou en préparation. Ceux des zones de la campagne apparaissent en premier.</p>
       <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible.</p>
       <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post">
-        <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…"
+        <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…" onkeydown="if(event.key==='Enter'){event.preventDefault();}"
                oninput="var q=this.value.toLowerCase();this.form.querySelectorAll('.camp-check').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)<0?'none':''});">
         <div class="camp-zone-list camp-candidates">
           <label th:each="a : ${candidats}" class="camp-check">

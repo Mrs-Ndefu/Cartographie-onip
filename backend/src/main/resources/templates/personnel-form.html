@@ -32,7 +32,11 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-folder"/></svg></span>
+      <div><h2 th:text="${dossier == null} ? 'Nouveau dossier' : 'Modifier : ' + ${dossier.nomComplet}">Dossier</h2><p>Identité, emploi et contacts de la personne.</p></div>
+    </div>
     <form class="camp-form pers-form" method="post"
           th:action="${dossier == null} ? @{/dashboard/personnel} : @{/dashboard/personnel/{id}/edit(id=${dossier.id})}">
       <fieldset class="acc-card">
@@ -98,7 +102,7 @@
         </div>
         <label>Observations<textarea name="observations" rows="3" maxlength="2000" class="form-control form-control-sm" th:text="${f.observations}"></textarea></label>
       </fieldset>
-      <div>
+      <div class="form-actions">
         <button class="btn btn-primary" th:text="${dossier == null} ? 'Créer le dossier' : 'Enregistrer'">Enregistrer</button>
         <a class="btn btn-link" th:href="${dossier == null} ? @{/dashboard/personnel} : @{/dashboard/personnel/{id}(id=${dossier.id})}">Annuler</a>
       </div>

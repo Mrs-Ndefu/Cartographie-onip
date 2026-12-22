@@ -31,9 +31,12 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span>
+      <div><h2>Congé ou permission</h2><p>Absence autorisée : type, période et rémunération.</p></div>
+    </div>
     <section class="acc-card">
-      <a th:href="@{/dashboard/conges}" class="small">← Congés et permissions</a>
       <form th:action="@{/dashboard/conges}" method="post" class="pers-form mt-2">
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label">Personne</label>
@@ -60,7 +63,10 @@
           <div class="col-12"><label class="pers-check"><input type="checkbox" name="approuver" value="true"> approuver tout de suite
             (congé déjà accordé par la hiérarchie)</label></div>
         </div>
-        <button class="btn btn-primary mt-3">Enregistrer</button>
+        <div class="form-actions">
+          <button class="btn btn-primary">Enregistrer</button>
+          <a class="btn btn-link" th:href="@{/dashboard/conges}">Annuler</a>
+        </div>
       </form>
     </section>
   </main>

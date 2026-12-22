@@ -32,7 +32,11 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-file"/></svg></span>
+      <div><h2 th:text="${contrat != null} ? 'Modifier le contrat ' + ${contrat.numero} : (${renouvelle != null} ? 'Renouveler le contrat' : 'Nouveau contrat') + (${dossierChoisi != null} ? ' — ' + ${dossierChoisi.nomComplet} : '')">Contrat</h2><p>Engagement d'une personne du personnel : affectation, période et rémunération.</p></div>
+    </div>
     <form class="camp-form pers-form" method="post"
           th:action="${contrat != null} ? @{/dashboard/contrats/{id}/edit(id=${contrat.id})} : (${renouvelle != null} ? @{/dashboard/contrats/{id}/renouveler(id=${renouvelle})} : @{/dashboard/contrats})">
       <fieldset class="acc-card">
@@ -82,7 +86,7 @@
         <label>Conditions particulières<textarea name="conditions" rows="3" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"></textarea></label>
       </fieldset>
       <input th:if="${contrat != null or renouvelle != null}" type="hidden" name="dossierId" th:value="${f.dossierId}">
-      <div>
+      <div class="form-actions">
         <button class="btn btn-primary" th:text="${contrat != null} ? 'Enregistrer' : 'Enregistrer le contrat'">Enregistrer</button>
         <a class="btn btn-link" th:href="${contrat != null} ? @{/dashboard/contrats/{id}(id=${contrat.id})} : @{/dashboard/contrats}">Annuler</a>
       </div>

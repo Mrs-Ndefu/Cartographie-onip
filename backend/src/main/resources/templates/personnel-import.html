@@ -32,7 +32,11 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-archive"/></svg></span>
+      <div><h2>Import du personnel</h2><p>Importez le fichier Excel du personnel pour créer ou mettre à jour les dossiers.</p></div>
+    </div>
     <section class="acc-card" th:if="${erreurs != null}">
       <h2>Lignes à corriger</h2>
       <ul class="pers-erreurs"><li th:each="e : ${erreurs}" th:text="${e}">erreur</li></ul>

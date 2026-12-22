@@ -36,10 +36,23 @@
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
   <main class="acc-main">
-    <p class="acc-hello camp-meta">
-      <span class="camp-badge" th:classappend="${statutContrat.css()}" th:text="${statutContrat.label()}">st</span>
-      <span th:text="${c.type.label()} + ' · ' + ${c.numero}">type</span>
-    </p>
+    <section class="det-hero det-hero-contrat">
+      <span class="det-avatar det-avatar-ico" aria-hidden="true"><svg><use href="#si-file"/></svg></span>
+      <div class="det-hero-body">
+        <span class="det-eyebrow" th:text="${c.type.label()}">Contrat</span>
+        <h2 th:text="${c.numero} + ' — ' + ${c.dossier.nomComplet}">CTR</h2>
+        <div class="det-hero-meta">
+          <span class="camp-badge" th:classappend="${statutContrat.css()}" th:text="${statutContrat.label()}">st</span>
+          <span class="det-chip" th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">période</span>
+          <span class="det-chip" th:text="${c.fonction}">fonction</span>
+          <span class="det-chip" th:if="${c.campagne != null}" th:text="${c.campagne.nom}">campagne</span>
+        </div>
+      </div>
+      <div class="det-hero-actions">
+        <a class="det-btn" th:href="@{/dashboard/contrats/{id}/imprimer(id=${c.id})}" target="_blank"><svg aria-hidden="true"><use href="#si-file"/></svg>Imprimer</a>
+        <a class="det-btn" th:if="${peutGerer and c.resilieLe == null}" th:href="@{/dashboard/contrats/{id}/edit(id=${c.id})}"><svg aria-hidden="true"><use href="#si-pencil"/></svg>Modifier</a>
+      </div>
+    </section>
     <div class="pers-grid">
       <section class="acc-card">
         <h2>Engagement</h2>

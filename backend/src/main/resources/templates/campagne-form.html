@@ -25,7 +25,11 @@
   <section class="agents-messages" style="padding:0 1.75rem">
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-target"/></svg></span>
+      <div><h2 th:text="${campagne == null} ? 'Nouvelle campagne' : 'Modifier : ' + ${campagne.nom}">Campagne</h2><p>Définissez la période, le budget et les zones couvertes par l'opération.</p></div>
+    </div>
     <form class="acc-card camp-form" method="post"
           th:action="${campagne == null} ? @{/dashboard/campagnes} : @{/dashboard/campagnes/{id}/edit(id=${campagne.id})}">
       <label>Nom de la campagne *
@@ -55,7 +59,10 @@
         </div>
       </fieldset>
       <p class="acc-card-sub">Objectif fixe : 30 foyers par jour et par agent, du lundi au samedi.</p>
-      <button type="submit" class="btn btn-primary" th:text="${campagne == null} ? 'Créer la campagne' : 'Enregistrer'">Créer</button>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" th:text="${campagne == null} ? 'Créer la campagne' : 'Enregistrer'">Créer</button>
+        <a class="btn btn-link" th:href="${campagne == null} ? @{/dashboard/campagnes} : @{/dashboard/campagnes/{id}(id=${campagne.id})}">Annuler</a>
+      </div>
     </form>
   </main>
 </body>
