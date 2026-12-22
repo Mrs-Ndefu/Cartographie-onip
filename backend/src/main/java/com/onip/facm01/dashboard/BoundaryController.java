@@ -1,6 +1,5 @@
 package com.onip.facm01.dashboard;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +22,12 @@ public class BoundaryController {
         this.boundaryService = boundaryService;
     }
 
+    // Renvoyé sous forme de texte déjà sérialisé : avec Spring Boot 4 (Jackson 3), un ObjectNode de
+    // Jackson 2 serait décrit comme un objet ordinaire ({"array":false,...}) au lieu du GeoJSON, et
+    // la carte n'afficherait plus aucun contour.
     @GetMapping(value = "/dashboard/boundaries/{level}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ObjectNode boundaries(@PathVariable String level) {
-        return boundaryService.geoJson(BoundaryService.Level.of(level));
+    public String boundaries(@PathVariable String level) {
+        return boundaryService.geoJson(BoundaryService.Level.of(level)).toString();
     }
 
     @GetMapping("/dashboard/boundaries/{level}/export.csv")
