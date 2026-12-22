@@ -5011,3 +5011,58 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
 .hist-perf-table td [class*="badge"], .hist-perf-table td .btn { white-space: nowrap; }
 /* Filtre d'en-tête : passe sous le titre seulement quand la place manque. */
 .households-table .th-with-filter, .households-table .filter-date-group { flex-wrap: wrap; }
+
+/* ==== Page Statistiques : présentation professionnelle, couleurs foncées ==== */
+.stats-page { --kpi1: #0b2447; --kpi2: #19376d; }
+/* Barre de filtres : bandeau bleu nuit collé sous la barre du haut */
+.stats-page > form.stats-filters { background: linear-gradient(90deg, #071a33, #0f2f57); border-bottom: none;
+  box-shadow: 0 6px 18px rgba(3, 12, 28, 0.25); }
+.stats-page > form.stats-filters label { color: #b9cbe3; font-weight: 700; font-size: 0.64rem; letter-spacing: 0.06em; }
+.stats-page > form.stats-filters .filter-select, .stats-page > form.stats-filters .filter-date {
+  background-color: rgba(255, 255, 255, 0.08); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
+.stats-page > form.stats-filters .filter-select option { color: #0f172a; }
+.stats-page > form.stats-filters .filter-date::-webkit-calendar-picker-indicator { filter: invert(1); }
+.stats-page > form.stats-filters .stats-filters-reset { color: #93c5fd; }
+.stats-page .hero-row { padding-top: 1.1rem; }
+/* En-têtes de section */
+.stats-page .demo-header h2 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.12rem; font-weight: 800; color: #0b2447; }
+.stats-page .demo-header h2::before { content: ""; width: 4px; height: 1.15rem; border-radius: 4px; background: linear-gradient(#2563eb, #0b2447); }
+.stats-page .demo-header p { font-size: 0.76rem; max-width: 70rem; }
+.stats-page .geo-crumbs { display: inline-flex; padding: 0.2rem 0.75rem; border-radius: 999px; background: #0f2f57; font-size: 0.78rem; }
+.stats-page .geo-crumbs a { color: #93c5fd; }
+.stats-page .geo-crumbs strong, .stats-page .geo-sep { color: #fff; }
+.kpi-group-title { display: flex; align-items: center; gap: 0.6rem; margin: 0.3rem 0 -0.35rem; font-size: 0.66rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.08em; color: #475569; }
+.kpi-group-title::after { content: ""; flex: 1; height: 1px; background: #d5deea; }
+/* Tuiles de chiffres foncées : icône, valeur, libellé */
+.stats-page .demo-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
+.stats-page .demo-tiles .stat-card {
+  position: relative; overflow: hidden; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.8rem; row-gap: 0.1rem;
+  align-items: center; padding: 0.85rem 1rem; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 14px;
+  background: linear-gradient(135deg, var(--kpi1), var(--kpi2)); box-shadow: 0 8px 20px rgba(3, 12, 28, 0.18);
+}
+.stats-page .demo-tiles .stat-card::after { content: ""; position: absolute; right: -30px; top: -30px; width: 90px; height: 90px;
+  border-radius: 50%; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
+.stats-page .demo-tiles .stat-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(3, 12, 28, 0.28); }
+.stats-page .kpi-ico { grid-row: 1 / span 2; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+  color: #fff; background: rgba(255, 255, 255, 0.12); }
+.stats-page .kpi-ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stats-page .demo-tiles .stat-value { font-size: 1.45rem; line-height: 1.1; color: #fff; }
+.stats-page .demo-tiles .stat-label { font-size: 0.72rem; line-height: 1.25; color: rgba(255, 255, 255, 0.72); font-weight: 600; }
+.stats-page .stat-card.complet { --kpi1: #052e16; --kpi2: #166534; }
+.stats-page .stat-card.incomplet { --kpi1: #431407; --kpi2: #9a3412; }
+.stats-page .stat-card.demo-hommes { --kpi1: #0c1a4d; --kpi2: #1e3a8a; }
+.stats-page .stat-card.demo-femmes { --kpi1: #431407; --kpi2: #c2410c; }
+/* Cartes de graphiques et de tableaux : titre sur bandeau bleu nuit */
+.stats-page .chart-card { border: 1px solid #d5deea; border-radius: 14px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06); overflow: hidden; padding-top: 0; }
+.stats-page .chart-card > h2, .stats-page .chart-card > .geo-card-head {
+  margin: 0 -1.4rem 0.9rem; padding: 0.7rem 1.4rem; background: linear-gradient(90deg, #071a33, #0f2f57); }
+.stats-page .chart-card h2 { display: flex; align-items: center; gap: 0.5rem; color: #fff; font-weight: 800; font-size: 0.74rem; letter-spacing: 0.07em; margin-bottom: 0; }
+.stats-page .chart-card > h2 { margin-bottom: 0.9rem; }
+.stats-page .chart-card h2::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: #60a5fa; }
+.stats-page .geo-card-head a { color: #93c5fd; }
+.stats-page .geo-card-head .geo-card-note { color: #b9cbe3; }
+.stats-page .geo-card-head .table-card-count { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.stats-page .geo-grid-solo { grid-template-columns: 1fr; }
+.stats-page .chart-card .households-table thead th { background: #14386b; }
+.stats-page .geo-card-head .geo-card-note { margin-top: 0.2rem; }
