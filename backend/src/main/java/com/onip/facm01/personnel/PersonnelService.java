@@ -98,7 +98,7 @@ public class PersonnelService {
         this.campagneMembres = campagneMembres;
     }
 
-    static LocalDate today() {
+    public static LocalDate today() {
         return LocalDate.now(DashboardService.ZONE);
     }
 
@@ -160,8 +160,16 @@ public class PersonnelService {
         return journal.findTop50ByDossierIdOrderByAtDesc(dossierId);
     }
 
-    public List<CampagneMembre> campagnes(Dossier d) {
-        return d.getAgent() == null ? List.of() : campagneMembres.findByAgent_Id(d.getAgent().getId());
+    /** Campagnes dont le compte lié fait (ou a fait) partie de l'équipe. */
+    @Transactional(readOnly = true)
+    public List<com.onip.facm01.campagne.Campagne> campagnes(Dossier d) {
+        if (d.getAgent() == null) {
+            return List.of();
+        }
+        List<com.onip.facm01.campagne.Campagne> out = campagneMembres.findByAgent_Id(d.getAgent().getId()).stream()
+                .map(CampagneMembre::getCampagne).toList();
+        out.forEach(org.hibernate.Hibernate::initialize);
+        return out;
     }
 
     /** Comptes qu'on peut lier à ce dossier : ceux sans dossier, les plus probables en premier. */
@@ -452,7 +460,7 @@ public class PersonnelService {
 
     // ---------------------------------------------------------------- outils
 
-    void noter(UUID dossierId, String par, String action) {
+    public void noter(UUID dossierId, String par, String action) {
         journal.save(new JournalDossier(dossierId, par, action));
     }
 

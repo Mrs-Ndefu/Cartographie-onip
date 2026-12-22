@@ -104,7 +104,7 @@
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadrant</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
-            <th class="num">Moyenne / jour</th><th class="num">Jours ≥ 30</th><th class="num">Présence</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
+            <th class="num">Moyenne / jour</th><th class="num">Jours ≥ 30</th><th class="num">Présence</th><th th:if="${contrats != null}">Contrat</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
           <tbody>
             <tr th:if="${t.lignes().isEmpty()}"><td colspan="9" class="text-muted">Aucun membre pour le moment.</td></tr>
             <tr th:each="l : ${t.lignes()}">
@@ -118,6 +118,9 @@
               <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.moyenne() >= 30} ? 'camp-ok' : 'camp-low'" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
               <td class="num" th:text="${l.joursObjectif()}">0</td>
               <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
+              <td th:if="${contrats != null}" th:with="sc=${contrats.get(l.agent().id)}">
+                <span th:if="${sc != null and #strings.startsWith(sc, 'OK ')}" class="camp-ok" th:text="${#strings.substring(sc, 3)}">CTR</span>
+                <span th:if="${sc != null and !#strings.startsWith(sc, 'OK ')}" class="camp-low" th:text="${sc}">Sans contrat</span></td>
               <td th:if="${peutGerer and c.ouverte}">
                 <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
                       onsubmit="return confirm('Retirer cette personne de l’équipe de la campagne ?');">

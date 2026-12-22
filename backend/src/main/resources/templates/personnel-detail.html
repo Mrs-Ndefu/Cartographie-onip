@@ -100,13 +100,33 @@
       </th:block>
     </section>
 
+    <section class="acc-card mt-3" id="contrats">
+      <div class="camp-head"><h2>Contrats</h2>
+        <a th:if="${peutGerer and d.statut.name() != 'SORTI'}" th:href="@{/dashboard/contrats/new(dossier=${d.id})}" class="btn btn-sm btn-primary">+ Nouveau contrat</a></div>
+      <p th:if="${contrats.isEmpty()}" class="acc-card-sub">Aucun contrat.</p>
+      <table th:unless="${contrats.isEmpty()}" class="households-table camp-table">
+        <thead><tr><th>N°</th><th>Type</th><th>Campagne</th><th>Fonction</th><th>Période</th><th>Rémunération</th><th>Statut</th></tr></thead>
+        <tbody>
+          <tr th:each="c : ${contrats}" th:with="st=${c.statut(today)}">
+            <td><a th:href="@{/dashboard/contrats/{id}(id=${c.id})}" th:text="${c.numero}">CTR</a></td>
+            <td th:text="${c.type.label()}">t</td>
+            <td th:text="${c.campagne != null} ? ${c.campagne.nom} : '—'">c</td>
+            <td th:text="${c.fonction}">f</td>
+            <td th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.finEffective, 'dd/MM/yyyy')}">p</td>
+            <td th:text="${c.remuneration} ?: '—'">r</td>
+            <td><span class="camp-badge" th:classappend="${st.css()}" th:text="${st.label()}">st</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
     <section class="acc-card mt-3" th:if="${d.agent != null}">
       <h2>Campagnes</h2>
       <p th:if="${campagnes.isEmpty()}" class="acc-card-sub">Pas encore membre d'une campagne.</p>
       <ul th:unless="${campagnes.isEmpty()}" class="pers-list">
-        <li th:each="m : ${campagnes}">
-          <a th:href="@{/dashboard/campagnes/{id}(id=${m.campagne.id})}" th:text="${m.campagne.nom}">campagne</a>
-          <span class="camp-badge" th:classappend="${m.campagne.statut.css()}" th:text="${m.campagne.statut.label()}">statut</span>
+        <li th:each="cp : ${campagnes}">
+          <a th:href="@{/dashboard/campagnes/{id}(id=${cp.id})}" th:text="${cp.nom}">campagne</a>
+          <span class="camp-badge" th:classappend="${cp.statut.css()}" th:text="${cp.statut.label()}">statut</span>
         </li>
       </ul>
     </section>

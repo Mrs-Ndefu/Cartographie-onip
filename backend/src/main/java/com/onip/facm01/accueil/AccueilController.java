@@ -5,6 +5,7 @@ import com.onip.facm01.agent.AgentRepository;
 import com.onip.facm01.campagne.CampagneService;
 import com.onip.facm01.campagne.CampagneStatut;
 import com.onip.facm01.personnel.PersonnelService;
+import com.onip.facm01.contrat.ContratService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,9 +20,11 @@ public class AccueilController {
     private final AgentRepository agentRepository;
     private final CampagneService campagneService;
     private final PersonnelService personnelService;
+    private final ContratService contratService;
 
     public AccueilController(AccueilService accueilService, AgentRepository agentRepository, CampagneService campagneService,
-                             PersonnelService personnelService) {
+                             PersonnelService personnelService, ContratService contratService) {
+        this.contratService = contratService;
         this.accueilService = accueilService;
         this.agentRepository = agentRepository;
         this.campagneService = campagneService;
@@ -35,6 +38,7 @@ public class AccueilController {
         model.addAttribute("a", accueilService.accueil(agent));
         model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
         model.addAttribute("effectifs", agent.getRole().canViewPersonnel() ? personnelService.effectifs() : null);
+        model.addAttribute("contratsFinProche", agent.getRole().canViewPersonnel() ? contratService.nombreFinProche() : null);
         // Campagnes en cours que ce compte peut voir (le superviseur et le chef d'équipe : les leurs).
         model.addAttribute("campagnesEnCours", campagneService.visibles(agent).stream()
                 .filter(c -> c.getStatut() == CampagneStatut.EN_COURS).map(campagneService::resume).toList());

@@ -41,7 +41,10 @@
       <span class="sirh-ico">▤</span>Dossiers du personnel</a>
     <a th:if="${registre}" th:href="@{/dashboard/agents}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/agents')} ? 'active'">
       <span class="sirh-ico">☷</span>Registre des agents</a>
-    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">✎</span>Contrats et affectations<em>bientôt</em></span>
+    <a th:if="${dossiers}" th:href="@{/dashboard/contrats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/contrats')} ? 'active'">
+      <span class="sirh-ico">✎</span>Contrats</a>
+    <a th:if="${dossiers}" th:href="@{/dashboard/affectations}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/affectations')} ? 'active'">
+      <span class="sirh-ico">⇄</span>Affectations</a>
 
     <div class="sirh-group">Temps de travail</div>
     <a th:href="@{/dashboard/presences}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/presences')} ? 'active'">

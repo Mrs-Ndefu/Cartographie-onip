@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contrat — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1 th:text="${contrat != null} ? 'Modifier le contrat ' + ${contrat.numero} : (${renouvelle != null} ? 'Renouveler le contrat' : 'Nouveau contrat') + (${dossierChoisi != null} ? ' — ' + ${dossierChoisi.nomComplet} : '')">Contrat</h1>
+    <nav class="topbar-nav">
+      <a th:href="${dossierChoisi != null} ? @{/dashboard/personnel/{id}(id=${dossierChoisi.id})} : @{/dashboard/contrats}" class="link-btn">← Retour</a>
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+  <main class="acc-main">
+    <form class="camp-form pers-form" method="post"
+          th:action="${contrat != null} ? @{/dashboard/contrats/{id}/edit(id=${contrat.id})} : (${renouvelle != null} ? @{/dashboard/contrats/{id}/renouveler(id=${renouvelle})} : @{/dashboard/contrats})">
+      <fieldset class="acc-card">
+        <legend>Personne et affectation</legend>
+        <div class="camp-form-row">
+          <label class="pers-span2">Personne *
+            <select name="dossierId" class="form-select form-select-sm" required th:disabled="${contrat != null or renouvelle != null}">
+              <option value="">Choisir…</option>
+              <option th:each="d : ${dossiers}" th:value="${d.id}" th:selected="${f.dossierId == d.id}"
+                      th:text="${d.nomComplet} + ' — ' + ${d.matricule} + ' (' + ${d.type.label()} + ')'">d</option>
+            </select></label>
+          <label>Type *<select name="type" class="form-select form-select-sm">
+              <option th:each="t : ${types}" th:value="${t}" th:text="${t.label()}" th:selected="${f.type == t}">t</option></select></label>
+        </div>
+        <div class="camp-form-row">
+          <label>Campagne<select name="campagneId" class="form-select form-select-sm">
+              <option value="">Aucune (prestation hors campagne)</option>
+              <option th:if="${contrat != null and contrat.campagne != null and !contrat.campagne.ouverte}" th:value="${contrat.campagne.id}"
+                      selected th:text="${contrat.campagne.nom} + ' (clôturée)'">c</option>
+              <option th:each="cp : ${campagnes}" th:value="${cp.id}" th:selected="${f.campagneId == cp.id}"
+                      th:text="${cp.nom} + ' (' + ${#temporals.format(cp.dateDebut, 'dd/MM/yyyy')} + (${cp.dateFin != null} ? ' → ' + ${#temporals.format(cp.dateFin, 'dd/MM/yyyy')} : '') + ')'">c</option>
+            </select></label>
+          <label>Fonction *<input name="fonction" class="form-control form-control-sm" maxlength="120" th:value="${f.fonction}"
+                 placeholder="Agent recenseur, chef d'équipe, superviseur…" list="fonctions"></label>
+          <label>Lieu d'affectation<input name="lieuAffectation" class="form-control form-control-sm" maxlength="200" th:value="${f.lieuAffectation}"
+                 placeholder="Commune, quartier…"></label>
+          <datalist id="fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
+        </div>
+        <div class="camp-form-row">
+          <label>Début *<input type="date" name="dateDebut" class="form-control form-control-sm" required th:value="${f.dateDebut}"></label>
+          <label>Fin *<input type="date" name="dateFin" class="form-control form-control-sm" required th:value="${f.dateFin}"></label>
+        </div>
+        <p class="acc-card-sub">Le contrat doit tenir dans les dates de la campagne, et ne pas chevaucher un autre contrat de la même personne.
+          À l'enregistrement, le compte de la personne rejoint l'équipe de la campagne s'il n'y est pas.</p>
+      </fieldset>
+      <fieldset class="acc-card">
+        <legend>Rémunération</legend>
+        <div class="camp-form-row">
+          <label>Mode<select name="modeRemuneration" class="form-select form-select-sm">
+              <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
+          <label>Montant<input type="number" name="montant" min="0" step="0.01" class="form-control form-control-sm" th:value="${f.montant}"></label>
+          <label>Devise<select name="devise" class="form-select form-select-sm">
+              <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${f.devise == dv}">CDF</option></select></label>
+        </div>
+        <p class="acc-card-sub">Par jour de présence : montant × jours présents (retards compris, absences non comptées).
+          Au rendement : montant × foyers enregistrés. Forfait : montant par mois. Facultatif pour un ordre de mission (prime de campagne).</p>
+        <label>Conditions particulières<textarea name="conditions" rows="3" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"></textarea></label>
+      </fieldset>
+      <input th:if="${contrat != null or renouvelle != null}" type="hidden" name="dossierId" th:value="${f.dossierId}">
+      <div>
+        <button class="btn btn-primary" th:text="${contrat != null} ? 'Enregistrer' : 'Enregistrer le contrat'">Enregistrer</button>
+        <a class="btn btn-link" th:href="${contrat != null} ? @{/dashboard/contrats/{id}(id=${contrat.id})} : @{/dashboard/contrats}">Annuler</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

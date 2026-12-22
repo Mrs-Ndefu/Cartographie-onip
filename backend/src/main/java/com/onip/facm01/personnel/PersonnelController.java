@@ -35,8 +35,11 @@ public class PersonnelController {
     private final PersonnelService service;
     private final PersonnelImportService importService;
     private final AgentRepository agentRepository;
+    private final com.onip.facm01.contrat.ContratService contrats;
 
-    public PersonnelController(PersonnelService service, PersonnelImportService importService, AgentRepository agentRepository) {
+    public PersonnelController(PersonnelService service, PersonnelImportService importService, AgentRepository agentRepository,
+                               com.onip.facm01.contrat.ContratService contrats) {
+        this.contrats = contrats;
         this.service = service;
         this.importService = importService;
         this.agentRepository = agentRepository;
@@ -119,6 +122,8 @@ public class PersonnelController {
         model.addAttribute("pieces", service.pieces(id));
         model.addAttribute("journal", service.journal(id));
         model.addAttribute("campagnes", service.campagnes(d));
+        model.addAttribute("contrats", contrats.deDossier(id));
+        model.addAttribute("today", PersonnelService.today());
         model.addAttribute("categories", CategoriePiece.values());
         if (Boolean.TRUE.equals(model.getAttribute("peutGerer")) && d.getAgent() == null) {
             model.addAttribute("comptesLiables", service.comptesLiables(d));

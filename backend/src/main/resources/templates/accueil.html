@@ -106,7 +106,12 @@
       <div th:unless="${effectifs != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
-      <div class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
+      <a th:if="${contratsFinProche != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/contrats(fin=true)}">
+        <span class="acc-kpi-label">Contrats qui se terminent</span>
+        <span class="acc-kpi-value" th:text="${contratsFinProche}">0</span>
+        <span class="acc-kpi-sub">dans les 15 prochains jours</span>
+      </a>
+      <div th:unless="${contratsFinProche != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
     </section>
 
     <div class="acc-grid">

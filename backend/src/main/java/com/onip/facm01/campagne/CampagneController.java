@@ -30,10 +30,13 @@ public class CampagneController {
 
     private final CampagneService service;
     private final AgentRepository agentRepository;
+    private final com.onip.facm01.contrat.ContratService contrats;
 
-    public CampagneController(CampagneService service, AgentRepository agentRepository) {
+    public CampagneController(CampagneService service, AgentRepository agentRepository,
+                              com.onip.facm01.contrat.ContratService contrats) {
         this.service = service;
         this.agentRepository = agentRepository;
+        this.contrats = contrats;
     }
 
     private Agent viewer(Authentication auth, Model model) {
@@ -85,6 +88,8 @@ public class CampagneController {
         }
         model.addAttribute("t", service.tableau(c));
         model.addAttribute("c", c);
+        // Situation contractuelle de chaque membre : seulement pour qui voit les dossiers du personnel.
+        model.addAttribute("contrats", viewer.getRole().canViewPersonnel() ? contrats.situationParCompte(c.getId()) : null);
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidats(c));
         }
