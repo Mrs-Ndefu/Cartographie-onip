@@ -105,9 +105,8 @@ public class SecurityConfig {
                 // - SUPER_ADMIN : tous les droits de l'ADMIN, plus la gestion des comptes
                 //   admin-tier (cf. AgentRole.canBeManagedBy).
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
-                // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
-                //   des règles GET, plus son propre profil, le rôle et les zones d'un superviseur,
-                //   chef d'équipe ou agent, et le superviseur d'un chef d'équipe (cf. AgentRole).
+                // - SUPER_SUPERVISEUR : voit les opérations (toutes zones), en lecture seule : n'apparaît
+                //   que sur des règles GET (registre des agents compris), plus son propre profil.
                 // - SUPERVISEUR : voit et restaure les ménages, modifie les incomplets de son équipe ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
@@ -226,9 +225,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/delete")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/role", "/dashboard/agents/*/superviseur")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents/*/territoire", "/dashboard/agents/*/zones")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/agents")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")

@@ -81,7 +81,9 @@ class AgentRoleTest {
         assertTrue(r.isReadOnly() && r.canViewHouseholds() && r.canAccessAgents() && r.canViewPerformances());
         assertTrue(r.assignableRoles().isEmpty());
         assertFalse(r.canManageZones() || r.canManageSites() || r.canEditSites() || r.canRemoveHouseholds()
-                || r.canRestoreHouseholds() || r.canAssignSupervisors());
+                || r.canRestoreHouseholds() || r.canAssignSupervisors()
+                || r.canAssignAnyZone() || r.canAssignChefsToSupervisors());
+        assertTrue(r.changeableRoles().isEmpty());
         for (AgentRole target : AgentRole.values()) {
             assertFalse(target.canBeManagedBy(r));
         }

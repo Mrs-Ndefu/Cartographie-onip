@@ -70,7 +70,7 @@ public enum AgentRole {
         return isAdminTier() || isReadOnly();
     }
 
-    // Compte de consultation : aucune écriture (hors rôle et zones des équipes), et jamais de mot de passe généré affiché.
+    // Compte de consultation : aucune écriture (registre des agents compris), et jamais de mot de passe généré affiché.
     public boolean isReadOnly() {
         return this == SUPER_SUPERVISEUR;
     }
@@ -127,10 +127,10 @@ public enum AgentRole {
         return isAdminTier();
     }
 
-    // Choisir le superviseur responsable d'un chef d'équipe. Le SUPER_SUPERVISEUR s'arrête là : le chef
-    // d'équipe d'un agent reste choisi par l'ADMIN ou le superviseur.
+    // Choisir le superviseur responsable d'un chef d'équipe : ADMIN et SUPER_ADMIN (le
+    // SUPER_SUPERVISEUR consulte le registre en lecture seule).
     public boolean canAssignChefsToSupervisors() {
-        return isAdminTier() || this == SUPER_SUPERVISEUR;
+        return isAdminTier();
     }
 
     // Les zones d'affectation sont définies à l'avance par l'ADMIN ou le SUPER_ADMIN ; le
@@ -221,24 +221,21 @@ public enum AgentRole {
         };
     }
 
-    // Affecter n'importe quelle zone à un superviseur, chef d'équipe ou agent. Le SUPER_SUPERVISEUR
-    // en a besoin : changer un rôle peut laisser la personne sans zone, donc bloquée sur le terrain.
+    // Affecter n'importe quelle zone à un superviseur, chef d'équipe ou agent : ADMIN et SUPER_ADMIN
+    // (le SUPER_SUPERVISEUR consulte le registre en lecture seule).
     public boolean canAssignAnyZone() {
-        return isAdminTier() || this == SUPER_SUPERVISEUR;
+        return isAdminTier();
     }
 
-    // Rôles qu'un SUPER_SUPERVISEUR peut attribuer, et dont il peut changer les titulaires : le
-    // superviseur et son équipe — jamais un compte admin-tier, Direction générale ou son propre rôle.
-    private static final List<AgentRole> TEAM_ROLES = List.of(SUPERVISEUR, CHEF_EQUIPE, AGENT);
-
-    // Rôles proposés par « Changer le rôle » (la création de compte reste sur assignableRoles).
+    // Rôles proposés par « Changer le rôle » (la création de compte reste sur assignableRoles) ; le
+    // SUPER_SUPERVISEUR, en lecture seule, n'en change aucun.
     public List<AgentRole> changeableRoles() {
-        return this == SUPER_SUPERVISEUR ? TEAM_ROLES : assignableRoles();
+        return assignableRoles();
     }
 
     // Changer le rôle d'un compte (this = rôle actuel, ou nouveau rôle demandé).
     public boolean roleCanBeChangedBy(AgentRole actorRole) {
-        return actorRole == SUPER_SUPERVISEUR ? TEAM_ROLES.contains(this) : canBeManagedBy(actorRole);
+        return actorRole != SUPER_SUPERVISEUR && canBeManagedBy(actorRole);
     }
 
     // Un compte de ce rôle (this = la cible) peut-il être géré (activer/désactiver, changer de

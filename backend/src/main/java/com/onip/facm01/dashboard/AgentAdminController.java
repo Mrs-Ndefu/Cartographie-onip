@@ -359,11 +359,8 @@ public class AgentAdminController {
         try {
             Agent target = agentService.getAgent(id);
             if (actor(authentication).getRole().isReadOnly()) {
-                // SUPER_SUPERVISEUR : seulement superviseur, chef d'équipe et agent.
-                AgentRole actorRole = actor(authentication).getRole();
-                if (!target.getRole().roleCanBeChangedBy(actorRole) || !role.roleCanBeChangedBy(actorRole)) {
-                    throw new IllegalArgumentException("Vous ne pouvez changer que le rôle des superviseurs, chefs d'équipe et agents.");
-                }
+                // SUPER_SUPERVISEUR : registre en lecture seule (la route est aussi refusée par SecurityConfig).
+                throw new IllegalArgumentException("Compte en lecture seule : vous ne pouvez pas changer de rôle.");
             } else {
                 requireCanManage(authentication, target);
                 requireCanManage(authentication, role);
@@ -526,7 +523,7 @@ public class AgentAdminController {
         }
     }
 
-    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR uniquement.
+    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN uniquement.
     @GetMapping("/{id}/zones")
     public String supervisedZonesForm(@PathVariable UUID id, Authentication authentication, Model model,
                                       RedirectAttributes redirectAttributes) {
@@ -578,14 +575,14 @@ public class AgentAdminController {
         return "redirect:/dashboard/agents";
     }
 
-    // ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
+    // ADMIN / SUPER_ADMIN : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
     // d'équipe et leurs agents). Le CHEF_EQUIPE passe par l'app mobile.
     private static boolean canEditTerritory(Agent actor, Agent target) {
         if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
             return false;
         }
         return switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> true;
+            case ADMIN, SUPER_ADMIN -> true;
             case SUPERVISEUR -> AgentService.isInTeamOf(target, actor);
             default -> false;
         };

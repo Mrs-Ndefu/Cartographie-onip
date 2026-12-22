@@ -19,7 +19,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -35,11 +34,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// SUPER_SUPERVISEUR : consulte tout le tableau de bord, n'écrit nulle part — sauf son profil et le
-// rôle et les zones d'un superviseur, chef d'équipe ou agent.
+// SUPER_SUPERVISEUR : consulte les opérations et le registre des agents, n'écrit nulle part — sauf son profil.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -89,8 +86,7 @@ class SuperSuperviseurReadOnlyTest {
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             // Aucun formulaire d'écriture rendu (le JS du tableau de bord contient un gabarit de
             // formulaire, protégé par canRemove : seul le HTML hors scripts est contrôlé).
-            assertThat(html.replaceAll("(?s)<script.*?</script>", "")
-                    .replaceAll("<form action=\"/dashboard/agents/[0-9a-f-]{36}/(role|superviseur)\" method=\"post\"", ""))
+            assertThat(html.replaceAll("(?s)<script.*?</script>", ""))
                     .as(path).doesNotContain("method=\"post\"");
             assertThat(html).as(path).doesNotContain(SECRET);
         }
@@ -122,94 +118,39 @@ class SuperSuperviseurReadOnlyTest {
         }
     }
 
+    // Registre des agents en lecture seule : ni rôle, ni zone, ni responsable modifiables.
     @Test
-    void changesOnlyTeamRoles() throws Exception {
-        for (AgentRole from : AgentRole.values()) {
-            for (AgentRole to : AgentRole.values()) {
-                Agent target = agentRepository.save(new Agent(UUID.randomUUID(),
-                        UUID.randomUUID() + "@test.local", "x", "Cible " + from, from));
-                mvc.perform(post("/dashboard/agents/" + target.getId() + "/role").param("role", to.name())
-                        .with(user(LOGIN).roles("SUPER_SUPERVISEUR")).with(csrf())).andExpect(status().is3xxRedirection());
-                List<AgentRole> team = List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT);
-                AgentRole expected = team.contains(from) && team.contains(to) ? to : from;
-                assertThat(agentRepository.findById(target.getId()).orElseThrow().getRole())
-                        .as(from + " -> " + to).isEqualTo(expected);
-                agentRepository.delete(target);
-            }
-        }
-    }
-
-    // Après un changement de rôle qui laisse sans zone : page d'affectation, puis zone enregistrée.
-    @Test
-    void assignsZones() throws Exception {
+    void agentRegistryIsReadOnly() throws Exception {
+        var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
         Zone zone = zoneRepository.save(new Zone(UUID.randomUUID(), "SS-" + UUID.randomUUID().toString().substring(0, 4),
                 "Kinshasa", "Kinshasa", List.of("Gombe")));
-        var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
-        Agent target = agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Cible", AgentRole.AGENT));
-        String base = "/dashboard/agents/" + target.getId();
-
-        mvc.perform(post(base + "/role").param("role", "SUPERVISEUR").with(me).with(csrf())).andExpect(redirectedUrl(base + "/zones"));
-        assertThat(mvc.perform(get(base + "/zones").flashAttr("success", "CHOISIR-ZONE").with(me)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("CHOISIR-ZONE", zone.getCode());
-        mvc.perform(post(base + "/zones").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
-        assertThat(agentRepository.findById(target.getId()).orElseThrow().supervisesZone(zone.getId())).isTrue();
-
-        mvc.perform(post(base + "/role").param("role", "AGENT").with(me).with(csrf())).andExpect(redirectedUrl(base + "/territoire"));
-        assertThat(mvc.perform(get(base + "/territoire").flashAttr("success", "CHOISIR-ZONE").with(me)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("CHOISIR-ZONE", zone.getCode());
-        mvc.perform(post(base + "/territoire").param("zoneId", zone.getId().toString()).with(me).with(csrf()));
-        assertThat(agentRepository.findById(target.getId()).orElseThrow().worksInZone(zone.getId())).isTrue();
-
-        // Zone conservée : simple retour à la liste ; le chef d'équipe se réaffecte aussi.
-        mvc.perform(post(base + "/role").param("role", "CHEF_EQUIPE").with(me).with(csrf())).andExpect(redirectedUrl("/dashboard/agents"));
-        mvc.perform(post(base + "/territoire").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
-        assertThat(agentRepository.findById(target.getId()).orElseThrow().worksInZone(zone.getId())).isTrue();
-
-        // Un compte admin ne reçoit pas de zone par ce biais.
-        Agent admin = agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Admin", AgentRole.ADMIN));
-        mvc.perform(post("/dashboard/agents/" + admin.getId() + "/territoire").param("zoneId", zone.getId().toString()).with(me).with(csrf()));
-        mvc.perform(post("/dashboard/agents/" + admin.getId() + "/zones").param("zoneIds", zone.getId().toString()).with(me).with(csrf()));
-        Agent after = agentRepository.findById(admin.getId()).orElseThrow();
-        assertThat(after.getZone()).isNull();
-        assertThat(after.getSupervisedZones()).isEmpty();
-    }
-
-    // Responsable : seulement le superviseur d'un chef d'équipe, jamais le chef d'un agent.
-    @Test
-    void choosesOnlySupervisorOfChef() throws Exception {
-        var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
         Agent sup = account(AgentRole.SUPERVISEUR);
         Agent chef = account(AgentRole.CHEF_EQUIPE);
         Agent agent = account(AgentRole.AGENT);
+        String base = "/dashboard/agents/" + agent.getId();
 
-        assign(me, chef, sup);
-        assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur().getId()).isEqualTo(sup.getId());
-        assign(me, agent, chef);
-        assertThat(agentRepository.findById(agent.getId()).orElseThrow().getSuperviseur()).isNull();
-        assign(me, agent, sup);
-        assertThat(agentRepository.findById(agent.getId()).orElseThrow().getSuperviseur()).isNull();
-        assign(me, sup, sup);
-        assertThat(agentRepository.findById(sup.getId()).orElseThrow().getSuperviseur()).isNull();
-        // Un chef d'équipe n'est pas rattaché à un autre chef : le superviseur en place reste.
-        assign(me, chef, account(AgentRole.CHEF_EQUIPE));
-        assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur().getId()).isEqualTo(sup.getId());
+        mvc.perform(post(base + "/role").param("role", "CHEF_EQUIPE").with(me).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/agents/" + chef.getId() + "/superviseur").param("superviseurId", sup.getId().toString())
+                .with(me).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(base + "/territoire").param("zoneId", zone.getId().toString()).with(me).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/agents/" + sup.getId() + "/zones").param("zoneIds", zone.getId().toString())
+                .with(me).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get(base + "/territoire").with(me)).andExpect(status().isForbidden());
+        mvc.perform(get("/dashboard/agents/" + sup.getId() + "/zones").with(me)).andExpect(status().isForbidden());
 
-        String chefRow = mvc.perform(get("/dashboard/agents").param("search", chef.getUsername()).with(me))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(chefRow).contains("/dashboard/agents/" + chef.getId() + "/superviseur");
-        String agentRow = mvc.perform(get("/dashboard/agents").param("search", agent.getUsername()).with(me))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(agentRow).contains(agent.getUsername()).doesNotContain("/superviseur\"");
+        Agent after = agentRepository.findById(agent.getId()).orElseThrow();
+        assertThat(after.getRole()).isEqualTo(AgentRole.AGENT);
+        assertThat(after.getZone()).isNull();
+        assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur()).isNull();
+
+        String html = mvc.perform(get("/dashboard/agents").param("search", chef.getUsername()).with(me))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains(chef.getUsername(), "Lecture seule")
+                .doesNotContain("/superviseur\"").doesNotContain("/territoire\"").doesNotContain("/role\"");
     }
 
     private Agent account(AgentRole role) {
         return agentRepository.save(new Agent(UUID.randomUUID(), UUID.randomUUID() + "@test.local", "x", "Compte " + role, role));
-    }
-
-    private void assign(RequestPostProcessor me, Agent target, Agent responsable) throws Exception {
-        mvc.perform(post("/dashboard/agents/" + target.getId() + "/superviseur")
-                        .param("superviseurId", responsable.getId().toString()).with(me).with(csrf()))
-                .andExpect(status().is3xxRedirection());
     }
 
     // Recherche par matricule de l'agent, et retour à la même recherche après une action.
@@ -236,10 +177,6 @@ class SuperSuperviseurReadOnlyTest {
         }
         mvc.perform(get("/dashboard/sites").param("search", "onip4321").with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
                 .andExpect(status().isOk());
-        mvc.perform(post("/dashboard/agents/" + agent.getId() + "/role").param("role", "AGENT")
-                        .header("Referer", "https://ailleurs.example/dashboard/agents?search=Chef%20d%27%C3%A9quipe&page=2&x=1")
-                        .with(user(LOGIN).roles("SUPER_SUPERVISEUR")).with(csrf()))
-                .andExpect(redirectedUrl("/dashboard/agents?page=2&search=Chef%20d%27%C3%A9quipe"));
     }
 
     // Parcourt toutes les routes d'écriture déclarées : une route ajoutée plus tard est couverte.
@@ -254,11 +191,7 @@ class SuperSuperviseurReadOnlyTest {
                 }
                 for (String pattern : info.getPatternValues()) {
                     if (pattern.startsWith("/api/auth") || pattern.startsWith("/api/me")
-                            || pattern.startsWith("/dashboard/profile")
-                            // Exceptions vérifiées par changesOnlyTeamRoles, assignsZones et
-                            // choosesOnlySupervisorOfChef.
-                            || List.of("/dashboard/agents/{id}/role", "/dashboard/agents/{id}/territoire",
-                                    "/dashboard/agents/{id}/zones", "/dashboard/agents/{id}/superviseur").contains(pattern)) {
+                            || pattern.startsWith("/dashboard/profile")) {
                         continue;
                     }
                     String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
