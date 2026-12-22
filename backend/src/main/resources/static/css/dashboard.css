@@ -4834,3 +4834,8 @@ a.stat-card.stat-link { text-decoration: none; color: #fff; cursor: pointer; }
 a.stat-card.stat-link:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 a.stat-card.stat-link .stat-label::after { content: " →"; opacity: 0; display: inline-block; transform: translateX(-4px); transition: opacity 0.2s, transform 0.25s var(--ease-out); }
 a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translateX(0); }
+
+/* En-têtes à la même taille que le contenu */
+.households-table thead th, .hist-perf-table thead th, .detail-members-table thead th { font-size: 0.7rem; letter-spacing: 0.04em; }
+.households-table thead .filter-select, .households-table thead .filter-date-column,
+.hist-perf-table thead select, .households-table thead select { font-size: 0.7rem; }
