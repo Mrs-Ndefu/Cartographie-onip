@@ -4559,3 +4559,24 @@ details[open] > form, details[open] > div { animation: sirh-unfold 0.28s var(--e
 .camp-stats dd { flex-wrap: nowrap; white-space: nowrap; }
 .camp-stats small { font-size: 0.68rem; }
 @media (max-width: 560px) { .camp-cards { grid-template-columns: 1fr; } }
+
+/* Équipe d'une campagne regroupée par superviseur */
+.households-table tbody tr.camp-groupe, .households-table tbody tr.camp-groupe:hover { background: linear-gradient(90deg, #eaf2fc, #f5f8fc); box-shadow: none; }
+.households-table tbody tr.camp-groupe td { padding-top: 0.7rem; padding-bottom: 0.7rem; border-top: 2px solid #d6e4f5; white-space: normal; }
+.camp-groupe strong { font-size: 0.86rem; color: var(--navy-2); margin-right: 0.5rem; }
+.camp-groupe-ico { display: inline-flex; width: 26px; height: 26px; border-radius: 8px; background: var(--brand); color: #fff;
+  align-items: center; justify-content: center; margin-right: 0.55rem; vertical-align: middle; box-shadow: 0 2px 6px rgba(15,95,168,0.3); }
+.camp-groupe-ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.camp-groupe-tag { font-size: 0.66rem; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 999px; padding: 0.1rem 0.5rem; margin-right: 0.5rem; }
+.camp-groupe-nums { font-size: 0.76rem; color: var(--ink-muted); font-weight: 500; }
+.households-table tbody tr.camp-role-superviseur td:first-child { font-weight: 800; }
+.households-table tbody tr.camp-role-chef_equipe td:first-child { padding-left: 1.9rem; position: relative; }
+.households-table tbody tr.camp-role-agent td:first-child { padding-left: 3rem; position: relative; font-weight: 500; }
+.households-table tbody tr.camp-role-chef_equipe td:first-child::before,
+.households-table tbody tr.camp-role-agent td:first-child::before {
+  content: ""; position: absolute; top: 0; bottom: 50%; width: 10px; border-left: 2px solid #d3deeb; border-bottom: 2px solid #d3deeb; border-bottom-left-radius: 6px;
+}
+.households-table tbody tr.camp-role-chef_equipe td:first-child::before { left: 1.05rem; }
+.households-table tbody tr.camp-role-agent td:first-child::before { left: 2.15rem; }
+/* Campagne clôturée (terminée) : vert foncé */
+.is-cloturee .camp-card-head, .camp-hero.is-cloturee { --c1: #052e1a; --c2: #166534; }

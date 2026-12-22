@@ -96,6 +96,13 @@ class CampagneTest {
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId())).isPresent();
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), a1.getId())).isPresent();
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), a2.getId())).isEmpty();
+        // Tableau de la campagne : une équipe par superviseur, dans l'ordre superviseur → chef → agents.
+        List<CampagneService.Groupe> groupes = service.tableau(service.get(c.getId())).groupes();
+        assertThat(groupes).singleElement().satisfies(g -> {
+            assertThat(g.superviseurNom()).isEqualTo(sup.getFullName());
+            assertThat(g.superviseurMembre()).isTrue();
+            assertThat(g.lignes()).extracting(l -> l.agent().getId()).containsExactly(sup.getId(), chef1.getId(), a1.getId());
+        });
         // Sans « équipes », seul le chef choisi entre.
         Campagne seul = campagne("Seul");
         assertThat(service.ajouter(seul.getId(), List.of(chef2.getId()), false, "test").ajoutes()).isEqualTo(1);

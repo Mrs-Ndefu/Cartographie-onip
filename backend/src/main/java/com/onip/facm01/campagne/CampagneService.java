@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -51,8 +52,17 @@ public class CampagneService {
     }
 
     /** Une ligne du tableau des membres. */
+    /**
+     * Une personne de l'équipe. superviseurId / superviseurNom : le superviseur de son équipe (lui-même
+     * pour un superviseur, celui du chef pour un agent) ; chefId : son chef d'équipe (agents).
+     */
     public record Ligne(Agent agent, String encadrant, int foyers, int joursTravailles, Integer moyenne,
-                        int joursObjectif, Integer tauxPresence) {
+                        int joursObjectif, Integer tauxPresence, UUID superviseurId, String superviseurNom, UUID chefId) {
+    }
+
+    /** Équipe d'un superviseur dans la campagne : lui (s'il en est membre), ses chefs puis leurs agents. */
+    public record Groupe(UUID superviseurId, String superviseurNom, boolean superviseurMembre, List<Ligne> lignes,
+                         int chefs, int agents, int foyers, Integer moyenne) {
     }
 
     /** Résumé d'une campagne (liste, accueil). */
@@ -68,6 +78,53 @@ public class CampagneService {
                           List<Jour> jours, List<Ligne> lignes, List<CampagneMembre> equipe) {
         public int maxGraphique() {
             return Math.max(1, Math.round(jours.stream().mapToInt(j -> Math.max(j.foyers(), j.objectif())).max().orElse(1) * 1.15f));
+        }
+
+        /**
+         * L'équipe regroupée par superviseur, dans l'ordre : superviseur, puis chaque chef d'équipe suivi
+         * de ses agents, puis les agents sans chef membre. Les personnes sans superviseur connu forment
+         * un dernier groupe.
+         */
+        public List<Groupe> groupes() {
+            Map<UUID, List<Ligne>> parSup = new LinkedHashMap<>();
+            Map<UUID, String> noms = new HashMap<>();
+            List<Ligne> sansSup = new ArrayList<>();
+            for (Ligne l : lignes) {
+                if (l.superviseurId() == null) {
+                    sansSup.add(l);
+                } else {
+                    parSup.computeIfAbsent(l.superviseurId(), k -> new ArrayList<>()).add(l);
+                    noms.put(l.superviseurId(), l.superviseurNom());
+                }
+            }
+            List<Groupe> out = new ArrayList<>();
+            parSup.entrySet().stream()
+                    .sorted(Comparator.comparing(e -> noms.get(e.getKey()), String.CASE_INSENSITIVE_ORDER))
+                    .forEach(e -> out.add(groupe(e.getKey(), noms.get(e.getKey()), e.getValue())));
+            if (!sansSup.isEmpty()) {
+                out.add(groupe(null, null, sansSup));
+            }
+            return out;
+        }
+
+        private static Groupe groupe(UUID supId, String supNom, List<Ligne> ls) {
+            Comparator<Ligne> parNom = Comparator.comparing(l -> l.agent().getFullName(), String.CASE_INSENSITIVE_ORDER);
+            List<Ligne> ordre = new ArrayList<>();
+            ls.stream().filter(l -> l.agent().getId().equals(supId)).forEach(ordre::add);
+            List<Ligne> chefs = ls.stream().filter(l -> l.agent().getRole() == AgentRole.CHEF_EQUIPE).sorted(parNom).toList();
+            Set<UUID> chefIds = new HashSet<>();
+            for (Ligne chef : chefs) {
+                chefIds.add(chef.agent().getId());
+                ordre.add(chef);
+                ls.stream().filter(l -> chef.agent().getId().equals(l.chefId()) && l.agent().getRole() != AgentRole.CHEF_EQUIPE)
+                        .sorted(parNom).forEach(ordre::add);
+            }
+            ls.stream().filter(l -> !ordre.contains(l)).sorted(parNom).forEach(ordre::add);
+            int agents = (int) ls.stream().filter(l -> l.agent().getRole() == AgentRole.AGENT).count();
+            int foyers = ls.stream().mapToInt(Ligne::foyers).sum();
+            int jours = ls.stream().mapToInt(Ligne::joursTravailles).sum();
+            boolean membre = supId != null && ls.stream().anyMatch(l -> l.agent().getId().equals(supId));
+            return new Groupe(supId, supNom, membre, ordre, chefs.size(), agents, foyers, jours == 0 ? null : Math.round((float) foyers / jours));
         }
     }
 
@@ -415,8 +472,17 @@ public class CampagneService {
             }
             foyersTotal += f;
             joursAgent += travailles;
+            Agent chef = a.getRole() == AgentRole.AGENT && a.getSuperviseur() != null
+                    && a.getSuperviseur().getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
+            Agent sup = a.getRole() == AgentRole.SUPERVISEUR ? a
+                    : a.getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur()
+                    : chef != null ? chef.getSuperviseur() : a.getSuperviseur();
+            if (sup != null && sup.getRole() != AgentRole.SUPERVISEUR) {
+                sup = null;
+            }
             lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
-                    travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux));
+                    travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux,
+                    sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId()));
         }
         int quartiersPrevus = (int) c.getZones().stream().flatMap(z -> z.getQuartiers().stream())
                 .map(q -> q.strip().toUpperCase(Locale.ROOT)).distinct().count();
