@@ -88,9 +88,12 @@ public class PersonnelService {
     private final JournalDossierRepository journal;
     private final AgentRepository agentRepository;
     private final CampagneMembreRepository campagneMembres;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
     public PersonnelService(DossierRepository repository, PieceJointeRepository pieces, JournalDossierRepository journal,
-                            AgentRepository agentRepository, CampagneMembreRepository campagneMembres) {
+                            AgentRepository agentRepository, CampagneMembreRepository campagneMembres,
+                            com.onip.facm01.agent.AccountGuard accountGuard) {
+        this.accountGuard = accountGuard;
         this.repository = repository;
         this.pieces = pieces;
         this.journal = journal;
@@ -176,8 +179,9 @@ public class PersonnelService {
     public List<Agent> comptesLiables(Dossier d) {
         Set<UUID> lies = repository.findAll().stream().filter(x -> x.getAgent() != null)
                 .map(x -> x.getAgent().getId()).collect(Collectors.toSet());
+        // Le compte du super admin principal n'a pas de dossier et n'est proposé à personne.
         return agentRepository.findAll().stream()
-                .filter(a -> !lies.contains(a.getId()))
+                .filter(a -> !lies.contains(a.getId()) && !accountGuard.isPrincipal(a))
                 .sorted(Comparator.comparing((Agent a) -> correspond(d, a) ? 0 : 1)
                         .thenComparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -344,7 +348,8 @@ public class PersonnelService {
     public int lierAutomatiquement(String par) {
         Set<UUID> lies = new HashSet<>();
         repository.findAll().stream().filter(d -> d.getAgent() != null).forEach(d -> lies.add(d.getAgent().getId()));
-        List<Agent> libres = new ArrayList<>(agentRepository.findAll().stream().filter(a -> !lies.contains(a.getId())).toList());
+        List<Agent> libres = new ArrayList<>(agentRepository.findAll().stream()
+                .filter(a -> !lies.contains(a.getId()) && !accountGuard.isPrincipal(a)).toList());
         int n = 0;
         for (Dossier d : repository.findByAgentIsNull()) {
             List<Agent> candidats = libres.stream().filter(a -> correspondFort(d, a)).toList();

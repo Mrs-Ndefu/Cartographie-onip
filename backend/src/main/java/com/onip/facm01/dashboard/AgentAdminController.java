@@ -96,7 +96,7 @@ public class AgentAdminController {
         Page<Agent> rawPage = switch (actorRole) {
             case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), searchTerm, pageRequest);
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
-            default -> agentService.listAgents(searchTerm, pageRequest);
+            default -> agentService.listAgents(searchTerm, accountGuard.hiddenUsernameFor(actor), pageRequest);
         };
         Page<AgentDto> agentPage = rawPage.map(a -> accountGuard.canManage(actor, a)
                 ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
@@ -123,7 +123,7 @@ public class AgentAdminController {
         List<Agent> visible = switch (actorRole) {
             case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), "", everyone).getContent();
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), "", everyone).getContent();
-            default -> agentService.listAgents("", everyone).getContent();
+            default -> agentService.listAgents("", accountGuard.hiddenUsernameFor(actor), everyone).getContent();
         };
         model.addAttribute("outdatedDevices", visible.stream()
                 .map(a -> new OutdatedDevice(a.getFullName(), a.getMatricule(), a.getRole().label(), mobileAppTracker.usage(a)))
@@ -399,7 +399,7 @@ public class AgentAdminController {
             RedirectAttributes redirectAttributes) {
         Agent actor = actor(authentication);
         Agent target = agentService.getAgent(id);
-        if (!canEditTerritory(actor, target)) {
+        if (accountGuard.hiddenFrom(actor, target) || !canEditTerritory(actor, target)) {
             redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas affecter ce compte.");
             return "redirect:/dashboard/agents";
         }

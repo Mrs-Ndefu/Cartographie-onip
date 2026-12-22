@@ -148,8 +148,10 @@ public class AgentService {
 
     // search vide = pas de filtre (cf. AgentRepository.search) ; la zone de recherche de
     // agents.html passe toujours une chaîne non nulle (possiblement vide).
-    public Page<Agent> listAgents(String search, Pageable pageable) {
-        return agentRepository.search(search, pageable);
+    // hidden : e-mail d'un compte à ne pas montrer (le super admin principal, cf.
+    // AccountGuard.hiddenUsernameFor), "" pour tout montrer.
+    public Page<Agent> listAgents(String search, String hidden, Pageable pageable) {
+        return agentRepository.search(search, hidden == null ? "" : hidden, pageable);
     }
 
     // Comptes affectés directement à un superviseur ou un chef d'équipe donné (un seul niveau) —

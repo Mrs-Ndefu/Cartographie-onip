@@ -82,12 +82,13 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
     // filtre (même convention que HouseholdRepository.searchAdmin).
     @Query("""
             SELECT a FROM Agent a
-            WHERE :search = ''
+            WHERE (:search = ''
                OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%'))
+               OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:hidden = '' OR LOWER(a.username) <> :hidden)
             """)
-    Page<Agent> search(@Param("search") String search, Pageable pageable);
+    Page<Agent> search(@Param("search") String search, @Param("hidden") String hidden, Pageable pageable);
 
     @Query("""
             SELECT a FROM Agent a

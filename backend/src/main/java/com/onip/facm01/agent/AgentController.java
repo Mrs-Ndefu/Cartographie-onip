@@ -48,8 +48,10 @@ public class AgentController {
     }
 
     @GetMapping
-    public List<AgentDto> list() {
-        return agentService.listAgents().stream().map(AgentDto::from).toList();
+    public List<AgentDto> list(Authentication authentication) {
+        Agent viewer = actor(authentication);
+        return agentService.listAgents().stream().filter(a -> !accountGuard.hiddenFrom(viewer, a))
+                .map(AgentDto::from).toList();
     }
 
     @PostMapping

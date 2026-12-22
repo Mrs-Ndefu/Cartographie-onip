@@ -39,6 +39,25 @@ public class AccountGuard {
         return isPrincipal(actor);
     }
 
+    /** E-mail (normalisé) du super admin principal, "" s'il n'est pas désigné. */
+    public String principalUsername() {
+        return principalUsername;
+    }
+
+    /**
+     * Compte invisible pour ce visiteur : le compte du super admin principal n'apparaît que pour
+     * lui-même (listes, recherche, équipes, dossiers, tablettes…). Les autres profils, autres super
+     * admins compris, ne le voient pas.
+     */
+    public boolean hiddenFrom(Agent viewer, Agent target) {
+        return isPrincipal(target) && !isPrincipal(viewer);
+    }
+
+    /** Valeur à passer aux requêtes de recherche : "" = rien à cacher (le visiteur est le principal). */
+    public String hiddenUsernameFor(Agent viewer) {
+        return isPrincipal(viewer) ? "" : principalUsername;
+    }
+
     /** Créer un compte de ce rôle, donner ce rôle à quelqu'un, ou gérer un compte qui l'a. */
     public boolean canManageRole(Agent actor, AgentRole role) {
         return role.canBeManagedBy(actor.getRole()) && (role != AgentRole.SUPER_ADMIN || isPrincipal(actor));
