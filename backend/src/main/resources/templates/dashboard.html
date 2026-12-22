@@ -22,15 +22,6 @@
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>ADRESSAGE DE FOYERS</h1>
     <nav class="topbar-nav">
-      <a th:href="@{/dashboard/archives}" class="link-btn">Archives</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewSupervisorHistory()}"
-         th:href="@{/dashboard/historique}" class="link-btn">Historique</a>
-      <a th:href="@{/dashboard/zones}" class="link-btn">Zones</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
-         th:href="@{/dashboard/agents}" class="link-btn"
-         th:text="${currentAgent.role.isReadOnly()} ? 'Registre des agents' : 'Registre des agents'">Registre des agents</a>
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
       </div>

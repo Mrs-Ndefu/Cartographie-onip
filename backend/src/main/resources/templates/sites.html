@@ -21,7 +21,6 @@
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Adressage de Foyers — Repérage de sites</h1>
     <nav class="topbar-nav">
-      <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <div th:replace="~{fragments/notif-bell :: bell}"></div>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"

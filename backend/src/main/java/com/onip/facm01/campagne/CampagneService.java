@@ -1,0 +1,448 @@
+package com.onip.facm01.campagne;
+
+import com.onip.facm01.agent.Agent;
+import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.attendance.Attendance;
+import com.onip.facm01.attendance.AttendanceRepository;
+import com.onip.facm01.attendance.AttendanceService;
+import com.onip.facm01.attendance.AttendanceStatus;
+import com.onip.facm01.dashboard.DashboardService;
+import com.onip.facm01.zone.Zone;
+import com.onip.facm01.zone.ZoneRepository;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Campagnes d'adressage : création et cycle de vie (ADMIN, SUPER_ADMIN), équipe, et chiffres de
+ * chaque campagne. Les foyers d'une campagne sont ceux enregistrés par ses membres pendant sa
+ * période ; l'objectif est de 30 foyers par jour et par agent, sur les jours ouvrables (lundi à samedi).
+ */
+@Service
+public class CampagneService {
+
+    public static final int JOURS_GRAPHIQUE_MAX = 31;
+    private static final DateTimeFormatter LABEL = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.FRENCH);
+    private static final Set<AgentRole> ROLES_EQUIPE = Set.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT);
+
+    public record Jour(String label, int foyers, int objectif) {
+        public boolean atteint() {
+            return objectif > 0 && foyers >= objectif;
+        }
+    }
+
+    /** Une ligne du tableau des membres. */
+    public record Ligne(Agent agent, String encadrant, int foyers, int joursTravailles, Integer moyenne,
+                        int joursObjectif, Integer tauxPresence) {
+    }
+
+    /** Résumé d'une campagne (liste, accueil). */
+    public record Resume(Campagne campagne, int membres, int agentsTerrain, int foyers, int objectifTotal,
+                         int jourCourant, Integer joursPrevus, Integer rendement) {
+        public int progression() {
+            return objectifTotal == 0 ? 0 : Math.min(100, Math.round(foyers * 100f / objectifTotal));
+        }
+    }
+
+    /** Tableau de bord complet d'une campagne. */
+    public record Tableau(Resume resume, Integer tauxPresence, int quartiersCouverts, int quartiersPrevus,
+                          List<Jour> jours, List<Ligne> lignes, List<CampagneMembre> equipe) {
+        public int maxGraphique() {
+            return Math.max(1, Math.round(jours.stream().mapToInt(j -> Math.max(j.foyers(), j.objectif())).max().orElse(1) * 1.15f));
+        }
+    }
+
+    /** Formulaire de création / modification. */
+    public record Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
+                             BigDecimal budget, List<UUID> zoneIds) {
+    }
+
+    private final CampagneRepository repository;
+    private final CampagneMembreRepository membres;
+    private final AgentRepository agentRepository;
+    private final ZoneRepository zoneRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public CampagneService(CampagneRepository repository, CampagneMembreRepository membres, AgentRepository agentRepository,
+                           ZoneRepository zoneRepository, AttendanceRepository attendanceRepository,
+                           NamedParameterJdbcTemplate jdbc) {
+        this.repository = repository;
+        this.membres = membres;
+        this.agentRepository = agentRepository;
+        this.zoneRepository = zoneRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.jdbc = jdbc;
+    }
+
+    // ---------------------------------------------------------------- droits
+
+    public static boolean peutGerer(AgentRole role) {
+        return role == AgentRole.SUPER_ADMIN || role == AgentRole.ADMIN;
+    }
+
+    /** Le superviseur et le chef d'équipe ne voient que les campagnes dont ils sont membres. */
+    private static boolean voitTout(AgentRole role) {
+        return role != AgentRole.SUPERVISEUR && role != AgentRole.CHEF_EQUIPE && role != AgentRole.AGENT;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Campagne> visibles(Agent viewer) {
+        if (voitTout(viewer.getRole())) {
+            return repository.findAllByOrderByDateDebutDesc();
+        }
+        if (viewer.getRole() == AgentRole.AGENT) {
+            return List.of();
+        }
+        return membres.findByAgent_Id(viewer.getId()).stream().map(CampagneMembre::getCampagne)
+                .sorted(Comparator.comparing(Campagne::getDateDebut).reversed()).toList();
+    }
+
+    /** La campagne, si ce compte peut la voir ; sinon null (404). */
+    @Transactional(readOnly = true)
+    public Campagne visible(Agent viewer, UUID id) {
+        Campagne c = repository.findById(id).orElse(null);
+        if (c == null || viewer.getRole() == AgentRole.AGENT) {
+            return null;
+        }
+        if (voitTout(viewer.getRole()) || membres.findByCampagne_IdAndAgent_Id(id, viewer.getId()).isPresent()) {
+            return c;
+        }
+        return null;
+    }
+
+    public Campagne get(UUID id) {
+        return repository.findById(id).orElseThrow(() -> new IllegalArgumentException("Campagne introuvable."));
+    }
+
+    // ---------------------------------------------------------------- création et cycle de vie
+
+    @Transactional
+    public Campagne creer(Formulaire f, String par) {
+        verifier(f);
+        Campagne c = new Campagne(UUID.randomUUID(), f.nom().strip(), f.dateDebut(), par);
+        appliquer(c, f);
+        return repository.save(c);
+    }
+
+    @Transactional
+    public Campagne modifier(UUID id, Formulaire f) {
+        Campagne c = get(id);
+        if (!c.isOuverte()) {
+            throw new IllegalArgumentException("Une campagne clôturée ne peut plus être modifiée.");
+        }
+        verifier(f);
+        c.setNom(f.nom().strip());
+        c.setDateDebut(f.dateDebut());
+        appliquer(c, f);
+        return repository.save(c);
+    }
+
+    private void appliquer(Campagne c, Formulaire f) {
+        c.setDescription(f.description() == null || f.description().isBlank() ? null : f.description().strip());
+        c.setDateFin(f.dateFin());
+        c.setBudget(f.budget());
+        c.getZones().clear();
+        if (f.zoneIds() != null && !f.zoneIds().isEmpty()) {
+            c.getZones().addAll(zoneRepository.findAllById(f.zoneIds()));
+        }
+    }
+
+    private static void verifier(Formulaire f) {
+        if (f.nom() == null || f.nom().isBlank()) {
+            throw new IllegalArgumentException("Le nom de la campagne est obligatoire.");
+        }
+        if (f.nom().strip().length() > 120) {
+            throw new IllegalArgumentException("Le nom de la campagne est trop long (120 caractères au plus).");
+        }
+        if (f.dateDebut() == null) {
+            throw new IllegalArgumentException("La date de début est obligatoire.");
+        }
+        if (f.dateFin() != null && f.dateFin().isBefore(f.dateDebut())) {
+            throw new IllegalArgumentException("La date de fin doit être après la date de début.");
+        }
+        if (f.budget() != null && f.budget().signum() < 0) {
+            throw new IllegalArgumentException("Le budget ne peut pas être négatif.");
+        }
+    }
+
+    @Transactional
+    public Campagne demarrer(UUID id) {
+        Campagne c = get(id);
+        if (c.getStatut() != CampagneStatut.PREPARATION) {
+            throw new IllegalArgumentException("Seule une campagne en préparation peut être démarrée.");
+        }
+        if (c.getDateDebut().isAfter(AttendanceService.today())) {
+            throw new IllegalArgumentException("La date de début (" + c.getDateDebut() + ") n'est pas encore arrivée.");
+        }
+        c.setStatut(CampagneStatut.EN_COURS);
+        return repository.save(c);
+    }
+
+    @Transactional
+    public Campagne cloturer(UUID id, String par) {
+        Campagne c = get(id);
+        if (c.getStatut() != CampagneStatut.EN_COURS) {
+            throw new IllegalArgumentException("Seule une campagne en cours peut être clôturée.");
+        }
+        LocalDate today = AttendanceService.today();
+        if (c.getDateFin() == null || c.getDateFin().isAfter(today)) {
+            c.setDateFin(today);
+        }
+        c.cloturer(par);
+        return repository.save(c);
+    }
+
+    // ---------------------------------------------------------------- équipe
+
+    /** Comptes qu'on peut ajouter : superviseurs, chefs d'équipe et agents actifs, hors autre campagne ouverte. */
+    @Transactional(readOnly = true)
+    public List<Agent> candidats(Campagne c) {
+        Set<UUID> deja = new HashSet<>();
+        membres.findByCampagne_Id(c.getId()).forEach(m -> deja.add(m.getAgent().getId()));
+        List<Agent> tous = agentRepository.findAll().stream()
+                .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
+                .toList();
+        Set<UUID> occupes = new HashSet<>();
+        membres.findOuvertesForAgents(tous.stream().map(Agent::getId).toList())
+                .forEach(m -> occupes.add(m.getAgent().getId()));
+        Set<UUID> zones = new HashSet<>();
+        c.getZones().forEach(z -> zones.add(z.getId()));
+        return tous.stream().filter(a -> !occupes.contains(a.getId()))
+                // D'abord les comptes des zones de la campagne, puis par rôle et par nom.
+                .sorted(Comparator.comparing((Agent a) -> a.getZone() == null || !zones.contains(a.getZone().getId()))
+                        .thenComparing(a -> a.getRole().ordinal())
+                        .thenComparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /**
+     * Ajoute des comptes à l'équipe ; avec « équipes », ajoute aussi les comptes qu'ils encadrent
+     * (chefs d'équipe d'un superviseur, agents d'un chef d'équipe). Refuse un compte déjà membre
+     * d'une autre campagne ouverte : une même journée ne doit pas compter pour deux campagnes.
+     * Retourne le nombre de comptes ajoutés.
+     */
+    @Transactional
+    public int ajouterMembres(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
+        Campagne c = get(id);
+        if (!c.isOuverte()) {
+            throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer d'équipe.");
+        }
+        if (agentIds == null || agentIds.isEmpty()) {
+            throw new IllegalArgumentException("Choisissez au moins une personne à ajouter.");
+        }
+        Set<Agent> choisis = new LinkedHashSet<>(agentRepository.findAllById(agentIds));
+        if (equipes) {
+            for (Agent a : List.copyOf(choisis)) {
+                for (Agent sub : agentRepository.findBySuperviseur_Id(a.getId())) {
+                    choisis.add(sub);
+                    if (sub.getRole() == AgentRole.CHEF_EQUIPE) {
+                        choisis.addAll(agentRepository.findBySuperviseur_Id(sub.getId()));
+                    }
+                }
+            }
+        }
+        Set<UUID> deja = new HashSet<>();
+        membres.findByCampagne_Id(id).forEach(m -> deja.add(m.getAgent().getId()));
+        List<Agent> aAjouter = choisis.stream()
+                .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
+                .toList();
+        List<String> conflits = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
+                .filter(m -> !m.getCampagne().getId().equals(id))
+                .map(m -> m.getAgent().getFullName() + " (" + m.getCampagne().getNom() + ")")
+                .toList();
+        if (!conflits.isEmpty()) {
+            throw new IllegalArgumentException("Déjà dans une autre campagne en cours ou en préparation : "
+                    + String.join(", ", conflits) + ". Retirez-les d'abord de cette campagne.");
+        }
+        aAjouter.forEach(a -> membres.save(new CampagneMembre(c, a, par)));
+        return aAjouter.size();
+    }
+
+    @Transactional
+    public void retirerMembre(UUID id, UUID agentId) {
+        Campagne c = get(id);
+        if (!c.isOuverte()) {
+            throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer d'équipe.");
+        }
+        membres.findByCampagne_IdAndAgent_Id(id, agentId).ifPresent(membres::delete);
+    }
+
+    // ---------------------------------------------------------------- chiffres
+
+    /** Jours ouvrables (lundi à samedi) entre deux dates incluses. */
+    static int joursOuvrables(LocalDate from, LocalDate to) {
+        int n = 0;
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            if (d.getDayOfWeek() != DayOfWeek.SUNDAY) n++;
+        }
+        return n;
+    }
+
+    @Transactional(readOnly = true)
+    public Resume resume(Campagne c) {
+        return tableau(c).resume();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Resume> enCours() {
+        return repository.findAllByOrderByDateDebutDesc().stream()
+                .filter(c -> c.getStatut() == CampagneStatut.EN_COURS)
+                .map(this::resume).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Tableau tableau(Campagne c) {
+        LocalDate today = AttendanceService.today();
+        LocalDate debut = c.getDateDebut();
+        boolean commencee = !debut.isAfter(today) && c.getStatut() != CampagneStatut.PREPARATION;
+        LocalDate fin = c.finEffective(today);
+        List<CampagneMembre> equipe = membres.findByCampagne_Id(c.getId()).stream()
+                .sorted(Comparator.comparing((CampagneMembre m) -> m.getAgent().getRole().ordinal())
+                        .thenComparing(m -> m.getAgent().getFullName(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        Map<UUID, Agent> byId = new HashMap<>();
+        equipe.forEach(m -> byId.put(m.getAgent().getId(), m.getAgent()));
+        int agentsTerrain = (int) equipe.stream().filter(m -> m.getAgent().getRole() == AgentRole.AGENT).count();
+        Integer joursPrevus = c.getDateFin() == null ? null : joursOuvrables(debut, c.getDateFin());
+        int jourCourant = commencee ? joursOuvrables(debut, fin) : 0;
+        int objectifTotal = agentsTerrain * c.getObjectifJour() * (joursPrevus != null ? joursPrevus : jourCourant);
+
+        int nbJours = commencee ? (int) (fin.toEpochDay() - debut.toEpochDay()) + 1 : 0;
+        Map<UUID, int[]> parAgent = new HashMap<>();
+        Set<String> quartiers = new HashSet<>();
+        if (commencee && !byId.isEmpty()) {
+            MapSqlParameterSource p = new MapSqlParameterSource()
+                    .addValue("ids", byId.keySet())
+                    .addValue("from", Timestamp.from(debut.atStartOfDay(DashboardService.ZONE).toInstant()))
+                    .addValue("to", Timestamp.from(fin.plusDays(1).atStartOfDay(DashboardService.ZONE).toInstant()));
+            for (Map<String, Object> r : jdbc.queryForList("select agent_id, created_at, quartier from households "
+                    + "where archived = false and agent_id in (:ids) and created_at >= :from and created_at < :to", p)) {
+                LocalDate d = ((Timestamp) r.get("created_at")).toInstant().atZone(DashboardService.ZONE).toLocalDate();
+                int i = (int) (d.toEpochDay() - debut.toEpochDay());
+                if (i >= 0 && i < nbJours) {
+                    parAgent.computeIfAbsent((UUID) r.get("agent_id"), k -> new int[nbJours])[i]++;
+                }
+                Object q = r.get("quartier");
+                if (q != null && !q.toString().isBlank()) quartiers.add(q.toString().strip().toUpperCase(Locale.ROOT));
+            }
+        }
+
+        // Graphique : les JOURS_GRAPHIQUE_MAX derniers jours de la période.
+        List<Jour> jours = new ArrayList<>();
+        for (int i = Math.max(0, nbJours - JOURS_GRAPHIQUE_MAX); i < nbJours; i++) {
+            int foyers = 0, actifs = 0;
+            for (int[] d : parAgent.values()) {
+                foyers += d[i];
+                if (d[i] > 0) actifs++;
+            }
+            jours.add(new Jour(LABEL.format(debut.plusDays(i)), foyers, actifs * c.getObjectifJour()));
+        }
+
+        // Présences de l'équipe sur la période.
+        Map<UUID, int[]> presences = new HashMap<>(); // [venus, comptés]
+        if (commencee && !byId.isEmpty()) {
+            for (Attendance a : attendanceRepository.findForAgents(byId.keySet(), debut, fin)) {
+                if (a.getStatus() == AttendanceStatus.EXCUSE) continue;
+                int[] v = presences.computeIfAbsent(a.getAgent().getId(), k -> new int[2]);
+                v[1]++;
+                if (a.getStatus().venu()) v[0]++;
+            }
+        }
+
+        int foyersTotal = 0, joursAgent = 0, venus = 0, comptes = 0;
+        List<Ligne> lignes = new ArrayList<>();
+        for (CampagneMembre m : equipe) {
+            Agent a = m.getAgent();
+            int[] d = parAgent.getOrDefault(a.getId(), new int[0]);
+            int f = 0, travailles = 0, atteints = 0;
+            for (int x : d) {
+                f += x;
+                if (x > 0) travailles++;
+                if (x >= c.getObjectifJour()) atteints++;
+            }
+            int[] pr = presences.get(a.getId());
+            Integer taux = pr == null || pr[1] == 0 ? null : Math.round(pr[0] * 100f / pr[1]);
+            if (pr != null) {
+                venus += pr[0];
+                comptes += pr[1];
+            }
+            foyersTotal += f;
+            joursAgent += travailles;
+            lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
+                    travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux));
+        }
+        int quartiersPrevus = (int) c.getZones().stream().flatMap(z -> z.getQuartiers().stream())
+                .map(q -> q.strip().toUpperCase(Locale.ROOT)).distinct().count();
+        Resume resume = new Resume(c, equipe.size(), agentsTerrain, foyersTotal, objectifTotal, jourCourant, joursPrevus,
+                joursAgent == 0 ? null : Math.round((float) foyersTotal / joursAgent));
+        return new Tableau(resume, comptes == 0 ? null : Math.round(venus * 100f / comptes), quartiers.size(),
+                quartiersPrevus, jours, lignes, equipe);
+    }
+
+    /**
+     * Données d'avant les campagnes : si aucune campagne n'existe encore et que des foyers ont déjà
+     * été enregistrés, crée une première campagne « en cours » qui les regroupe — nommée d'après la
+     * commune la plus représentée (ex. « Campagne NGIRI-NGIRI »), débutant au premier foyer, avec les
+     * zones et les équipes (agents, chefs d'équipe, superviseurs) qui ont enregistré ces foyers.
+     * Retourne la campagne créée, ou null s'il n'y avait rien à faire.
+     */
+    @Transactional
+    public Campagne initialiserExistant() {
+        if (repository.count() > 0) {
+            return null;
+        }
+        List<Map<String, Object>> agents = jdbc.queryForList(
+                "select agent_id, min(created_at) as debut from households where archived = false and agent_id is not null group by agent_id",
+                new MapSqlParameterSource());
+        if (agents.isEmpty()) {
+            return null;
+        }
+        LocalDate debut = agents.stream()
+                .map(r -> ((Timestamp) r.get("debut")).toInstant().atZone(DashboardService.ZONE).toLocalDate())
+                .min(LocalDate::compareTo).orElseThrow();
+        List<String> communes = jdbc.queryForList(
+                "select commune from households where archived = false and commune is not null and commune <> '' "
+                        + "group by commune order by count(*) desc limit 1", new MapSqlParameterSource(), String.class);
+        String nom = "Campagne " + (communes.isEmpty() ? "initiale" : communes.get(0).strip().toUpperCase(Locale.ROOT));
+        Campagne c = new Campagne(UUID.randomUUID(), nom, debut, "système");
+        c.setDescription("Créée automatiquement : regroupe les foyers enregistrés avant la mise en place des campagnes.");
+        c.setStatut(CampagneStatut.EN_COURS);
+        Set<Agent> equipe = new LinkedHashSet<>();
+        for (Agent a : agentRepository.findAllById(agents.stream().map(r -> (UUID) r.get("agent_id")).toList())) {
+            equipe.add(a);
+            for (Agent chef = a.getSuperviseur(); chef != null && equipe.add(chef); chef = chef.getSuperviseur()) {
+                // remonte la hiérarchie : chef d'équipe, puis superviseur
+            }
+        }
+        equipe.removeIf(a -> !ROLES_EQUIPE.contains(a.getRole()));
+        equipe.stream().map(Agent::getZone).filter(z -> z != null).forEach(c.getZones()::add);
+        repository.save(c);
+        equipe.forEach(a -> membres.save(new CampagneMembre(c, a, "système")));
+        return c;
+    }
+
+    public List<Zone> zones() {
+        return zoneRepository.findAll().stream()
+                .sorted(Comparator.comparing(Zone::getCode, Comparator.nullsLast(String::compareTo))).toList();
+    }
+}

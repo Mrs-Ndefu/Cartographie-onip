@@ -125,6 +125,15 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        // Campagnes : création, modification, démarrage, clôture et équipe réservés à
+                        // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
+                        // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).
+                        .requestMatchers("/dashboard/campagnes/new", "/dashboard/campagnes/*/edit")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/campagnes", "/dashboard/campagnes/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/campagnes", "/dashboard/campagnes/*")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         // Accueil du tableau de bord (SIRH) : tous les rôles du tableau de bord web.
                         .requestMatchers(HttpMethod.GET, "/dashboard/accueil")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")

@@ -18,12 +18,6 @@
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Adressage de Foyers — Zones d'affectation</h1>
     <nav class="topbar-nav">
-      <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
-         th:href="@{/dashboard/agents}" class="link-btn"
-         th:text="${currentAgent.role.isReadOnly()} ? 'Registre des agents' : 'Registre des agents'">Registre des agents</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/zones/sites}" class="link-btn">Sites</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"

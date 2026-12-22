@@ -78,9 +78,26 @@
       </div>
     </section>
 
+    <!-- Campagnes en cours -->
+    <section class="acc-card mb-3">
+      <h2>Campagnes en cours (<span th:text="${campagnesEnCours.size()}">0</span>)</h2>
+      <p th:if="${campagnesEnCours.isEmpty()}" class="acc-card-sub">Aucune campagne en cours.
+        <a th:href="@{/dashboard/campagnes}">Voir les campagnes</a></p>
+      <div class="acc-camp" th:each="r : ${campagnesEnCours}" th:with="c=${r.campagne()}">
+        <a th:href="@{/dashboard/campagnes/{id}(id=${c.id})}" class="acc-camp-name" th:text="${c.nom}">Nom</a>
+        <div class="acc-bar acc-camp-bar"><div class="acc-bar-fill" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')"
+             th:style="'width:' + ${r.progression()} + '%'"></div></div>
+        <span class="acc-camp-nums">
+          <strong th:text="${r.progression()} + ' %'">0 %</strong> ·
+          <span th:text="${r.foyers()} + ' / ' + ${r.objectifTotal()} + ' foyers'">-</span> ·
+          jour <span th:text="${r.jourCourant()}">0</span><span th:if="${r.joursPrevus() != null}" th:text="'/' + ${r.joursPrevus()}"></span> ·
+          rendement <span th:text="${r.rendement() != null} ? ${r.rendement()} : '—'">0</span>/30
+        </span>
+      </div>
+    </section>
+
     <!-- Modules à venir -->
     <section class="acc-kpis acc-soon" aria-label="Modules à venir">
-      <div class="acc-kpi is-soon"><span class="acc-kpi-label">Campagnes en cours</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
       <div class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>

@@ -1,0 +1,133 @@
+package com.onip.facm01.campagne;
+
+import com.onip.facm01.agent.Agent;
+import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Campagnes d'adressage : règles de gestion (cycle de vie, une seule campagne ouverte par agent,
+// ajout d'une équipe entière) et droits d'accès par rôle.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class CampagneTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    CampagneService service;
+    @Autowired
+    AgentRepository agentRepository;
+
+    private Agent agent(AgentRole role, Agent superviseur) {
+        String login = "camp." + role.name().toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@test.local";
+        Agent a = new Agent(UUID.randomUUID(), login, "x", "CAMP " + role.name(), role);
+        a.setSuperviseur(superviseur);
+        return agentRepository.save(a);
+    }
+
+    private Campagne campagne(String nom) {
+        return service.creer(new CampagneService.Formulaire(nom + " " + UUID.randomUUID().toString().substring(0, 6), null,
+                LocalDate.now(), LocalDate.now().plusDays(30), BigDecimal.ZERO, List.of()), "test");
+    }
+
+    @Test
+    void lifecycleAndOneOpenCampaignPerAgent() {
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        Agent chef = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent terrain = agent(AgentRole.AGENT, chef);
+
+        Campagne a = campagne("A");
+        assertThat(a.getStatut()).isEqualTo(CampagneStatut.PREPARATION);
+        // Le superviseur avec son équipe : 3 personnes.
+        assertThat(service.ajouterMembres(a.getId(), List.of(sup.getId()), true, "test")).isEqualTo(3);
+
+        // Un agent déjà dans une campagne ouverte ne peut pas entrer dans une autre.
+        Campagne b = campagne("B");
+        assertThatThrownBy(() -> service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Déjà dans une autre campagne");
+
+        assertThat(service.demarrer(a.getId()).getStatut()).isEqualTo(CampagneStatut.EN_COURS);
+        assertThatThrownBy(() -> service.demarrer(a.getId())).isInstanceOf(IllegalArgumentException.class);
+        Campagne close = service.cloturer(a.getId(), "test");
+        assertThat(close.getStatut()).isEqualTo(CampagneStatut.CLOTUREE);
+        assertThat(close.getDateFin()).isEqualTo(LocalDate.now());
+        assertThatThrownBy(() -> service.ajouterMembres(a.getId(), List.of(terrain.getId()), false, "test"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // Une fois la première clôturée, l'agent peut rejoindre la suivante.
+        assertThat(service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test")).isEqualTo(1);
+    }
+
+    @Test
+    void invalidFormsAreRejected() {
+        assertThatThrownBy(() -> service.creer(new CampagneService.Formulaire(" ", null, LocalDate.now(), null, null, List.of()), "t"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.creer(new CampagneService.Formulaire("X", null, LocalDate.now(),
+                LocalDate.now().minusDays(1), null, List.of()), "t")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.creer(new CampagneService.Formulaire("X", null, LocalDate.now(), null,
+                new BigDecimal("-1"), List.of()), "t")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void accessByRole() throws Exception {
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        Agent autreSup = agent(AgentRole.SUPERVISEUR, null);
+        Agent dg = agent(AgentRole.DIRECTION_GENERALE, null);
+        Agent admin = agent(AgentRole.ADMIN, null);
+        Campagne c = campagne("Accès");
+        service.ajouterMembres(c.getId(), List.of(sup.getId()), false, "test");
+        String detail = "/dashboard/campagnes/" + c.getId();
+
+        // L'administrateur gère : formulaire de création et actions sur la fiche.
+        mvc.perform(get("/dashboard/campagnes/new").with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isOk());
+        String adminHtml = mvc.perform(get(detail).with(user(admin.getUsername()).roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(adminHtml).contains(c.getNom(), "method=\"post\"");
+
+        // Le superviseur membre la consulte sans pouvoir la modifier.
+        String supHtml = mvc.perform(get(detail).with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(supHtml).contains(c.getNom()).doesNotContain("method=\"post\"");
+        mvc.perform(post(detail + "/demarrer").with(csrf()).with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/dashboard/campagnes/new").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isForbidden());
+
+        // Un superviseur d'une autre campagne ne la voit pas.
+        mvc.perform(get(detail).with(user(autreSup.getUsername()).roles("SUPERVISEUR"))).andExpect(status().isNotFound());
+        String autreListe = mvc.perform(get("/dashboard/campagnes").with(user(autreSup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(autreListe).doesNotContain(c.getNom());
+
+        // La direction générale voit tout, en lecture seule.
+        String dgHtml = mvc.perform(get(detail).with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(dgHtml).doesNotContain("method=\"post\"");
+        String dgListe = mvc.perform(get("/dashboard/campagnes").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(dgListe).contains(c.getNom()).doesNotContain("method=\"post\"");
+
+        // L'agent de terrain n'a pas accès au tableau de bord.
+        mvc.perform(get("/dashboard/campagnes").with(user("agent@test.local").roles("AGENT"))).andExpect(status().isForbidden());
+    }
+}

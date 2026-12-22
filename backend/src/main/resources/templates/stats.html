@@ -21,20 +21,12 @@
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>ADRESSAGE DE FOYERS — STATISTIQUES</h1>
     <nav class="topbar-nav">
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
       </div>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <div th:replace="~{fragments/notif-bell :: bell}"></div>
       <!-- Direction générale : les performances sont visibles dans son menu (pour l'admin, la page
            reste accessible seulement par son profil). -->
-      <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
-         th:href="@{/dashboard/historique/superviseurs}" class="link-btn">Performances</a>
-      <a th:if="${currentAgent != null and currentAgent.role.name() == 'DIRECTION_GENERALE'}"
-         th:href="@{/dashboard/presences}" class="link-btn">Présences</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
              th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
