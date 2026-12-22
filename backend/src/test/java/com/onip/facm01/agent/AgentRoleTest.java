@@ -69,8 +69,10 @@ class AgentRoleTest {
     }
 
     @Test
-    void chefEquipeHomePathIsAgentsPage() {
-        assertTrue(AgentRole.CHEF_EQUIPE.homePath().equals("/dashboard/agents"));
+    void everyRoleStartsOnTheDashboardHome() {
+        for (AgentRole r : AgentRole.values()) {
+            assertTrue(r.homePath().equals("/dashboard/accueil"));
+        }
     }
 
     @Test

@@ -13,6 +13,7 @@
   <script async th:src="@{/js/progress.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <!-- Historique du SUPERVISEUR : performances de ses équipes (chef d'équipe en tête, puis ses
        agents), avec une appréciation Excellent / Bon / Moyen / Médiocre. -->
   <header class="topbar">
@@ -20,7 +21,7 @@
     <h1>Adressage de Foyers — Historique de mes équipes</h1>
     <nav class="topbar-nav">
       <a th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
-      <a th:href="@{/dashboard/agents}" class="link-btn">Gérer les agents</a>
+      <a th:href="@{/dashboard/agents}" class="link-btn">Registre des agents</a>
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">

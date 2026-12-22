@@ -76,7 +76,7 @@ public class DashboardController {
 
     @GetMapping("/")
     public String root() {
-        return "redirect:/dashboard";
+        return "redirect:/dashboard/accueil";
     }
 
     @GetMapping("/login")

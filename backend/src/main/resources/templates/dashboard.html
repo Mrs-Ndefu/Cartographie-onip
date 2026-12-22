@@ -17,6 +17,7 @@
   <script async th:src="@{/js/progress.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>ADRESSAGE DE FOYERS</h1>
@@ -29,7 +30,7 @@
          th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
          th:href="@{/dashboard/agents}" class="link-btn"
-         th:text="${currentAgent.role.isReadOnly()} ? 'Comptes' : 'Gérer les agents'">Gérer les agents</a>
+         th:text="${currentAgent.role.isReadOnly()} ? 'Registre des agents' : 'Registre des agents'">Registre des agents</a>
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
       </div>

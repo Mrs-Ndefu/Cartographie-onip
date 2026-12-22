@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agents — Adressage de Foyers</title>
+  <title>Registre des agents — Adressage de Foyers</title>
   <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,9 +13,10 @@
   <script async th:src="@{/js/progress.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
-    <h1>Adressage de Foyers — Gestion des agents</h1>
+    <h1>Adressage de Foyers — Registre des agents</h1>
     <nav class="topbar-nav">
       <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
       <!-- Même droit que la page Zones elle-même (SUPER_ADMIN/ADMIN/SUPERVISEUR, cf.

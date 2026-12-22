@@ -13,6 +13,7 @@
   <script async th:src="@{/js/progress.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <!-- Historique de l'ADMIN (page cachée, sans lien dans le tableau de bord) : performances de
        chaque superviseur et de ses équipes, chef d'équipe en tête, avec l'appréciation. -->
   <header class="topbar">

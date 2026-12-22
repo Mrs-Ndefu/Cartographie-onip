@@ -1,0 +1,66 @@
+<!-- Menu latéral du SIRH de l'opération, commun à toutes les pages du tableau de bord.
+     N'affiche que les entrées que le rôle peut ouvrir (mêmes règles que SecurityConfig) ; aucun
+     formulaire ici (pages en lecture seule) : la déconnexion reste sur la page Mon profil, et
+     l'historique des superviseurs reste une page cachée (lien « Voir les performances » du profil) ;
+     « bientôt » : modules prévus, pas encore construits. -->
+<th:block th:fragment="sidebar" th:if="${menuRole != null}"
+          th:with="r=${menuRole.name()},
+                   foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR'},
+                   registre=${foyers or r == 'CHEF_EQUIPE'},
+                   stats=${foyers or r == 'DIRECTION_GENERALE'},
+                   p=${menuPath}">
+  <input type="checkbox" id="sirh-menu-toggle" class="sirh-menu-toggle" aria-hidden="true">
+  <label for="sirh-menu-toggle" class="sirh-menu-button" title="Menu">☰</label>
+  <label for="sirh-menu-toggle" class="sirh-menu-backdrop"></label>
+  <nav class="sirh-sidebar" aria-label="Menu principal">
+    <a th:href="@{/dashboard/accueil}" class="sirh-brand">
+      <img th:src="@{/img/onip-logo.png}" alt="ONIP">
+      <span>SIRH · Adressage</span>
+    </a>
+
+    <a th:href="@{/dashboard/accueil}" class="sirh-link" th:classappend="${p == '/dashboard/accueil'} ? 'active'">
+      <span class="sirh-ico">▦</span>Tableau de bord</a>
+    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">◎</span>Campagnes<em>bientôt</em></span>
+
+    <th:block th:if="${foyers}">
+      <div class="sirh-group">Adressage</div>
+      <a th:href="@{/dashboard}" class="sirh-link" th:classappend="${p == '/dashboard' or #strings.startsWith(p, '/dashboard/households')} ? 'active'">
+        <span class="sirh-ico">⌂</span>Foyers</a>
+      <a th:href="@{/dashboard/archives}" class="sirh-link" th:classappend="${p == '/dashboard/archives'} ? 'active'">
+        <span class="sirh-ico">⤓</span>Foyers retirés</a>
+      <a th:href="@{/dashboard/sites}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/sites')} ? 'active'">
+        <span class="sirh-ico">⌖</span>Repérage de sites</a>
+      <a th:href="@{/dashboard/zones}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/zones')} ? 'active'">
+        <span class="sirh-ico">▣</span>Zones et territoires</a>
+    </th:block>
+
+    <div class="sirh-group">Personnel</div>
+    <a th:if="${registre}" th:href="@{/dashboard/agents}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/agents')} ? 'active'">
+      <span class="sirh-ico">☷</span>Registre des agents</a>
+    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">✎</span>Contrats et affectations<em>bientôt</em></span>
+
+    <div class="sirh-group">Temps de travail</div>
+    <a th:href="@{/dashboard/presences}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/presences')} ? 'active'">
+      <span class="sirh-ico">✓</span>Présences</a>
+    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">☼</span>Congés et permissions<em>bientôt</em></span>
+
+    <div class="sirh-group">Paie</div>
+    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">₣</span>États de paie<em>bientôt</em></span>
+
+    <th:block th:if="${stats}">
+      <div class="sirh-group">Rapports</div>
+      <a th:if="${stats}" th:href="@{/dashboard/stats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/stats')} ? 'active'">
+        <span class="sirh-ico">▤</span>Statistiques</a>
+    </th:block>
+
+    <th:block th:if="${r == 'SUPERVISEUR'}">
+      <div class="sirh-group">Traçabilité</div>
+      <a th:href="@{/dashboard/historique}" class="sirh-link" th:classappend="${p == '/dashboard/historique'} ? 'active'">
+        <span class="sirh-ico">⟲</span>Historique de mes agents</a>
+    </th:block>
+
+    <div class="sirh-group">Mon compte</div>
+    <a th:href="@{/dashboard/profile}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/profile')} ? 'active'">
+      <span class="sirh-ico">☺</span>Mon profil et déconnexion</a>
+  </nav>
+</th:block>

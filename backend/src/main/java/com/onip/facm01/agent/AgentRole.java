@@ -147,13 +147,7 @@ public enum AgentRole {
     // Page d'accueil après connexion au tableau de bord web (cf. SecurityConfig#dashboardFilterChain,
     // qui applique la même logique dans son successHandler — ce booléen y sert de référence).
     public String homePath() {
-        if (this == DIRECTION_GENERALE) {
-            return "/dashboard/stats";
-        }
-        if (this == CHEF_EQUIPE) {
-            return "/dashboard/agents";
-        }
-        return "/dashboard";
+        return "/dashboard/accueil";
     }
 
     // Rôles que cet acteur peut assigner (à la création d'un agent, ou en changeant son rôle) —

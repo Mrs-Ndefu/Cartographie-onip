@@ -1,0 +1,31 @@
+package com.onip.facm01.accueil;
+
+import com.onip.facm01.agent.dto.AgentDto;
+import com.onip.facm01.agent.AgentRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+// Tableau de bord d'accueil (SIRH de l'opération) : première page après la connexion, pour tous
+// les rôles du tableau de bord web (cf. SecurityConfig).
+@Controller
+public class AccueilController {
+
+    private final AccueilService accueilService;
+    private final AgentRepository agentRepository;
+
+    public AccueilController(AccueilService accueilService, AgentRepository agentRepository) {
+        this.accueilService = accueilService;
+        this.agentRepository = agentRepository;
+    }
+
+    @GetMapping("/dashboard/accueil")
+    public String accueil(Authentication authentication, Model model) {
+        var agent = agentRepository.findByUsername(authentication.getName()).orElseThrow();
+        model.addAttribute("currentAgent", AgentDto.from(agent));
+        model.addAttribute("a", accueilService.accueil(agent));
+        model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
+        return "accueil";
+    }
+}

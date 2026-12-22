@@ -14,6 +14,7 @@
 </head>
 <body th:with="canManage=${currentAgent != null and currentAgent.role.canManageZones()},
                returnTo=${'/dashboard/zones/sites?zone=' + zone + '&search=' + #uris.escapeQueryParam(search) + '&page=' + page.number}">
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Adressage de Foyers — Sites</h1>

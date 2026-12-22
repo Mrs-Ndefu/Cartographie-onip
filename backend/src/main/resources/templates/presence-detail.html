@@ -13,6 +13,7 @@
   <script async th:src="@{/js/progress.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <!-- Fiche de présence d'un agent : aujourd'hui, semaine, mois, année, calendrier du mois et
        récapitulatif de l'année. Lecture seule ; les présences sont notées par le chef d'équipe. -->
   <header class="topbar">

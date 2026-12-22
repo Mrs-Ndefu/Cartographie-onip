@@ -125,6 +125,9 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        // Accueil du tableau de bord (SIRH) : tous les rôles du tableau de bord web.
+                        .requestMatchers(HttpMethod.GET, "/dashboard/accueil")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
                         // Présences des agents (lecture seule, périmètre filtré par AttendanceService).
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
@@ -184,12 +187,8 @@ public class SecurityConfig {
                         // DIRECTION_GENERALE n'a accès qu'aux statistiques, le CHEF_EQUIPE qu'à la
                         // gestion des agents, les autres rôles arrivent sur le tableau de bord.
                         .successHandler((request, response, authentication) -> {
-                            boolean statsOnly = authentication.getAuthorities().stream()
-                                    .anyMatch(a -> a.getAuthority().equals("ROLE_DIRECTION_GENERALE"));
-                            boolean agentsOnly = authentication.getAuthorities().stream()
-                                    .anyMatch(a -> a.getAuthority().equals("ROLE_CHEF_EQUIPE"));
-                            String target = statsOnly ? "/dashboard/stats" : agentsOnly ? "/dashboard/agents" : "/dashboard";
-                            response.sendRedirect(target);
+                            // Tous les rôles arrivent sur l'accueil du tableau de bord (cf. AgentRole.homePath).
+                            response.sendRedirect("/dashboard/accueil");
                         })
                         .permitAll())
                 .logout(logout -> logout
