@@ -37,6 +37,8 @@ class CampagneTest {
     CampagneService service;
     @Autowired
     AgentRepository agentRepository;
+    @Autowired
+    CampagneMembreRepository membres;
 
     private Agent agent(AgentRole role, Agent superviseur) {
         String login = "camp." + role.name().toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@test.local";
@@ -76,6 +78,36 @@ class CampagneTest {
 
         // Une fois la première clôturée, l'agent peut rejoindre la suivante.
         assertThat(service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test")).isEqualTo(1);
+    }
+
+    @Test
+    void aTeamComesWithItsSupervisor() {
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        Agent chef1 = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent chef2 = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent a1 = agent(AgentRole.AGENT, chef1);
+        Agent a2 = agent(AgentRole.AGENT, chef2);
+
+        // L'équipe du chef 1 : le chef, son agent et leur superviseur (pas l'autre équipe).
+        Campagne c = campagne("Équipe");
+        CampagneService.Ajout r = service.ajouter(c.getId(), List.of(chef1.getId()), true, "test");
+        assertThat(r.ajoutes()).isEqualTo(3);
+        assertThat(r.superviseursIgnores()).isEmpty();
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId())).isPresent();
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), a1.getId())).isPresent();
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), a2.getId())).isEmpty();
+        // Sans « équipes », seul le chef choisi entre.
+        Campagne seul = campagne("Seul");
+        assertThat(service.ajouter(seul.getId(), List.of(chef2.getId()), false, "test").ajoutes()).isEqualTo(1);
+        assertThat(membres.findByCampagne_IdAndAgent_Id(seul.getId(), sup.getId())).isEmpty();
+
+        // Superviseur déjà pris par une autre campagne ouverte : l'équipe entre quand même, il est signalé.
+        Agent chef3 = agent(AgentRole.CHEF_EQUIPE, sup);
+        agent(AgentRole.AGENT, chef3);
+        Campagne autre = campagne("Autre");
+        CampagneService.Ajout r2 = service.ajouter(autre.getId(), List.of(chef3.getId()), true, "test");
+        assertThat(r2.ajoutes()).isEqualTo(2);
+        assertThat(r2.superviseursIgnores()).singleElement().asString().contains(sup.getFullName()).contains(c.getNom());
     }
 
     @Test

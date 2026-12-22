@@ -147,8 +147,10 @@ public class CampagneController {
                                  @RequestParam(defaultValue = "false") boolean equipes,
                                  Authentication auth, RedirectAttributes ra) {
         try {
-            int n = service.ajouterMembres(id, agents, equipes, auth.getName());
-            ra.addFlashAttribute("success", n + " personne(s) ajoutée(s) à l'équipe.");
+            CampagneService.Ajout r = service.ajouter(id, agents, equipes, auth.getName());
+            ra.addFlashAttribute("success", r.ajoutes() + " personne(s) ajoutée(s) à l'équipe."
+                    + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté, déjà dans une autre campagne : "
+                    + String.join(", ", r.superviseursIgnores()) + "."));
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

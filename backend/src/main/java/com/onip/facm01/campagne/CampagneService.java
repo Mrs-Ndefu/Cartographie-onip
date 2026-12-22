@@ -237,14 +237,25 @@ public class CampagneService {
                 .toList();
     }
 
-    /**
-     * Ajoute des comptes à l'équipe ; avec « équipes », ajoute aussi les comptes qu'ils encadrent
-     * (chefs d'équipe d'un superviseur, agents d'un chef d'équipe). Refuse un compte déjà membre
-     * d'une autre campagne ouverte : une même journée ne doit pas compter pour deux campagnes.
-     * Retourne le nombre de comptes ajoutés.
-     */
+    /** Résultat d'un ajout : nombre de personnes ajoutées, superviseurs laissés de côté (déjà ailleurs). */
+    public record Ajout(int ajoutes, List<String> superviseursIgnores) {
+    }
+
+    /** Comme {@link #ajouter}, en ne rendant que le nombre de comptes ajoutés. */
     @Transactional
     public int ajouterMembres(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
+        return ajouter(id, agentIds, equipes, par).ajoutes();
+    }
+
+    /**
+     * Ajoute des personnes à l'équipe de la campagne. Avec « équipes » : les chefs d'équipe et agents
+     * d'un superviseur, les agents d'un chef d'équipe, et le superviseur de chaque chef d'équipe choisi
+     * (une équipe part avec son superviseur). Un superviseur déjà pris par une autre campagne ouverte
+     * est laissé de côté sans bloquer l'équipe ; il est signalé. Tout autre compte déjà membre d'une
+     * autre campagne ouverte est refusé : une même journée ne doit pas compter pour deux campagnes.
+     */
+    @Transactional
+    public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
         Campagne c = get(id);
         if (!c.isOuverte()) {
             throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer d'équipe.");
@@ -253,8 +264,14 @@ public class CampagneService {
             throw new IllegalArgumentException("Choisissez au moins une personne à ajouter.");
         }
         Set<Agent> choisis = new LinkedHashSet<>(agentRepository.findAllById(agentIds));
+        Set<UUID> superieurs = new HashSet<>();
         if (equipes) {
             for (Agent a : List.copyOf(choisis)) {
+                Agent sup = a.getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
+                if (sup != null && sup.getRole() == AgentRole.SUPERVISEUR && !choisis.contains(sup)) {
+                    choisis.add(sup);
+                    superieurs.add(sup.getId());
+                }
                 for (Agent sub : agentRepository.findBySuperviseur_Id(a.getId())) {
                     choisis.add(sub);
                     if (sub.getRole() == AgentRole.CHEF_EQUIPE) {
@@ -268,16 +285,24 @@ public class CampagneService {
         List<Agent> aAjouter = choisis.stream()
                 .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
                 .toList();
-        List<String> conflits = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
+        List<CampagneMembre> ailleurs = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
                 .filter(m -> !m.getCampagne().getId().equals(id))
+                .toList();
+        // Superviseur ajouté d'office avec une équipe mais déjà pris ailleurs : on le laisse de côté.
+        List<String> ignores = ailleurs.stream().filter(m -> superieurs.contains(m.getAgent().getId()))
+                .map(m -> m.getAgent().getFullName() + " (" + m.getCampagne().getNom() + ")").distinct().toList();
+        Set<UUID> ignoresIds = new HashSet<>();
+        ailleurs.stream().filter(m -> superieurs.contains(m.getAgent().getId())).forEach(m -> ignoresIds.add(m.getAgent().getId()));
+        List<String> conflits = ailleurs.stream().filter(m -> !superieurs.contains(m.getAgent().getId()))
                 .map(m -> m.getAgent().getFullName() + " (" + m.getCampagne().getNom() + ")")
                 .toList();
         if (!conflits.isEmpty()) {
             throw new IllegalArgumentException("Déjà dans une autre campagne en cours ou en préparation : "
                     + String.join(", ", conflits) + ". Retirez-les d'abord de cette campagne.");
         }
-        aAjouter.forEach(a -> membres.save(new CampagneMembre(c, a, par)));
-        return aAjouter.size();
+        List<Agent> retenus = aAjouter.stream().filter(a -> !ignoresIds.contains(a.getId())).toList();
+        retenus.forEach(a -> membres.save(new CampagneMembre(c, a, par)));
+        return new Ajout(retenus.size(), ignores);
     }
 
     @Transactional
