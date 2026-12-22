@@ -126,22 +126,22 @@
 
     <h3 class="kpi-group-title">Couverture</h3>
     <div class="demo-tiles geo-tiles">
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-home"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.foyers)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.foyers)}">0</span><span class="stat-label">Foyers (selon les filtres)</span></div>
-      <div class="stat-card" title="Les foyers d'une même parcelle (immeuble, plusieurs logements) comptent pour une seule parcelle."><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-map"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.parcelles)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.parcelles)}">0</span><span class="stat-label">Parcelles adressées</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-users"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.population)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</span><span class="stat-label">Personnes recensées (selon les filtres)</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pin"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.sites)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.sites)}">0</span><span class="stat-label">Fiches de repérage</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-grid"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.couverts())}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.couverts())}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-target"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.quartiersTotal)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.quartiersTotal)}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
+      <div class="stat-card t-marine"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-home"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.foyers)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.foyers)}">0</span><span class="stat-label">Foyers (selon les filtres)</span></div>
+      <div class="stat-card t-sarcelle" title="Les foyers d'une même parcelle (immeuble, plusieurs logements) comptent pour une seule parcelle."><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-map"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.parcelles)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.parcelles)}">0</span><span class="stat-label">Parcelles adressées</span></div>
+      <div class="stat-card t-violet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-users"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.population)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.population)}">0</span><span class="stat-label">Personnes recensées (selon les filtres)</span></div>
+      <div class="stat-card t-ardoise"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span><span class="stat-value" th:text="${geo.total.tailleTexte()}">0</span><span class="stat-label">Personnes par foyer (moyenne)</span></div>
+      <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pin"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.total.sites)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.total.sites)}">0</span><span class="stat-label">Fiches de repérage</span></div>
+      <div class="stat-card t-or"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-grid"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.couverts())}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.couverts())}">0</span><span class="stat-label" th:text="${geo.childLevel.plural} + ' avec des données'">Communes</span></div>
+      <div class="stat-card t-ardoise"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-target"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(geo.quartiersTotal)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(geo.quartiersTotal)}">0</span><span class="stat-label">Quartiers avec des foyers</span></div>
     </div>
     <h3 class="kpi-group-title">Qualité des fiches et rythme d'enregistrement</h3>
     <div class="demo-tiles geo-tiles">
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
-      <div class="stat-card complet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></div>
-      <div class="stat-card incomplet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.aujourdHui)}">0</span><span class="stat-label">Enregistrés aujourd'hui</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-history"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.ceMois)}">0</span><span class="stat-label">Enregistrés ce mois-ci</span></div>
-      <div class="stat-card"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
+      <div class="stat-card t-ardoise"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
+      <div class="stat-card complet t-vert"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></div>
+      <div class="stat-card incomplet t-brun"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></div>
+      <div class="stat-card t-sarcelle"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.aujourdHui)}">0</span><span class="stat-label">Enregistrés aujourd'hui</span></div>
+      <div class="stat-card t-violet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-history"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.ceMois)}">0</span><span class="stat-label">Enregistrés ce mois-ci</span></div>
+      <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
     </div>
 
     <div class="geo-grid geo-grid-solo">
@@ -436,27 +436,27 @@
     </div>
 
     <div class="demo-tiles">
-      <div class="stat-card">
+      <div class="stat-card t-ardoise">
         <span class="kpi-ico" aria-hidden="true"><svg><use href="#si-users"/></svg></span>
         <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.total)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.total)}">0</span>
         <span class="stat-label">Personnes</span>
       </div>
-      <div class="stat-card demo-hommes">
+      <div class="stat-card demo-hommes t-marine">
         <span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span>
         <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.hommes)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.hommes)}">0</span>
         <span class="stat-label">Hommes</span>
       </div>
-      <div class="stat-card demo-femmes">
+      <div class="stat-card demo-femmes t-brun">
         <span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span>
         <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.femmes)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.femmes)}">0</span>
         <span class="stat-label">Femmes</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card t-sarcelle">
         <span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span>
         <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.mineurs)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.mineurs)}">0</span>
         <span class="stat-label">Mineurs</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card t-violet">
         <span class="kpi-ico" aria-hidden="true"><svg><use href="#si-user"/></svg></span>
         <span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(demo.majeurs)}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(demo.majeurs)}">0</span>
         <span class="stat-label">Majeurs</span>
@@ -534,7 +534,7 @@
       anonymous: /*[[${mapAnonymous}]]*/ true
     };
     const geoRows = /*[[${geo.rows}]]*/ [];
-    const BRAND = '#14386b';
+    const BRAND = '#0f766e';
     const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0, callback: function (v) { return window.formatCompact ? window.formatCompact(v) : v; } }, beginAtZero: true };
     const shown = geoRows.filter(function (r) { return r.foyers > 0; }).slice(0, 15);
     if (shown.length) {

@@ -5066,3 +5066,50 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
 .stats-page .geo-grid-solo { grid-template-columns: 1fr; }
 .stats-page .chart-card .households-table thead th { background: #14386b; }
 .stats-page .geo-card-head .geo-card-note { margin-top: 0.2rem; }
+/* Statistiques : textes aérés */
+.stats-page .hero-pro .ph-body { display: flex; flex-direction: column; gap: 0.35rem; }
+.stats-page .hero-pro .ph-sub { margin-top: 0.2rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.stats-page .demo-section { gap: 1.25rem; }
+.stats-page .demo-header > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.stats-page .demo-header p { margin: 0; line-height: 1.5; }
+.stats-page .geo-crumbs { margin: 0; }
+.kpi-group-title { margin: 0.6rem 0 0; }
+.stats-page .demo-tiles .stat-card { padding: 1rem 1.15rem; column-gap: 0.95rem; row-gap: 0.3rem; min-height: 5.4rem; }
+.stats-page .demo-tiles .stat-label { line-height: 1.4; }
+.stats-page .chart-card > h2, .stats-page .chart-card > .geo-card-head { padding: 0.9rem 1.4rem; }
+.stats-page .chart-card > h2 { margin-bottom: 1.1rem; }
+.stats-page .chart-card > .geo-card-head { margin-bottom: 1.1rem; }
+.stats-page .geo-card-head > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45rem; }
+.stats-page .geo-card-head .geo-card-note { margin: 0; line-height: 1.45; }
+.stats-page > form.stats-filters label { gap: 0.3rem; }
+.stats-page .stats-filters.foyers-filters label { gap: 0.3rem; }
+.stats-page .stats-filters.foyers-filters { margin-bottom: 0.9rem; }
+.stats-page .chart-card .households-table td { line-height: 1.4; }
+.stats-page .chart-card .households-table td small, .stats-page .chart-card .households-table td .agent-email { display: block; margin-top: 0.1rem; }
+/* Statistiques : moins de bleu — barre de filtres et titres clairs, tuiles de couleurs foncées variées */
+.stats-page > form.stats-filters { background: rgba(255, 255, 255, 0.97); border-bottom: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); }
+.stats-page > form.stats-filters label { color: #334155; }
+.stats-page > form.stats-filters .filter-select, .stats-page > form.stats-filters .filter-date {
+  background-color: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+.stats-page > form.stats-filters .filter-date::-webkit-calendar-picker-indicator { filter: none; }
+.stats-page > form.stats-filters .stats-filters-reset { color: #0f766e; }
+.stats-page .chart-card > h2, .stats-page .chart-card > .geo-card-head { background: #fff; border-bottom: 1px solid #e8edf3; }
+.stats-page .chart-card h2 { color: #1f2937; }
+.stats-page .chart-card h2::before { background: #0f766e; }
+.stats-page .geo-card-head a { color: #0f766e; }
+.stats-page .geo-card-head .geo-card-note { color: #64748b; }
+.stats-page .geo-card-head .table-card-count { background: #f1f5f9; color: #334155; }
+.stats-page .chart-card .households-table thead th { background: #1f2937; }
+.stats-page .demo-header h2 { color: #1f2937; }
+.stats-page .demo-header h2::before { background: linear-gradient(#14b8a6, #0f766e); }
+.stats-page .geo-crumbs { background: #1f2937; }
+.stats-page .geo-crumbs a { color: #99f6e4; }
+/* Palette des tuiles */
+.stats-page .t-ardoise  { --kpi1: #111827; --kpi2: #374151; }
+.stats-page .t-sarcelle { --kpi1: #042f2e; --kpi2: #0f766e; }
+.stats-page .t-violet   { --kpi1: #2e1065; --kpi2: #6d28d9; }
+.stats-page .t-bordeaux { --kpi1: #4c0519; --kpi2: #9f1239; }
+.stats-page .t-or       { --kpi1: #422006; --kpi2: #a16207; }
+.stats-page .t-vert     { --kpi1: #052e16; --kpi2: #166534; }
+.stats-page .t-brun     { --kpi1: #431407; --kpi2: #9a3412; }
+.stats-page .t-marine   { --kpi1: #0b2447; --kpi2: #19376d; }
