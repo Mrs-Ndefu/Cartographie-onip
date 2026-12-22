@@ -114,25 +114,7 @@
       <div th:unless="${contratsFinProche != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
     </section>
 
-    <div class="acc-grid">
-      <!-- Évolution sur 14 jours -->
-      <section class="acc-card">
-        <h2>Foyers par jour — 14 derniers jours</h2>
-        <p class="acc-card-sub">Barre : foyers enregistrés. Trait : objectif (30 par agent qui a travaillé ce jour-là).</p>
-        <div class="acc-chart" th:with="max=${a.maxGraphique()}">
-          <div class="acc-col" th:each="j : ${a.jours()}"
-               th:title="${j.label()} + ' : ' + ${j.foyers()} + ' foyer(s), objectif ' + ${j.objectif()}">
-            <div class="acc-col-area">
-              <div class="acc-col-goal" th:if="${j.objectif() > 0}" th:style="'bottom:' + ${j.objectif() * 100 / max} + '%'"></div>
-              <div class="acc-col-bar" th:classappend="${j.atteint()} ? 'ok'" th:style="'height:' + ${j.foyers() * 100 / max} + '%'">
-                <span th:if="${j.foyers() > 0}" th:text="${j.foyers()}">0</span>
-              </div>
-            </div>
-            <span class="acc-col-label" th:text="${j.label()}">lun. 01/12</span>
-          </div>
-        </div>
-      </section>
-
+    <div>
       <!-- Alertes -->
       <section class="acc-card">
         <h2>Alertes</h2>

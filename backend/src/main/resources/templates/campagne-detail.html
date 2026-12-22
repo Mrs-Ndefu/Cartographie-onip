@@ -81,22 +81,6 @@
       </div>
     </section>
 
-    <section class="acc-card" th:if="${!t.jours().isEmpty()}">
-      <h2>Foyers par jour</h2>
-      <p class="acc-card-sub">Barre : foyers enregistrés (verte si l'objectif est atteint). Trait : objectif (30 par agent qui a travaillé ce jour-là).</p>
-      <div class="acc-chart" th:with="max=${t.maxGraphique()}">
-        <div class="acc-col" th:each="j : ${t.jours()}" th:title="${j.label()} + ' : ' + ${j.foyers()} + ' foyer(s), objectif ' + ${j.objectif()}">
-          <div class="acc-col-area">
-            <div class="acc-col-goal" th:if="${j.objectif() > 0}" th:style="'bottom:' + ${j.objectif() * 100 / max} + '%'"></div>
-            <div class="acc-col-bar" th:classappend="${j.atteint()} ? 'ok'" th:style="'height:' + ${j.foyers() * 100 / max} + '%'">
-              <span th:if="${j.foyers() > 0}" th:text="${j.foyers()}">0</span>
-            </div>
-          </div>
-          <span class="acc-col-label" th:text="${j.label()}">lun.</span>
-        </div>
-      </div>
-    </section>
-
     <section class="acc-card mt-3" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
