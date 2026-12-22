@@ -52,37 +52,32 @@
     <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}">-</div>
   </section>
 
-  <section class="overview-row">
+  <section class="overview-row overview-solo">
     <div class="stat-grid">
-      <div class="stat-card complet">
+      <div class="stat-card complet"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-ok"/></svg></span>
         <span class="stat-value" th:text="${resume.complets}">0</span>
         <span class="stat-label">Complets</span>
       </div>
-      <div class="stat-card incomplet">
+      <div class="stat-card incomplet"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span>
         <span class="stat-value" th:text="${resume.incomplets}">0</span>
         <span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Incomplets (mon équipe)' : 'Incomplets'">Incomplets</span>
       </div>
-      <div class="stat-card archive">
+      <div class="stat-card archive"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-archive"/></svg></span>
         <span class="stat-value" th:text="${resume.retires}">0</span>
         <span class="stat-label">Retirés</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card st-today"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span>
         <span class="stat-value" th:text="${resume.aujourdHui}">0</span>
         <span class="stat-label">Aujourd'hui</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card st-month"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span>
         <span class="stat-value" th:text="${resume.ceMois}">0</span>
         <span class="stat-label">Ce mois-ci</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card st-year"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-chart"/></svg></span>
         <span class="stat-value" th:text="${resume.cetteAnnee}">0</span>
         <span class="stat-label">Cette année</span>
       </div>
-    </div>
-    <div class="chart-card">
-      <h2 th:text="'Enregistrements mensuels — ' + ${resume.periode}">Enregistrements mensuels</h2>
-      <p th:if="${filtered}" class="geo-card-note">Tous les chiffres de cette ligne suivent les filtres du tableau (lieu, zone, période), sauf le statut.</p>
-      <canvas id="monthly-chart"></canvas>
     </div>
   </section>
 
@@ -290,7 +285,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/chart.js@4/dist/chart.umd.js"></script>
   <script th:inline="javascript">
     /*<![CDATA[*/
     // Compteurs animés (total foyers, population) : partent de 0 et montent jusqu'à la valeur
@@ -325,25 +319,6 @@
         requestAnimationFrame(step);
       });
     })();
-
-    const monthlyRegistrations = /*[[${resume.months}]]*/ [];
-
-    new Chart(document.getElementById('monthly-chart'), {
-      type: 'bar',
-      data: {
-        labels: monthlyRegistrations.map(function (m) { return m.label; }),
-        datasets: [{
-          label: 'Foyers enregistrés',
-          data: monthlyRegistrations.map(function (m) { return m.foyers; }),
-          backgroundColor: '#178a17'
-        }]
-      },
-      options: {
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-      }
-    });
 
     // Carte (cf. /js/map.js) : tous les foyers correspondant aux filtres et les sites de repérage.
     window.CARTO_MAP = {

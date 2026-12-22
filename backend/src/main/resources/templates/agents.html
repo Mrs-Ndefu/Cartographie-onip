@@ -279,7 +279,7 @@
               <td class="cell-date" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy')}">-</td>
               <td class="col-actions">
                 <details class="agent-manage" th:if="${manageableIds.contains(a.id)}">
-                  <summary class="btn btn-sm btn-outline-secondary">Gérer</summary>
+                  <summary class="btn btn-sm btn-outline-secondary btn-icon" title="Gérer le compte" aria-label="Gérer le compte"><svg class="act-ico" aria-hidden="true"><use href="#si-gear"/></svg></summary>
                   <div class="agent-manage-panel">
                     <!-- Dernier mot de passe généré automatiquement pour ce compte (création ou
                          réinitialisation) — vide si la personne a changé elle-même son mot de
@@ -330,7 +330,7 @@
                 <!-- Super-superviseur : changer le rôle d'un superviseur ou d'un membre de son
                      équipe (et leurs zones, colonne Zone). -->
                 <details class="agent-manage" th:if="${actorRole.isReadOnly() and a.role.roleCanBeChangedBy(actorRole)}">
-                  <summary class="btn btn-sm btn-outline-secondary">Rôle</summary>
+                  <summary class="btn btn-sm btn-outline-secondary btn-icon" title="Changer le rôle" aria-label="Changer le rôle"><svg class="act-ico" aria-hidden="true"><use href="#si-shield"/></svg></summary>
                   <div class="agent-manage-panel">
                     <form th:action="@{/dashboard/agents/{id}/role(id=${a.id})}" method="post" class="d-flex flex-column gap-2 mb-2">
                       <select name="role" class="form-select form-select-sm" aria-label="Rôle">

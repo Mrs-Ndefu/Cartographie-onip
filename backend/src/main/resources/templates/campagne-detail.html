@@ -142,7 +142,7 @@
               <td th:if="${peutGerer and c.ouverte}">
                 <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
                       onsubmit="return confirm('Retirer cette personne de l’équipe de la campagne ?');">
-                  <button type="submit" class="btn btn-sm btn-link text-danger p-0">Retirer</button>
+                  <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de l’équipe" aria-label="Retirer de l’équipe"><svg class="act-ico" aria-hidden="true"><use href="#si-user-minus"/></svg></button>
                 </form>
               </td>
             </tr>

@@ -4686,3 +4686,98 @@ details[open] > form, details[open] > div { animation: sirh-unfold 0.28s var(--e
   .acc-hero { flex-direction: column; align-items: flex-start; padding: 1.2rem; }
   .acc-hero h2 { font-size: 1.3rem; }
 }
+
+/* =====================================================================
+   Tableaux professionnels (tons foncés) + page Foyers sans graphique
+   ===================================================================== */
+
+/* ---- Foyers : 6 tuiles foncées sur toute la largeur ---- */
+.overview-row.overview-solo .stat-grid { grid-template-columns: repeat(6, minmax(150px, 1fr)); flex: 1 1 100%; }
+@media (max-width: 1200px) { .overview-row.overview-solo .stat-grid { grid-template-columns: repeat(3, minmax(150px, 1fr)); } }
+@media (max-width: 640px)  { .overview-row.overview-solo .stat-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
+.overview-solo .stat-card {
+  --c1: #0f2f57; --c2: #1d4f8c;
+  position: relative; overflow: hidden; border: 0; border-left: 0; border-radius: 14px;
+  padding: 1rem 1.1rem 0.95rem; min-height: 112px; justify-content: flex-end;
+  background: linear-gradient(140deg, var(--c1), var(--c2)); color: #fff;
+  box-shadow: 0 10px 24px -14px rgba(10, 30, 60, 0.65);
+  animation: sirh-rise 0.55s var(--ease-out) both;
+}
+.overview-solo .stat-card:nth-child(2) { animation-delay: 0.05s; }
+.overview-solo .stat-card:nth-child(3) { animation-delay: 0.1s; }
+.overview-solo .stat-card:nth-child(4) { animation-delay: 0.15s; }
+.overview-solo .stat-card:nth-child(5) { animation-delay: 0.2s; }
+.overview-solo .stat-card:nth-child(6) { animation-delay: 0.25s; }
+.overview-solo .stat-card::after {
+  content: ""; position: absolute; width: 130px; height: 130px; right: -45px; bottom: -60px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%); pointer-events: none;
+}
+.overview-solo .stat-card:hover { transform: translateY(-3px); box-shadow: 0 16px 30px -14px rgba(10, 30, 60, 0.75); }
+.overview-solo .stat-card.complet   { --c1: #052e1a; --c2: #166534; }
+.overview-solo .stat-card.incomplet { --c1: #4a2a05; --c2: #a16207; }
+.overview-solo .stat-card.archive   { --c1: #1e293b; --c2: #475569; }
+.overview-solo .stat-card.st-today  { --c1: #0b2447; --c2: #1d4f8c; }
+.overview-solo .stat-card.st-month  { --c1: #1e1b4b; --c2: #4338ca; }
+.overview-solo .stat-card.st-year   { --c1: #2e1065; --c2: #6d28d9; }
+.overview-solo .stat-card .stat-value { color: #fff; font-size: 1.65rem; }
+.overview-solo .stat-card .stat-label { color: rgba(255,255,255,0.78); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.overview-solo .stat-card .stat-label a, .overview-solo .stat-card a { color: #fff; }
+.overview-solo .stat-card .acc-kpi-ico {
+  top: 0.8rem; right: 0.8rem; width: 34px; height: 34px; border-radius: 10px;
+  background: rgba(255,255,255,0.13); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14);
+}
+.overview-solo .stat-card .acc-kpi-ico svg { width: 18px; height: 18px; }
+.overview-solo .stat-card:hover .acc-kpi-ico { transform: rotate(-8deg) scale(1.08); }
+
+/* ---- Conteneurs de tableaux ---- */
+.table-card { border-radius: 14px; overflow: hidden; border: 1px solid #dfe6ef; box-shadow: 0 12px 28px -20px rgba(10, 30, 60, 0.55); }
+.table-card-header { background: linear-gradient(90deg, #ffffff, #f5f8fc); border-bottom: 1px solid #e3e9f1; }
+.table-card-header h2 { font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; color: #0f2f57; }
+.table-card-count { display: inline-block; margin-top: 0.3rem; padding: 0.12rem 0.55rem; border-radius: 999px; background: #e6eef9; color: #0f2f57; font-size: 0.66rem; font-weight: 700; }
+.acc-card > .table-responsive, .acc-card > .households-table { border: 1px solid #dfe6ef; border-radius: 12px; }
+
+/* ---- En-têtes foncés, texte réduit ---- */
+.households-table, .hist-perf-table, .detail-members-table, .acc-table { font-size: 0.76rem; }
+.households-table th, .households-table td,
+.hist-perf-table th, .hist-perf-table td,
+.detail-members-table th, .detail-members-table td { padding: 0.45rem 0.7rem; font-size: 0.74rem; }
+.households-table td small, .hist-perf-table td small { font-size: 0.66rem; }
+.households-table thead th, .hist-perf-table thead th, .detail-members-table thead th {
+  background: linear-gradient(180deg, #14375f, #0f2f57); color: #e6eef9;
+  font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+  border-bottom: 2px solid #0a2240; white-space: nowrap; vertical-align: middle;
+}
+.households-table thead th a, .hist-perf-table thead th a { color: #fff; }
+.households-table tbody td, .hist-perf-table tbody td, .detail-members-table tbody td { color: #1f2d3d; border-bottom: 1px solid #edf1f6; }
+.households-table tbody tr:nth-child(even), .hist-perf-table tbody tr:nth-child(even) { background: #f8fafd; }
+.households-table tbody tr, .hist-perf-table tbody tr { transition: background 0.15s ease, box-shadow 0.15s ease; }
+.households-table tbody tr:hover, .hist-perf-table tbody tr:hover { background: #eaf2fc; box-shadow: inset 3px 0 0 #1d4f8c; }
+.households-table td small, .households-table td .text-muted { font-size: 0.68rem; }
+
+/* Filtres dans l'en-tête foncé : champs translucides */
+.households-table thead .form-select, .households-table thead .form-control,
+.households-table thead .filter-select, .households-table thead .filter-date-column,
+.hist-perf-table thead .form-select, .hist-perf-table thead .form-control, .hist-perf-table thead select {
+  background-color: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22); color: #fff; font-size: 0.66rem;
+}
+.households-table thead .form-select, .hist-perf-table thead .form-select,
+.households-table thead select, .hist-perf-table thead select {
+  border-radius: 6px; -webkit-appearance: none; appearance: none;
+  padding: 0.22rem 1.4rem 0.22rem 0.45rem; background-repeat: no-repeat; background-position: right 0.4rem center; background-size: 10px;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+.households-table thead select option, .hist-perf-table thead select option { color: #1f2d3d; background: #fff; }
+.households-table thead .form-control::placeholder { color: rgba(255,255,255,0.6); }
+.households-table thead input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.8; }
+.households-table thead select:focus, .households-table thead input:focus {
+  background-color: rgba(255,255,255,0.18); border-color: #93c5fd; box-shadow: 0 0 0 2px rgba(147,197,253,0.3);
+}
+
+/* ---- Boutons d'action en icônes ---- */
+.btn-icon { width: 1.9rem; height: 1.9rem; border-radius: 8px; }
+.btn-icon svg, .btn-icon svg.act-ico { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn-icon:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(10,30,60,0.6); }
+summary.btn-icon { list-style: none; cursor: pointer; }
+summary.btn-icon::-webkit-details-marker { display: none; }
+.col-actions, td.col-actions { white-space: nowrap; }
+.col-actions .btn-icon + .btn-icon, .col-actions form + form, .col-actions .btn-icon + form, .col-actions form + .btn-icon { margin-left: 0.25rem; }

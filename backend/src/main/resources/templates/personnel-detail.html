@@ -219,7 +219,7 @@
             <td th:text="${#temporals.format(p.deposeAt(), 'dd/MM/yyyy HH:mm')} + (${p.deposePar() != null} ? ' · ' + ${p.deposePar()} : '')">date</td>
             <td><form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/pieces/{p}/supprimer(id=${d.id},p=${p.id()})}" method="post"
                       onsubmit="return confirm('Supprimer cette pièce du dossier ?')">
-                <button class="btn btn-sm btn-link text-danger p-0">Supprimer</button></form></td>
+                <button class="btn btn-sm btn-outline-danger btn-icon" title="Supprimer la pièce" aria-label="Supprimer la pièce"><svg class="act-ico" aria-hidden="true"><use href="#si-trash"/></svg></button></form></td>
           </tr>
         </tbody>
       </table>

@@ -120,7 +120,7 @@
               <td th:replace="~{presences :: rate(${r.week()})}"></td>
               <td th:replace="~{presences :: rate(${r.month()})}"></td>
               <td th:replace="~{presences :: rate(${r.year()})}"></td>
-              <td><a class="btn btn-sm btn-outline-secondary" th:href="@{/dashboard/presences/{id}(id=${r.agent().id})}">Fiche</a></td>
+              <td><a class="btn btn-sm btn-outline-secondary btn-icon" title="Fiche de présence" aria-label="Fiche de présence" th:href="@{/dashboard/presences/{id}(id=${r.agent().id})}"><svg class="act-ico" aria-hidden="true"><use href="#si-eye"/></svg></a></td>
             </tr>
           </tbody>
         </table>

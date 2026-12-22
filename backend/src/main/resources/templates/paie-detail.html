@@ -133,7 +133,7 @@
               <td class="small"><span th:text="${l.paiement} ?: '—'">p</span>
                 <span th:if="${l.alerte != null}" class="d-block text-danger" th:text="'⚠ ' + ${l.alerte}">a</span>
                 <details th:if="${peutPreparer and brouillon}" class="paie-ajuster">
-                  <summary>Ajuster</summary>
+                  <summary class="btn btn-sm btn-outline-primary btn-icon" title="Ajuster : prime, retenue, motif" aria-label="Ajuster"><svg class="act-ico" aria-hidden="true"><use href="#si-pencil"/></svg></summary>
                   <form th:action="@{/dashboard/paie/{id}/lignes/{l}(id=${e.id},l=${l.id})}" method="post">
                     <label>Prime <input type="text" inputmode="decimal" name="primes" class="form-control form-control-sm" th:value="${l.primes.signum() == 0} ? '' : ${l.primes.toPlainString()}"></label>
                     <label>Retenue <input type="text" inputmode="decimal" name="retenues" class="form-control form-control-sm" th:value="${l.retenuesManuelles.signum() == 0} ? '' : ${l.retenuesManuelles.toPlainString()}"></label>
