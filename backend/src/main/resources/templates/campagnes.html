@@ -36,23 +36,43 @@
       <p class="acc-hello">Une campagne regroupe un territoire (zones), une période et une équipe. Objectif : 30 foyers par jour et par agent, du lundi au samedi.</p>
       <a th:if="${peutGerer}" th:href="@{/dashboard/campagnes/new}" class="btn btn-primary">+ Nouvelle campagne</a>
     </div>
-    <p th:if="${resumes.isEmpty()}" class="acc-card">Aucune campagne pour le moment.</p>
+    <p th:if="${resumes.isEmpty()}" class="acc-card camp-empty">Aucune campagne pour le moment.<span th:if="${peutGerer}"> Créez la première avec « + Nouvelle campagne ».</span></p>
     <section class="camp-cards">
-      <a th:each="r : ${resumes}" th:with="c=${r.campagne()}" th:href="@{/dashboard/campagnes/{id}(id=${c.id})}" class="camp-card">
-        <div class="camp-card-top">
-          <span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">En cours</span>
-          <span class="camp-dates" th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
+      <a th:each="r : ${resumes}" th:with="c=${r.campagne()}, st=${c.statut.name()}" th:href="@{/dashboard/campagnes/{id}(id=${c.id})}"
+         class="camp-card" th:classappend="'is-' + ${#strings.toLowerCase(st)}">
+        <div class="camp-card-head">
+          <div class="camp-card-top">
+            <span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">En cours</span>
+            <span class="camp-dates">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+              <span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
+            </span>
+          </div>
+          <h2 th:text="${c.nom}">Nom</h2>
+          <p class="camp-card-place" th:text="${c.zones.isEmpty()} ? 'Aucune zone' : ${c.zones.size()} + ' zone(s) · ' + ${c.zones[0].province} + (${c.zones[0].ville != c.zones[0].province} ? ' / ' + ${c.zones[0].ville} : '')">lieu</p>
         </div>
-        <h2 th:text="${c.nom}">Nom</h2>
-        <p class="camp-zones" th:text="${c.zones.isEmpty()} ? 'Aucune zone' : ${#strings.listJoin(c.zones.![label], ' · ')}">zones</p>
-        <div class="acc-bar"><div class="acc-bar-fill" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')"
-             th:style="'width:' + ${r.progression()} + '%'"></div></div>
-        <div class="camp-card-nums">
-          <span><strong th:text="${r.foyers()}">0</strong> / <span th:text="${r.objectifTotal()}">0</span> foyers (<span th:text="${r.progression()}">0</span> %)</span>
-          <span><strong th:text="${r.membres()}">0</strong> membre(s)</span>
-          <span>Jour <strong th:text="${r.jourCourant()}">0</strong><span th:if="${r.joursPrevus() != null}" th:text="' / ' + ${r.joursPrevus()}"></span></span>
-          <span>Rendement <strong th:text="${r.rendement() != null} ? ${r.rendement()} : '—'">0</strong> / 30</span>
+        <div class="camp-card-body">
+          <div class="camp-ring" th:style="'--p:' + ${r.progression()}" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : '')">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <circle class="camp-ring-track" cx="40" cy="40" r="34" pathLength="100"/>
+              <circle class="camp-ring-value" cx="40" cy="40" r="34" pathLength="100"/>
+            </svg>
+            <span class="camp-ring-label"><strong th:text="${r.progression()} + ' %'">0 %</strong><small>de l'objectif</small></span>
+          </div>
+          <dl class="camp-stats">
+            <div><dt>Foyers</dt><dd><strong th:text="${#numbers.formatInteger(r.foyers(), 1, 'WHITESPACE')}">0</strong><small th:text="'/ ' + ${#numbers.formatInteger(r.objectifTotal(), 1, 'WHITESPACE')}">/ 0</small></dd></div>
+            <div><dt>Équipe</dt><dd><strong th:text="${r.membres()}">0</strong><small>membres</small></dd></div>
+            <div><dt>Jour</dt><dd><strong th:text="${r.jourCourant()}">0</strong><small th:text="${r.joursPrevus() != null} ? '/ ' + ${r.joursPrevus()} : 'sans fin'">/ 0</small></dd></div>
+            <div><dt>Rendement</dt><dd><strong th:text="${r.rendement() != null} ? ${r.rendement()} : '—'"
+                 th:classappend="${r.rendement() != null} ? (${r.rendement() >= 30} ? 'camp-ok' : 'camp-low') : ''">0</strong><small>/ 30 par jour</small></dd></div>
+          </dl>
         </div>
+        <ul class="camp-chips" th:unless="${c.zones.isEmpty()}">
+          <li th:each="z, it : ${c.zones}" th:if="${it.index < 3}" th:title="${z.label}">
+            <b th:if="${z.code != null}" th:text="${z.code}">01-0001</b><span th:text="${#strings.listJoin(z.communes, ', ')}">GOMBE</span></li>
+          <li th:if="${c.zones.size() > 3}" class="camp-chip-more" th:text="'+' + ${c.zones.size() - 3}">+2</li>
+        </ul>
+        <div class="camp-card-foot"><span>Ouvrir le tableau de bord</span><span class="camp-arrow" aria-hidden="true">→</span></div>
       </a>
     </section>
   </main>

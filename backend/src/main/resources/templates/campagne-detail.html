@@ -36,13 +36,32 @@
   </section>
 
   <main class="acc-main" th:with="r=${t.resume()}">
-    <p class="acc-hello camp-meta">
-      <span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">En cours</span>
-      <span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
-      <span th:if="${c.budget != null}" th:text="' · Budget : ' + ${#numbers.formatDecimal(c.budget, 0, 'WHITESPACE', 0, 'POINT')} + ' FC'"></span>
-      <span th:if="${c.clotureeAt != null}" th:text="' · Clôturée par ' + ${c.clotureePar}"></span>
-    </p>
-    <p th:if="${c.description != null}" class="acc-card-sub" th:text="${c.description}">description</p>
+    <section class="camp-hero" th:classappend="'is-' + ${#strings.toLowerCase(c.statut.name())}">
+      <div class="camp-hero-main">
+        <div class="camp-card-top">
+          <span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">En cours</span>
+          <span class="camp-dates">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+            <span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
+          </span>
+          <span th:if="${c.budget != null}" class="camp-dates" th:text="'Budget ' + ${#numbers.formatDecimal(c.budget, 0, 'WHITESPACE', 0, 'POINT')} + ' FC'">budget</span>
+        </div>
+        <h2 th:text="${c.nom}">Nom</h2>
+        <p th:if="${c.description != null}" class="camp-hero-desc" th:text="${c.description}">description</p>
+        <p th:if="${c.clotureeAt != null}" class="camp-hero-desc" th:text="'Clôturée par ' + ${c.clotureePar}">clôture</p>
+        <ul class="camp-chips" th:unless="${c.zones.isEmpty()}">
+          <li th:each="z : ${c.zones}" th:title="${z.label}">
+            <b th:if="${z.code != null}" th:text="${z.code}">01-0001</b><span th:text="${#strings.listJoin(z.communes, ', ')}">GOMBE</span></li>
+        </ul>
+      </div>
+      <div class="camp-ring camp-ring-lg" th:style="'--p:' + ${r.progression()}" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : '')">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle class="camp-ring-track" cx="40" cy="40" r="34" pathLength="100"/>
+          <circle class="camp-ring-value" cx="40" cy="40" r="34" pathLength="100"/>
+        </svg>
+        <span class="camp-ring-label"><strong th:text="${r.progression()} + ' %'">0 %</strong><small th:text="${#numbers.formatInteger(r.foyers(), 1, 'WHITESPACE')} + ' / ' + ${#numbers.formatInteger(r.objectifTotal(), 1, 'WHITESPACE')}">foyers</small></span>
+      </div>
+    </section>
 
     <section class="acc-kpis">
       <div class="acc-kpi acc-kpi-wide">
@@ -85,7 +104,6 @@
     <section class="acc-card mt-3" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
-      <p class="acc-card-sub" th:unless="${c.zones.isEmpty()}" th:text="'Zones : ' + ${#strings.listJoin(c.zones.![label], ' · ')}">zones</p>
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadrant</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
