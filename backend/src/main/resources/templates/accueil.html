@@ -35,14 +35,26 @@
   </header>
 
   <main class="acc-main">
-    <p class="acc-hello">
-      Bonjour <strong th:text="${currentAgent.fullName}">Nom</strong> —
-      <span th:text="${#temporals.format(T(com.onip.facm01.attendance.AttendanceService).today(), 'EEEE d MMMM yyyy', new java.util.Locale('fr'))}">jour</span>
-    </p>
+    <section class="acc-hero">
+      <span class="acc-hero-blob b1" aria-hidden="true"></span><span class="acc-hero-blob b2" aria-hidden="true"></span>
+      <div class="acc-hero-text">
+        <p class="acc-hero-date" th:text="${#temporals.format(T(com.onip.facm01.attendance.AttendanceService).today(), 'EEEE d MMMM yyyy', new java.util.Locale('fr'))}">jour</p>
+        <h2>Bonjour <span th:text="${currentAgent.fullName}">Nom</span></h2>
+        <p>Voici l'activité de l'opération d'adressage aujourd'hui : <strong th:text="${a.foyersJour()}">0</strong> foyer(s) enregistré(s),
+          <strong th:text="${a.presents() + a.retards()}">0</strong> agent(s) présent(s), <strong th:text="${campagnesEnCours.size()}">0</strong> campagne(s) en cours.</p>
+      </div>
+      <div class="camp-ring camp-ring-lg acc-hero-ring" th:style="'--p:' + ${a.progression()}" th:classappend="${a.progression() >= 100} ? 'ok' : ''">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle class="camp-ring-track" cx="40" cy="40" r="34" pathLength="100"/>
+          <circle class="camp-ring-value" cx="40" cy="40" r="34" pathLength="100"/>
+        </svg>
+        <span class="camp-ring-label"><strong th:text="${a.progression()} + ' %'">0 %</strong><small>objectif du jour</small></span>
+      </div>
+    </section>
 
     <!-- Chiffres du jour -->
-    <section class="acc-kpis" aria-label="Chiffres du jour">
-      <div class="acc-kpi acc-kpi-wide">
+    <section class="acc-kpis acc-kpis-dark" aria-label="Chiffres du jour">
+      <div class="acc-kpi acc-kpi-wide acc-dark tone-1"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-home"/></svg></span>
         <span class="acc-kpi-label">Foyers enregistrés aujourd'hui</span>
         <span class="acc-kpi-value"><span th:text="${a.foyersJour()}">0</span>
           <small>/ <span th:text="${a.objectifJour()}">0</span> attendus</small></span>
@@ -51,7 +63,7 @@
              th:style="'width:' + ${a.progression()} + '%'"></div></div>
         <span class="acc-kpi-sub" th:text="${objectifJour} + ' foyers par agent présent — ' + ${a.progression()} + ' % de l’objectif'">-</span>
       </div>
-      <div class="acc-kpi">
+      <div class="acc-kpi acc-dark tone-2"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span>
         <span class="acc-kpi-label">Rendement moyen du jour</span>
         <span class="acc-kpi-value" th:if="${a.rendementJour() != null}"
               th:classappend="${a.rendementJour() >= objectifJour} ? 'is-ok' : 'is-low'">
@@ -59,7 +71,7 @@
         <span class="acc-kpi-value is-none" th:unless="${a.rendementJour() != null}">—</span>
         <span class="acc-kpi-sub" th:text="${a.agentsAuTravail()} + ' agent(s) ont enregistré aujourd’hui'">-</span>
       </div>
-      <a class="acc-kpi acc-kpi-link" th:href="@{/dashboard/presences}">
+      <a class="acc-kpi acc-kpi-link acc-dark tone-3" th:href="@{/dashboard/presences}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span>
         <span class="acc-kpi-label">Présents aujourd'hui</span>
         <span class="acc-kpi-value"><span th:text="${a.presents() + a.retards()}">0</span>
           <small>/ <span th:text="${a.agentsActifs()}">0</span></small></span>
@@ -67,12 +79,12 @@
           <span th:text="${a.retards()} + ' en retard · ' + ${a.absents()} + ' absent(s) · ' + ${a.nonNotes()} + ' non noté(s)'">-</span>
         </span>
       </a>
-      <div class="acc-kpi">
+      <div class="acc-kpi acc-dark tone-4"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-users"/></svg></span>
         <span class="acc-kpi-label">Agents suivis</span>
         <span class="acc-kpi-value" th:text="${a.agentsSuivis()}">0</span>
         <span class="acc-kpi-sub" th:text="${a.agentsActifs()} + ' actif(s)'">-</span>
       </div>
-      <div class="acc-kpi">
+      <div class="acc-kpi acc-dark tone-5"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-chart"/></svg></span>
         <span class="acc-kpi-label">Foyers enregistrés (total)</span>
         <span class="acc-kpi-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(a.foyersTotal())}">0</span>
         <span class="acc-kpi-sub" th:text="${a.foyersIncomplets()} + ' incomplet(s) à traiter'">-</span>
@@ -80,12 +92,12 @@
     </section>
 
     <!-- Campagnes en cours -->
-    <section class="acc-card mb-3">
+    <section class="acc-card acc-card-camps mb-3">
       <h2>Campagnes en cours (<span th:text="${campagnesEnCours.size()}">0</span>)</h2>
       <p th:if="${campagnesEnCours.isEmpty()}" class="acc-card-sub">Aucune campagne en cours.
         <a th:href="@{/dashboard/campagnes}">Voir les campagnes</a></p>
       <div class="acc-camp" th:each="r : ${campagnesEnCours}" th:with="c=${r.campagne()}">
-        <a th:href="@{/dashboard/campagnes/{id}(id=${c.id})}" class="acc-camp-name" th:text="${c.nom}">Nom</a>
+        <a th:href="@{/dashboard/campagnes/{id}(id=${c.id})}" class="acc-camp-name"><span class="acc-camp-dot" aria-hidden="true"></span><span th:text="${c.nom}">Nom</span></a>
         <div class="acc-bar acc-camp-bar"><div class="acc-bar-fill" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')"
              th:style="'width:' + ${r.progression()} + '%'"></div></div>
         <span class="acc-camp-nums">
@@ -99,13 +111,13 @@
 
     <!-- Ressources humaines et paie -->
     <section class="acc-kpis acc-soon" aria-label="Ressources humaines et paie">
-      <a th:if="${effectifs != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/personnel}">
+      <a th:if="${effectifs != null}" class="acc-kpi acc-kpi-link acc-light c-blue" th:href="@{/dashboard/personnel}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-folder"/></svg></span>
         <span class="acc-kpi-label">Effectif ONIP / recrutés</span>
         <span class="acc-kpi-value"><span th:text="${effectifs.onipActifs()}">0</span> / <span th:text="${effectifs.recruesActives()}">0</span></span>
         <span class="acc-kpi-sub" th:text="${effectifs.dossiers()} + ' dossier(s) · ' + ${effectifs.sansCompte()} + ' sans compte'">-</span>
       </a>
       <div th:unless="${effectifs != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
-      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/rapports/masse-salariale}">
+      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link acc-light c-green" th:href="@{/dashboard/rapports/masse-salariale}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-coins"/></svg></span>
         <span class="acc-kpi-label">Masse salariale (dernière paie)</span>
         <th:block th:if="${dernierePaie != null}">
           <span class="acc-kpi-value acc-kpi-money">
@@ -116,19 +128,19 @@
         <th:block th:if="${dernierePaie == null}"><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">aucun état validé</span></th:block>
       </a>
       <div th:unless="${paieAValider != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service paie</span></div>
-      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/paie}" th:classappend="${paieAValider > 0} ? 'is-alert'">
+      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link acc-light c-amber" th:href="@{/dashboard/paie}" th:classappend="${paieAValider > 0} ? 'is-alert'"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-wallet"/></svg></span>
         <span class="acc-kpi-label">Paie à valider</span>
         <span class="acc-kpi-value" th:text="${paieAValider}">0</span>
         <span class="acc-kpi-sub">état(s) soumis à la DGA Finances</span>
       </a>
       <div th:unless="${paieAValider != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service paie</span></div>
-      <a th:if="${contratsFinProche != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/contrats(fin=true)}">
+      <a th:if="${contratsFinProche != null}" class="acc-kpi acc-kpi-link acc-light c-violet" th:href="@{/dashboard/contrats(fin=true)}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-file"/></svg></span>
         <span class="acc-kpi-label">Contrats qui se terminent</span>
         <span class="acc-kpi-value" th:text="${contratsFinProche}">0</span>
         <span class="acc-kpi-sub">dans les 15 prochains jours</span>
       </a>
       <div th:unless="${contratsFinProche != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
-      <a th:if="${enConge != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/conges(enCours=true)}">
+      <a th:if="${enConge != null}" class="acc-kpi acc-kpi-link acc-light c-teal" th:href="@{/dashboard/conges(enCours=true)}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span>
         <span class="acc-kpi-label">En congé aujourd'hui</span>
         <span class="acc-kpi-value" th:text="${enConge}">0</span>
         <span class="acc-kpi-sub" th:text="${congesEnAttente} + ' demande(s) à traiter'">-</span>
@@ -137,7 +149,7 @@
 
     <div>
       <!-- Alertes -->
-      <section class="acc-card">
+      <section class="acc-card acc-card-alerts">
         <h2>Alertes</h2>
         <ul class="acc-alerts">
           <li th:if="${a.sousObjectif().isEmpty() and a.absentsNonJustifies().isEmpty() and a.foyersIncomplets() == 0 and a.nonNotes() == 0}" class="acc-alert ok">
