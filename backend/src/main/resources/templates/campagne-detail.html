@@ -152,6 +152,62 @@
       </div>
     </section>
 
+    <section class="acc-card mt-3 grille-card" id="grille" th:if="${grille != null}">
+      <div class="camp-head">
+        <h2 class="mb-0">Grille de rémunération</h2>
+        <span class="camp-badge camp-prep" th:text="${grille.size()} + ' catégorie(s)'">0</span>
+      </div>
+      <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
+        Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.</p>
+      <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>
+      <div class="table-responsive" th:unless="${grille.isEmpty()}">
+        <table class="households-table grille-table">
+          <thead><tr><th>Catégorie</th><th>Mode</th><th class="num">Montant</th><th class="num">Contrats</th>
+            <th>Mis à jour</th><th th:if="${peutGererGrille}" class="col-actions">Actions</th></tr></thead>
+          <tbody>
+            <tr th:each="l : ${grille}" th:with="b=${l.bareme()}">
+              <td><strong th:text="${b.fonction}">Agent recenseur</strong></td>
+              <td><span class="grille-mode" th:classappend="'m-' + ${b.mode.name().toLowerCase()}" th:text="${b.mode.label()}">mode</span></td>
+              <td class="num"><strong th:text="${b.lisible}">500 CDF</strong></td>
+              <td class="num" th:text="${l.contrats()}">0</td>
+              <td><small th:text="${#temporals.format(b.majLe, 'dd/MM/yyyy HH:mm')} + (${b.majPar != null} ? ' · ' + ${b.majPar} : '')">date</small></td>
+              <td th:if="${peutGererGrille}" class="col-actions">
+                <details class="grille-edit">
+                  <summary class="btn btn-sm btn-outline-primary btn-icon" title="Modifier le montant" aria-label="Modifier le montant">
+                    <svg class="act-ico" aria-hidden="true"><use href="#si-pencil"/></svg></summary>
+                  <form class="grille-form" method="post" th:action="@{/dashboard/campagnes/{id}/grille/{rid}(id=${c.id},rid=${b.id})}">
+                    <input name="fonction" class="form-control form-control-sm" maxlength="120" required th:value="${b.fonction}">
+                    <select name="mode" class="form-select form-select-sm">
+                      <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()}" th:selected="${b.mode == m}">m</option></select>
+                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required th:value="${b.montant.stripTrailingZeros().toPlainString()}">
+                    <select name="devise" class="form-select form-select-sm">
+                      <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${b.devise == dv}">CDF</option></select>
+                    <button class="btn btn-sm btn-primary">Enregistrer</button>
+                  </form>
+                </details>
+                <form method="post" class="d-inline" th:action="@{/dashboard/campagnes/{id}/grille/{rid}/supprimer(id=${c.id},rid=${b.id})}"
+                      onsubmit="return confirm('Retirer cette catégorie de la grille ? Les contrats déjà enregistrés gardent leur montant.')">
+                  <button class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de la grille" aria-label="Retirer de la grille">
+                    <svg class="act-ico" aria-hidden="true"><use href="#si-trash"/></svg></button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <form th:if="${peutGererGrille}" class="grille-form grille-add" method="post" th:action="@{/dashboard/campagnes/{id}/grille(id=${c.id})}">
+        <span class="grille-add-title">Ajouter une catégorie</span>
+        <input name="fonction" class="form-control form-control-sm" maxlength="120" required placeholder="Catégorie (ex. Agent recenseur)" list="grille-fonctions">
+        <datalist id="grille-fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
+        <select name="mode" class="form-select form-select-sm">
+          <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'">m</option></select>
+        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required placeholder="Montant">
+        <select name="devise" class="form-select form-select-sm">
+          <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}">CDF</option></select>
+        <button class="btn btn-sm btn-primary">Ajouter</button>
+      </form>
+    </section>
+
     <section class="acc-card mt-3" th:if="${candidats != null}">
       <h2>Ajouter à l'équipe</h2>
       <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs qui ne sont pas déjà dans une autre campagne en cours ou en préparation. Ceux des zones de la campagne apparaissent en premier.</p>

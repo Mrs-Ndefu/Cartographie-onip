@@ -1,0 +1,80 @@
+package com.onip.facm01.contrat;
+
+import com.onip.facm01.campagne.Campagne;
+import com.onip.facm01.paie.PaieService;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Ligne de la grille de rémunération d'une campagne : pour une catégorie (fonction), le mode et le
+ * montant appliqués à tous les contrats de cette catégorie dans la campagne. Le contrat en garde une
+ * copie à sa signature : changer la grille ne modifie pas les contrats déjà enregistrés.
+ */
+@Entity
+@Table(name = "baremes_campagne")
+public class Bareme {
+
+    @Id
+    private UUID id;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "campagne_id", nullable = false)
+    private Campagne campagne;
+
+    @Column(nullable = false, length = 120)
+    private String fonction;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode_remuneration", nullable = false, length = 12)
+    private ModeRemuneration mode;
+
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal montant;
+
+    @Column(nullable = false, length = 3)
+    private String devise;
+
+    @Column(name = "maj_le", nullable = false)
+    private Instant majLe;
+
+    @Column(name = "maj_par", length = 200)
+    private String majPar;
+
+    protected Bareme() {
+    }
+
+    public Bareme(Campagne campagne) {
+        this.id = UUID.randomUUID();
+        this.campagne = campagne;
+    }
+
+    /** Ex. « 500 CDF par foyer enregistré ». */
+    public String getLisible() {
+        return PaieService.montant(montant) + " " + devise + " " + mode.unite();
+    }
+
+    public UUID getId() { return id; }
+    public Campagne getCampagne() { return campagne; }
+    public String getFonction() { return fonction; }
+    public void setFonction(String fonction) { this.fonction = fonction; }
+    public ModeRemuneration getMode() { return mode; }
+    public void setMode(ModeRemuneration mode) { this.mode = mode; }
+    public BigDecimal getMontant() { return montant; }
+    public void setMontant(BigDecimal montant) { this.montant = montant; }
+    public String getDevise() { return devise; }
+    public void setDevise(String devise) { this.devise = devise; }
+    public Instant getMajLe() { return majLe; }
+    public void setMajLe(Instant majLe) { this.majLe = majLe; }
+    public String getMajPar() { return majPar; }
+    public void setMajPar(String majPar) { this.majPar = majPar; }
+}

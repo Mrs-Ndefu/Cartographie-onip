@@ -110,7 +110,7 @@ class PaieTest {
 
     private void contrat(Dossier d, Campagne c, LocalDate debut, LocalDate fin, ModeRemuneration mode, String montant) {
         contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Agent recenseur", null,
-                debut, fin, mode, new BigDecimal(montant), "CDF", null), "t");
+                debut, fin, mode, new BigDecimal(montant), "CDF", null, null), "t");
     }
 
     private void presence(Agent agent, LocalDate jour, AttendanceStatus s, Agent chef) {

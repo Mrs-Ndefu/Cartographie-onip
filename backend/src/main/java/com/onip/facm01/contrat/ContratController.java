@@ -32,8 +32,11 @@ public class ContratController {
     private final ContratService service;
     private final AgentRepository agentRepository;
     private final DossierRepository dossiers;
+    private final GrilleService grilles;
 
-    public ContratController(ContratService service, AgentRepository agentRepository, DossierRepository dossiers) {
+    public ContratController(ContratService service, AgentRepository agentRepository, DossierRepository dossiers,
+                             GrilleService grilles) {
+        this.grilles = grilles;
         this.service = service;
         this.agentRepository = agentRepository;
         this.dossiers = dossiers;
@@ -84,6 +87,12 @@ public class ContratController {
         model.addAttribute("types", TypeContrat.values());
         model.addAttribute("modes", ModeRemuneration.values());
         model.addAttribute("devises", ContratService.DEVISES);
+        // Grille de rémunération de chaque campagne proposée (remplissage du mode et du montant).
+        List<Campagne> proposees = new java.util.ArrayList<>(service.campagnesOuvertes());
+        if (contrat != null && contrat.getCampagne() != null && proposees.stream().noneMatch(x -> x.getId().equals(contrat.getCampagne().getId()))) {
+            proposees.add(contrat.getCampagne());
+        }
+        model.addAttribute("grilles", grilles.pourFormulaire(proposees));
         return "contrat-form";
     }
 
@@ -98,7 +107,7 @@ public class ContratController {
         ContratService.Formulaire f = d == null
                 ? new ContratService.Formulaire(null, TypeContrat.CONTRAT_CAMPAGNE, proposee == null ? null : proposee.getId(), null, null,
                 ContratService.today(), proposee != null && proposee.getDateFin() != null ? proposee.getDateFin() : ContratService.today().plusMonths(1).minusDays(1),
-                ModeRemuneration.JOURNALIER, null, "CDF", null)
+                ModeRemuneration.JOURNALIER, null, "CDF", null, null)
                 : ContratService.Formulaire.pour(d, proposee);
         return formulaire(model, f, null, null);
     }
@@ -154,7 +163,7 @@ public class ContratController {
         viewer(auth, model);
         Contrat c = contrat(id);
         ContratService.Formulaire fixe = new ContratService.Formulaire(c.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
-                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions());
+                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation());
         if (binding.hasErrors()) {
             model.addAttribute("error", "Vérifiez les dates et le montant.");
             return formulaire(model, fixe, c, null);
@@ -195,7 +204,7 @@ public class ContratController {
         viewer(auth, model);
         Contrat ancien = contrat(id);
         ContratService.Formulaire fixe = new ContratService.Formulaire(ancien.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
-                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions());
+                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation());
         if (binding.hasErrors()) {
             model.addAttribute("error", "Vérifiez les dates et le montant.");
             return formulaire(model, fixe, null, id);

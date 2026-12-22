@@ -72,6 +72,13 @@ public class Contrat {
     @Column(length = 2000)
     private String conditions;
 
+    /** Motif quand le montant s'écarte de la grille de rémunération de la campagne (null sinon). */
+    @Column(length = 500)
+    private String derogation;
+
+    public String getDerogation() { return derogation; }
+    public void setDerogation(String derogation) { this.derogation = derogation; }
+
     @Column(name = "resilie_le")
     private LocalDate resilieLe;
 

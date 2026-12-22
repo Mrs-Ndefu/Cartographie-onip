@@ -75,6 +75,8 @@
       <section class="acc-card">
         <h2>Rémunération</h2>
         <p class="pers-remu" th:text="${c.remuneration} ?: 'Aucune rémunération prévue par ce contrat.'">-</p>
+        <p th:if="${c.derogation != null}" class="grille-derog-note"><strong>Dérogation à la grille de la campagne :</strong>
+          <span th:text="${c.derogation}">motif</span></p>
         <p th:if="${c.conditions != null}" class="acc-card-sub pers-obs" th:text="${c.conditions}">conditions</p>
         <p class="acc-card-sub" th:text="'Créé le ' + ${#temporals.format(c.createdAt, 'dd/MM/yyyy HH:mm')} + ' par ' + ${c.createdBy}
               + (${c.updatedAt != null} ? ' · modifié le ' + ${#temporals.format(c.updatedAt, 'dd/MM/yyyy HH:mm')} + ' par ' + ${c.updatedBy} : '')">créé</p>

@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -46,7 +47,8 @@ public class ContratService {
     public record Formulaire(UUID dossierId, TypeContrat type, UUID campagneId, String fonction, String lieuAffectation,
                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
-                             ModeRemuneration modeRemuneration, BigDecimal montant, String devise, String conditions) {
+                             ModeRemuneration modeRemuneration, BigDecimal montant, String devise, String conditions,
+                             String motifDerogation) {
 
         public static Formulaire pour(Dossier d, Campagne campagneProposee) {
             LocalDate today = PersonnelService.today();
@@ -56,13 +58,13 @@ public class ContratService {
                     ? campagneProposee.getDateFin() : debut.plusMonths(1).minusDays(1);
             return new Formulaire(d.getId(), d.getType() == TypePersonnel.AGENT_ONIP ? TypeContrat.ORDRE_MISSION : TypeContrat.CONTRAT_CAMPAGNE,
                     campagneProposee == null ? null : campagneProposee.getId(), d.getFonction(), null, debut, fin,
-                    ModeRemuneration.JOURNALIER, null, "CDF", null);
+                    ModeRemuneration.JOURNALIER, null, "CDF", null, null);
         }
 
         public static Formulaire de(Contrat c) {
             return new Formulaire(c.getDossier().getId(), c.getType(), c.getCampagne() == null ? null : c.getCampagne().getId(),
                     c.getFonction(), c.getLieuAffectation(), c.getDateDebut(), c.getDateFin(), c.getModeRemuneration(),
-                    c.getMontant(), c.getDevise(), c.getConditions());
+                    c.getMontant(), c.getDevise(), c.getConditions(), c.getDerogation());
         }
     }
 
@@ -87,10 +89,12 @@ public class ContratService {
     private final CampagneService campagneService;
     private final PersonnelService personnel;
     private final AgentRepository agentRepository;
+    private final GrilleService grille;
 
     public ContratService(ContratRepository repository, DossierRepository dossiers, CampagneRepository campagnes,
                           CampagneMembreRepository membres, CampagneService campagneService, PersonnelService personnel,
-                          AgentRepository agentRepository) {
+                          AgentRepository agentRepository, GrilleService grille) {
+        this.grille = grille;
         this.repository = repository;
         this.dossiers = dossiers;
         this.campagnes = campagnes;
@@ -237,14 +241,14 @@ public class ContratService {
         }
         return new Formulaire(c.getDossier().getId(), c.getType(), camp == null || !camp.isOuverte() ? null : camp.getId(),
                 c.getFonction(), c.getLieuAffectation(), debut, fin, c.getModeRemuneration(), c.getMontant(), c.getDevise(),
-                c.getConditions());
+                c.getConditions(), c.getDerogation());
     }
 
     @Transactional
     public Creation renouveler(UUID ancienId, Formulaire f, String par) {
         Contrat ancien = get(ancienId);
         Creation r = creer(new Formulaire(ancien.getDossier().getId(), f.type(), f.campagneId(), f.fonction(), f.lieuAffectation(),
-                f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions()), par);
+                f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation()), par);
         r.contrat().setRenouvelleId(ancienId);
         return r;
     }
@@ -291,6 +295,39 @@ public class ContratService {
 
         ModeRemuneration mode = f.modeRemuneration();
         BigDecimal montant = f.montant();
+        String devisePrevue = f.devise();
+        String derogation = null;
+        // Grille de rémunération de la campagne : la catégorie fixe le mode et le montant. Un autre
+        // montant est une dérogation (motif obligatoire). Un contrat déjà enregistré garde ses
+        // conditions même si la grille a changé depuis.
+        java.util.List<Bareme> baremes = camp == null ? java.util.List.of() : grille.grille(camp.getId());
+        if (!baremes.isEmpty() && !(type == TypeContrat.ORDRE_MISSION && montant == null)) {
+            final String saisie = fonction;
+            String k = GrilleService.cle(saisie);
+            Bareme b = baremes.stream().filter(x -> GrilleService.cle(x.getFonction()).equals(k)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("La fonction « " + saisie + " » n'est pas dans la grille de "
+                            + "rémunération de la campagne. Catégories : " + String.join(", ", baremes.stream().map(Bareme::getFonction).toList())
+                            + ". Ajoutez-la à la grille (page de la campagne) si besoin."));
+            fonction = b.getFonction();
+            boolean inchange = !creation && montant != null && c.getMontant() != null && montant.compareTo(c.getMontant()) == 0
+                    && mode == c.getModeRemuneration() && Objects.equals(normDevise(devisePrevue), c.getDevise());
+            boolean conforme = montant == null || (montant.compareTo(b.getMontant()) == 0 && mode == b.getMode()
+                    && b.getDevise().equals(normDevise(devisePrevue)));
+            if (conforme) {
+                mode = b.getMode();
+                montant = b.getMontant();
+                devisePrevue = b.getDevise();
+            } else if (inchange) {
+                derogation = c.getDerogation();
+            } else {
+                String motif = f.motifDerogation() == null ? "" : f.motifDerogation().trim();
+                if (motif.isEmpty()) {
+                    throw new IllegalArgumentException("La grille fixe « " + b.getFonction() + " » à " + b.getLisible()
+                            + ". Pour un autre montant, indiquez le motif de la dérogation.");
+                }
+                derogation = motif.substring(0, Math.min(500, motif.length()));
+            }
+        }
         boolean remunerationObligatoire = type != TypeContrat.ORDRE_MISSION;
         if (montant == null && remunerationObligatoire) {
             throw new IllegalArgumentException("Indiquez le montant de la rémunération.");
@@ -306,7 +343,7 @@ public class ContratService {
             if (mode == null) {
                 throw new IllegalArgumentException("Choisissez le mode de rémunération.");
             }
-            devise = f.devise() == null ? "CDF" : f.devise().trim().toUpperCase();
+            devise = normDevise(devisePrevue);
             if (!DEVISES.contains(devise)) {
                 throw new IllegalArgumentException("Devise : CDF ou USD.");
             }
@@ -336,11 +373,16 @@ public class ContratService {
         c.setModeRemuneration(mode);
         c.setMontant(montant);
         c.setDevise(devise);
+        c.setDerogation(montant == null ? null : derogation);
         String cond = f.conditions() == null || f.conditions().isBlank() ? null : f.conditions().trim();
         if (cond != null && cond.length() > 2000) {
             throw new IllegalArgumentException("Les conditions sont trop longues (2000 caractères au plus).");
         }
         c.setConditions(cond);
+    }
+
+    private static String normDevise(String d) {
+        return d == null || d.isBlank() ? "CDF" : d.trim().toUpperCase();
     }
 
     String prochainNumero() {

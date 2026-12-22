@@ -167,6 +167,9 @@ public class SecurityConfig {
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).
                         .requestMatchers("/dashboard/campagnes/new", "/dashboard/campagnes/*/edit")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // Grille de rémunération d'une campagne : RH et administrateurs (cf. GrilleService).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes", "/dashboard/campagnes/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes", "/dashboard/campagnes/*")

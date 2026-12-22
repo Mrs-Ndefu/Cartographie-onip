@@ -50,6 +50,8 @@ class ContratTest {
     CampagneMembreRepository membres;
     @Autowired
     AgentRepository agentRepository;
+    @Autowired
+    GrilleService grille;
 
     private static final LocalDate DEBUT = LocalDate.now().minusDays(5);
 
@@ -80,7 +82,7 @@ class ContratTest {
     private static ContratService.Formulaire f(Dossier d, TypeContrat type, Campagne c, LocalDate debut, LocalDate fin,
                                                ModeRemuneration mode, String montant) {
         return new ContratService.Formulaire(d.getId(), type, c == null ? null : c.getId(), "Agent recenseur", null, debut, fin,
-                mode, montant == null ? null : new BigDecimal(montant), "CDF", null);
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, null);
     }
 
     @Test
@@ -172,5 +174,63 @@ class ContratTest {
             mvc.perform(get("/dashboard/contrats").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
             mvc.perform(get("/dashboard/affectations").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
         }
+    }
+
+    private static ContratService.Formulaire g(Dossier d, Campagne c, LocalDate debut, String fonction,
+                                               ModeRemuneration mode, String montant, String motif) {
+        return new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), fonction, null, debut, debut.plusDays(4),
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, motif);
+    }
+
+    @Test
+    void campaignPayGridFixesTheAmount() throws Exception {
+        Campagne c = campagne();
+        grille.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", "t");
+        assertThatThrownBy(() -> grille.enregistrer(c.getId(), null, "  agent   RECENSEUR ", ModeRemuneration.JOURNALIER, new BigDecimal("1"), "CDF", "t"))
+                .hasMessageContaining("déjà dans la grille");
+
+        // Sans montant saisi : la grille s'applique (catégorie reconnue sans tenir compte de la casse).
+        Contrat a = service.creer(g(dossier(TypePersonnel.RECRUE_CAMPAGNE, null), c, DEBUT, "agent recenseur", null, null, null), "t").contrat();
+        assertThat(a.getFonction()).isEqualTo("Agent recenseur");
+        assertThat(a.getModeRemuneration()).isEqualTo(ModeRemuneration.RENDEMENT);
+        assertThat(a.getMontant()).isEqualByComparingTo("500");
+        assertThat(a.getDerogation()).isNull();
+
+        // Catégorie absente de la grille : refusé.
+        Dossier hors = dossier(TypePersonnel.RECRUE_CAMPAGNE, null);
+        assertThatThrownBy(() -> service.creer(g(hors, c, DEBUT, "Chauffeur", ModeRemuneration.JOURNALIER, "9000", null), "t"))
+                .hasMessageContaining("n'est pas dans la grille");
+
+        // Autre montant : motif obligatoire, puis dérogation gardée.
+        Dossier derog = dossier(TypePersonnel.RECRUE_CAMPAGNE, null);
+        assertThatThrownBy(() -> service.creer(g(derog, c, DEBUT, "Agent recenseur", ModeRemuneration.RENDEMENT, "700", null), "t"))
+                .hasMessageContaining("motif de la dérogation");
+        Contrat d = service.creer(g(derog, c, DEBUT, "Agent recenseur", ModeRemuneration.RENDEMENT, "700", "Mission spéciale"), "t").contrat();
+        assertThat(d.getMontant()).isEqualByComparingTo("700");
+        assertThat(d.getDerogation()).isEqualTo("Mission spéciale");
+
+        // La grille change : les contrats existants gardent leur montant, et se modifient sans motif.
+        Bareme b = grille.grille(c.getId()).get(0);
+        grille.enregistrer(c.getId(), b.getId(), "Agent recenseur", ModeRemuneration.RENDEMENT, new BigDecimal("600"), "CDF", "t");
+        assertThat(service.get(a.getId()).getMontant()).isEqualByComparingTo("500");
+        Contrat a2 = service.modifier(a.getId(), new ContratService.Formulaire(a.getDossier().getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(),
+                "Agent recenseur", "Kalamu", a.getDateDebut(), a.getDateFin(), ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", null, null), "t");
+        assertThat(a2.getMontant()).isEqualByComparingTo("500");
+        assertThat(a2.getLieuAffectation()).isEqualTo("Kalamu");
+
+        // Droits : le RH remplit la grille, la DGA Finances la consulte seulement.
+        Agent rh = compte(AgentRole.GESTIONNAIRE_RH);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "Chef d'équipe")
+                        .param("mode", "JOURNALIER").param("montant", "15000").param("devise", "CDF")
+                        .with(user(rh.getUsername()).roles("GESTIONNAIRE_RH")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(grille.trouver(c.getId(), "chef d'équipe")).isPresent();
+        Agent dga = compte(AgentRole.DGA_FINANCES);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "X")
+                        .param("mode", "JOURNALIER").param("montant", "1").with(user(dga.getUsername()).roles("DGA_FINANCES")).with(csrf()))
+                .andExpect(status().isForbidden());
+        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(dga.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("Grille de rémunération").contains("15 000 CDF par jour de présence").doesNotContain("/grille\" method");
     }
 }

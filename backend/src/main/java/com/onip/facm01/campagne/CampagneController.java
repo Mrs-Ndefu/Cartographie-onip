@@ -31,12 +31,15 @@ public class CampagneController {
     private final CampagneService service;
     private final AgentRepository agentRepository;
     private final com.onip.facm01.contrat.ContratService contrats;
+    private final com.onip.facm01.contrat.GrilleService grilles;
 
     public CampagneController(CampagneService service, AgentRepository agentRepository,
+                              com.onip.facm01.contrat.GrilleService grilles,
                               com.onip.facm01.contrat.ContratService contrats) {
         this.service = service;
         this.agentRepository = agentRepository;
         this.contrats = contrats;
+        this.grilles = grilles;
     }
 
     private Agent viewer(Authentication auth, Model model) {
@@ -93,7 +96,58 @@ public class CampagneController {
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidats(c));
         }
+        // Grille de rémunération : montants visibles par qui voit la paie, modifiables par le RH et
+        // les administrateurs tant que la campagne n'est pas clôturée.
+        if (viewer.getRole().canViewPaie()) {
+            model.addAttribute("grille", grilles.lignes(c.getId()));
+            model.addAttribute("peutGererGrille", com.onip.facm01.contrat.GrilleService.peutGerer(viewer.getRole())
+                    && c.getStatut() != CampagneStatut.CLOTUREE);
+            model.addAttribute("modes", com.onip.facm01.contrat.ModeRemuneration.values());
+            model.addAttribute("devises", com.onip.facm01.contrat.ContratService.DEVISES);
+        }
         return "campagne-detail";
+    }
+
+    @PostMapping({"/{id}/grille", "/{id}/grille/{rid}"})
+    public String enregistrerGrille(@PathVariable UUID id, @PathVariable(required = false) UUID rid,
+                                    @RequestParam(required = false) String fonction,
+                                    @RequestParam(required = false) com.onip.facm01.contrat.ModeRemuneration mode,
+                                    @RequestParam(required = false) String montant, @RequestParam(required = false) String devise,
+                                    Authentication auth, RedirectAttributes ra) {
+        exigerGrille(auth);
+        try {
+            BigDecimal m;
+            try {
+                m = montant == null || montant.isBlank() ? null : new BigDecimal(montant.trim().replace(" ", "").replace(',', '.'));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Montant invalide.");
+            }
+            com.onip.facm01.contrat.Bareme b = grilles.enregistrer(id, rid, fonction, mode, m, devise, auth.getName());
+            ra.addFlashAttribute("success", "Grille : « " + b.getFonction() + " » à " + b.getLisible()
+                    + ". Les nouveaux contrats de cette catégorie prennent ce montant ; les contrats déjà enregistrés gardent le leur.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#grille";
+    }
+
+    @PostMapping("/{id}/grille/{rid}/supprimer")
+    public String supprimerGrille(@PathVariable UUID id, @PathVariable UUID rid, Authentication auth, RedirectAttributes ra) {
+        exigerGrille(auth);
+        try {
+            grilles.supprimer(id, rid);
+            ra.addFlashAttribute("success", "Catégorie retirée de la grille. Les contrats déjà enregistrés gardent leur montant.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#grille";
+    }
+
+    private void exigerGrille(Authentication auth) {
+        Agent a = agentRepository.findByUsername(auth.getName()).orElseThrow();
+        if (!com.onip.facm01.contrat.GrilleService.peutGerer(a.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
     }
 
     @GetMapping("/{id}/edit")

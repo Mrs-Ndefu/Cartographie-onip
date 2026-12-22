@@ -74,12 +74,19 @@
       </fieldset>
       <fieldset class="acc-card">
         <legend>Rémunération</legend>
-        <div class="camp-form-row">
+        <div class="grille-hint" id="grille-hint" hidden></div>
+        <div class="camp-form-row" id="remu-champs">
           <label>Mode<select name="modeRemuneration" class="form-select form-select-sm">
               <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
           <label>Montant<input type="number" name="montant" min="0" step="0.01" class="form-control form-control-sm" th:value="${f.montant}"></label>
           <label>Devise<select name="devise" class="form-select form-select-sm">
               <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${f.devise == dv}">CDF</option></select></label>
+        </div>
+        <div class="grille-derog" id="grille-derog" hidden>
+          <label class="pers-check"><input type="checkbox" id="derog-on" th:checked="${f.motifDerogation != null}"> appliquer un autre montant que la grille (dérogation)</label>
+          <label id="derog-motif" hidden>Motif de la dérogation *
+            <input name="motifDerogation" class="form-control form-control-sm" maxlength="500" th:value="${f.motifDerogation}"
+                   placeholder="Ex. ancienneté, mission spéciale, accord de la direction…"></label>
         </div>
         <p class="acc-card-sub">Par jour de présence : montant × jours présents (retards compris, absences non comptées).
           Au rendement : montant × foyers enregistrés. Forfait : montant par mois. Facultatif pour un ordre de mission (prime de campagne).</p>
@@ -92,5 +99,46 @@
       </div>
     </form>
   </main>
+  <script th:inline="javascript">
+    (function () {
+      var grilles = /*[[${grilles}]]*/ {};
+      var form = document.querySelector('form.pers-form');
+      var camp = form.querySelector('[name=campagneId]'), fonc = form.querySelector('[name=fonction]');
+      var mode = form.querySelector('[name=modeRemuneration]'), montant = form.querySelector('[name=montant]'), devise = form.querySelector('[name=devise]');
+      var hint = document.getElementById('grille-hint'), derog = document.getElementById('grille-derog');
+      var derogOn = document.getElementById('derog-on'), motif = document.getElementById('derog-motif');
+      var liste = document.getElementById('fonctions'), listeInit = liste.innerHTML;
+      function norm(s) { return (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+      function maj() {
+        var g = grilles[camp.value] || [];
+        if (!g.length) {
+          liste.innerHTML = listeInit; hint.hidden = true; derog.hidden = true;
+          [mode, montant, devise].forEach(function (el) { el.classList.remove('is-grille'); el.style.pointerEvents = ''; el.readOnly = false; });
+          return;
+        }
+        liste.innerHTML = g.map(function (b) { return '<option value="' + b.fonction.replace(/"/g, '&quot;') + '">'; }).join('');
+        var b = g.filter(function (x) { return norm(x.fonction) === norm(fonc.value); })[0];
+        hint.hidden = false;
+        if (!b) {
+          hint.className = 'grille-hint is-warn';
+          hint.textContent = 'Choisissez une catégorie de la grille de la campagne : ' + g.map(function (x) { return x.fonction + ' (' + x.lisible + ')'; }).join(' · ');
+          derog.hidden = true;
+          return;
+        }
+        hint.className = 'grille-hint';
+        hint.textContent = 'Montant fixé par la grille de la campagne : ' + b.fonction + ' — ' + b.lisible + '.';
+        derog.hidden = false;
+        var libre = derogOn.checked;
+        motif.hidden = !libre;
+        if (!libre) { mode.value = b.mode; montant.value = b.montant; devise.value = b.devise; }
+        [mode, montant, devise].forEach(function (el) {
+          el.classList.toggle('is-grille', !libre); el.readOnly = !libre; el.style.pointerEvents = libre ? '' : 'none';
+        });
+      }
+      camp.addEventListener('change', maj); fonc.addEventListener('input', maj); fonc.addEventListener('change', maj); derogOn.addEventListener('change', maj);
+      maj();
+    })();
+  </script>
+
 </body>
 </html>
