@@ -162,7 +162,7 @@ class PersonnelTest {
         mvc.perform(get("/dashboard/agents").with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isForbidden());
 
         // Direction générale et super-superviseur : lecture seule.
-        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.SUPER_SUPERVISEUR)) {
+        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.DGA_FINANCES)) {
             Agent a = agent(role);
             for (String p : List.of("/dashboard/personnel", fiche)) {
                 String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))

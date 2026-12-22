@@ -144,16 +144,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/conges", "/dashboard/conges/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/conges", "/dashboard/conges/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "SUPER_SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
                         // Dossiers du personnel (SIRH) : gestion par les RH et les administrateurs,
-                        // consultation en plus pour la Direction générale et le super-superviseur.
+                        // consultation en plus pour la Direction générale et la DGA Finances
+                        // (pas le super-superviseur : opérations seulement).
                         .requestMatchers("/dashboard/personnel/new", "/dashboard/personnel/*/edit",
                                 "/dashboard/personnel/import", "/dashboard/personnel/modele.xlsx")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/personnel", "/dashboard/personnel/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/personnel", "/dashboard/personnel/*", "/dashboard/personnel/*/pieces/*")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "SUPER_SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
                         // Contrats et affectations : mêmes droits que les dossiers du personnel.
                         .requestMatchers("/dashboard/contrats/new", "/dashboard/contrats/*/edit", "/dashboard/contrats/*/renouveler")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
@@ -161,7 +162,7 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/contrats", "/dashboard/contrats/*", "/dashboard/contrats/*/imprimer",
                                 "/dashboard/affectations")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "SUPER_SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
                         // Campagnes : création, modification, démarrage, clôture et équipe réservés à
                         // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).

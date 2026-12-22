@@ -159,7 +159,9 @@ public enum AgentRole {
     // Dossiers du personnel (SIRH) : consultation (Direction générale et super-superviseur en lecture
     // seule) et gestion (ressources humaines et administrateurs). Cf. PersonnelService, SecurityConfig.
     public boolean canViewPersonnel() {
-        return canManagePersonnel() || this == SUPER_SUPERVISEUR || this == DIRECTION_GENERALE || this == DGA_FINANCES;
+        // Le super-superviseur suit les opérations seulement (foyers, campagnes, présences,
+        // statistiques), en lecture seule : pas de données RH ni de paie.
+        return canManagePersonnel() || this == DIRECTION_GENERALE || this == DGA_FINANCES;
     }
 
     // Paie : consultation (sans le super-superviseur : montants individuels), préparation par les RH

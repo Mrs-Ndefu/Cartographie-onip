@@ -159,7 +159,7 @@ class ContratTest {
                 fiche + "/imprimer", "/dashboard/affectations", "/dashboard/personnel/" + d.getId())) {
             mvc.perform(get(p).with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isOk());
         }
-        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.SUPER_SUPERVISEUR)) {
+        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.DGA_FINANCES)) {
             Agent a = compte(role);
             for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations")) {
                 String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))

@@ -110,7 +110,7 @@
     </section>
 
     <!-- Ressources humaines et paie -->
-    <section class="acc-kpis acc-soon" aria-label="Ressources humaines et paie">
+    <section class="acc-kpis acc-soon" aria-label="Ressources humaines et paie" th:if="${effectifs != null or paieAValider != null}">
       <a th:if="${effectifs != null}" class="acc-kpi acc-kpi-link acc-light c-blue" th:href="@{/dashboard/personnel}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-folder"/></svg></span>
         <span class="acc-kpi-label">Effectif ONIP / recrutés</span>
         <span class="acc-kpi-value"><span th:text="${effectifs.onipActifs()}">0</span> / <span th:text="${effectifs.recruesActives()}">0</span></span>

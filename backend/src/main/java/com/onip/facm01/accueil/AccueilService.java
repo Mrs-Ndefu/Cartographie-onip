@@ -93,7 +93,7 @@ public class AccueilService {
                     "select agent_id, created_at from households where archived = false and agent_id in (:ids) and created_at >= :from", p);
             for (Map<String, Object> r : rows) {
                 UUID id = (UUID) r.get("agent_id");
-                LocalDate d = ((Timestamp) r.get("created_at")).toInstant().atZone(DashboardService.ZONE).toLocalDate();
+                LocalDate d = DashboardService.jour(r.get("created_at"));
                 int i = (int) (d.toEpochDay() - first.toEpochDay());
                 if (i >= 0 && i < JOURS_GRAPHIQUE) {
                     parAgent.computeIfAbsent(id, k -> new int[JOURS_GRAPHIQUE])[i]++;

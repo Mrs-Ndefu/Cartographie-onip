@@ -421,7 +421,7 @@ public class CampagneService {
                     .addValue("to", Timestamp.from(fin.plusDays(1).atStartOfDay(DashboardService.ZONE).toInstant()));
             for (Map<String, Object> r : jdbc.queryForList("select agent_id, created_at, quartier from households "
                     + "where archived = false and agent_id in (:ids) and created_at >= :from and created_at < :to", p)) {
-                LocalDate d = ((Timestamp) r.get("created_at")).toInstant().atZone(DashboardService.ZONE).toLocalDate();
+                LocalDate d = DashboardService.jour(r.get("created_at"));
                 int i = (int) (d.toEpochDay() - debut.toEpochDay());
                 if (i >= 0 && i < nbJours) {
                     parAgent.computeIfAbsent((UUID) r.get("agent_id"), k -> new int[nbJours])[i]++;
@@ -511,7 +511,7 @@ public class CampagneService {
             return null;
         }
         LocalDate debut = agents.stream()
-                .map(r -> ((Timestamp) r.get("debut")).toInstant().atZone(DashboardService.ZONE).toLocalDate())
+                .map(r -> DashboardService.jour(r.get("debut")))
                 .min(LocalDate::compareTo).orElseThrow();
         List<String> communes = jdbc.queryForList(
                 "select commune from households where archived = false and commune is not null and commune <> '' "

@@ -101,6 +101,18 @@ class SuperSuperviseurReadOnlyTest {
     }
 
     @Test
+    void noHumanResourcesNorPayroll() throws Exception {
+        for (String path : List.of("/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/conges",
+                "/dashboard/paie", "/dashboard/rapports/masse-salariale")) {
+            mvc.perform(get(path).with(user(LOGIN).roles("SUPER_SUPERVISEUR"))).andExpect(status().isForbidden());
+        }
+        String accueil = mvc.perform(get("/dashboard/accueil").with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(accueil).doesNotContain("href=\"/dashboard/personnel\"").doesNotContain("href=\"/dashboard/contrats\"")
+                .doesNotContain("Effectif ONIP").contains("href=\"/dashboard/stats\"");
+    }
+
+    @Test
     void editPagesAreForbidden() throws Exception {
         UUID id = UUID.randomUUID();
         for (String path : List.of("/dashboard/households/" + household.getId() + "/edit",
