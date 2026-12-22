@@ -73,6 +73,20 @@
         <button class="btn btn-sm btn-primary">Créer tous les comptes</button>
       </form>
     </section>
+    <section class="acc-card mt-3" id="hors-fichier" th:unless="${rolesHorsFichier.isEmpty()}">
+      <h2>Créer un compte hors fichier</h2>
+      <p class="acc-card-sub">Pour une personne qui n'est pas dans le fichier du personnel (nouvelle recrue, renfort…).
+        Sans e-mail, la personne se connecte avec son matricule. Le mot de passe est généré : l'administrateur le communique (« Gérer » dans le registre des agents).</p>
+      <form th:action="@{/dashboard/agents/hors-fichier}" method="post" class="pers-inline">
+        <input type="text" name="fullName" class="form-control form-control-sm" placeholder="Nom complet" required maxlength="150">
+        <input type="email" name="username" class="form-control form-control-sm" placeholder="E-mail (facultatif)">
+        <select name="role" class="form-select form-select-sm" required>
+          <option value="" selected disabled>— Rôle —</option>
+          <option th:each="r : ${rolesHorsFichier}" th:value="${r}" th:text="${r.label()}">Rôle</option>
+        </select>
+        <button class="btn btn-sm btn-primary">Créer le compte</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>

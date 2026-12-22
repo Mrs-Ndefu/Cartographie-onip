@@ -112,7 +112,7 @@
           </select>
         </label>
         <button type="submit" class="btn btn-primary btn-sm agents-create-btn">Créer le compte</button>
-        <!-- Réservé au super admin principal : sans cette case, le nom (et l'e-mail) doivent figurer dans le
+        <!-- Réservé au super admin principal et au gestionnaire RH : sans cette case, le nom (et l'e-mail) doivent figurer dans le
              fichier du personnel importé (cf. AgentService.createAgentFromStaffList). -->
         <label class="agents-hors-fichier" th:if="${staffCount > 0 and canCreateOutsideStaffFile}">
           <input type="checkbox" name="horsFichier" value="true" class="form-check-input">

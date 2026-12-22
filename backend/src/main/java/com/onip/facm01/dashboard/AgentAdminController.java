@@ -200,11 +200,11 @@ public class AgentAdminController {
                 throw new IllegalArgumentException("Le mot de passe doit contenir au moins 5 caractères");
             }
             Agent actor = actor(authentication);
-            // "Hors fichier du personnel" : seul le super admin principal peut créer un compte pour
-            // une personne absente du fichier Excel importé (renfort, nouvelle recrue pas encore
-            // dans le fichier...). Tous les autres restent limités au personnel importé.
+            // "Hors fichier du personnel" : le super admin principal et le gestionnaire RH peuvent
+            // créer un compte pour une personne absente du fichier Excel importé (renfort, nouvelle
+            // recrue pas encore dans le fichier...). Les autres restent limités au personnel importé.
             if (horsFichier && !accountGuard.canCreateOutsideStaffFile(actor)) {
-                throw new IllegalArgumentException("Seul le super admin principal peut créer un compte hors du fichier du personnel.");
+                throw new IllegalArgumentException("Seuls le super admin principal et le gestionnaire RH peuvent créer un compte hors du fichier du personnel.");
             }
             Agent created = horsFichier
                     ? agentService.createAgent(username, password, fullName, role)
@@ -240,6 +240,42 @@ public class AgentAdminController {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
         return retourListe(role);
+    }
+
+    // Compte pour une personne absente du fichier du personnel (nouvelle recrue, renfort…), créé
+    // depuis la page d'import du personnel : gestionnaire RH (et super admin principal), limité
+    // aux rôles qu'il peut créer depuis la liste (comptes de terrain pour le RH). Mot de passe
+    // généré, consultable par l'administrateur dans « Gérer » — comme « Créer tous les comptes ».
+    @PostMapping("/hors-fichier")
+    public String createOutsideStaffFile(
+            @RequestParam(required = false) String username,
+            @RequestParam String fullName,
+            @RequestParam(required = false) AgentRole role,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        Agent actor = actor(authentication);
+        try {
+            if (!accountGuard.canCreateOutsideStaffFile(actor)) {
+                throw new IllegalArgumentException("Seuls le super admin principal et le gestionnaire RH peuvent créer un compte hors du fichier du personnel.");
+            }
+            if (fullName == null || fullName.isBlank()) {
+                throw new IllegalArgumentException("Saisissez le nom complet de la personne.");
+            }
+            if (role == null) {
+                throw new IllegalArgumentException("Choisissez le rôle du compte.");
+            }
+            if (!actor.getRole().rolesCreablesDepuisLaListe().contains(role)) {
+                throw new IllegalArgumentException("Le rôle « " + role.label() + " » est réservé à l'administrateur.");
+            }
+            Agent created = agentService.createAgent(username, PasswordGenerator.generate(), fullName.trim(), role);
+            redirectAttributes.addFlashAttribute("success",
+                    "Compte de " + created.getFullName() + " créé hors fichier — matricule " + created.getMatricule()
+                            + (created.getUsername().equals(created.getMatricule()) ? " (connexion par matricule)" : ", e-mail " + created.getUsername())
+                            + ". L'administrateur communique le mot de passe (« Gérer » dans le registre des agents).");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return retourListe(actor.getRole());
     }
 
     // Le Gestionnaire RH n'a pas accès au registre des agents : il importe depuis la page d'import du personnel.

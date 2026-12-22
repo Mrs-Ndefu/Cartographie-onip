@@ -39,11 +39,14 @@ public class PersonnelController {
     private final com.onip.facm01.agent.StaffMemberRepository staffMembers;
     private final com.onip.facm01.paie.PaieService paie;
     private final com.onip.facm01.conge.CongeService conges;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
     public PersonnelController(PersonnelService service, PersonnelImportService importService, AgentRepository agentRepository,
                                com.onip.facm01.contrat.ContratService contrats,
                                com.onip.facm01.agent.StaffMemberRepository staffMembers,
-                               com.onip.facm01.paie.PaieService paie, com.onip.facm01.conge.CongeService conges) {
+                               com.onip.facm01.paie.PaieService paie, com.onip.facm01.conge.CongeService conges,
+                               com.onip.facm01.agent.AccountGuard accountGuard) {
+        this.accountGuard = accountGuard;
         this.contrats = contrats;
         this.staffMembers = staffMembers;
         this.paie = paie;
@@ -278,6 +281,9 @@ public class PersonnelController {
         model.addAttribute("staffCount", staffMembers.count());
         model.addAttribute("rolesCreables", viewer.getRole().rolesCreablesDepuisLaListe().stream()
                 .sorted().map(com.onip.facm01.agent.AgentRole::label).toList());
+        // Compte hors fichier (nouvelle recrue, renfort…) : rôles proposés dans le formulaire.
+        model.addAttribute("rolesHorsFichier", accountGuard.canCreateOutsideStaffFile(viewer)
+                ? viewer.getRole().rolesCreablesDepuisLaListe().stream().sorted().toList() : java.util.List.of());
         return "personnel-import";
     }
 

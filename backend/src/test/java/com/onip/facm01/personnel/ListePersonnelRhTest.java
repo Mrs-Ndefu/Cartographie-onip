@@ -97,4 +97,31 @@ class ListePersonnelRhTest {
         mvc.perform(post("/dashboard/agents/create-all").with(csrf()).with(user("dg@test.local").roles("DIRECTION_GENERALE")))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void hrCreatesFieldAccountOutsideStaffFile() throws Exception {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        Agent rh = agentRepository.save(new Agent(UUID.randomUUID(), "rh2." + u + "@test.local", "x", "RH " + u, AgentRole.GESTIONNAIRE_RH));
+        var rhUser = user(rh.getUsername()).roles("GESTIONNAIRE_RH");
+
+        // Personne absente de la liste : le RH crée quand même son compte de terrain.
+        mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "Recrue " + u)
+                        .param("username", "recrue." + u + "@test.local").param("role", "AGENT")
+                        .with(csrf()).with(rhUser))
+                .andExpect(redirectedUrl("/dashboard/personnel/import"))
+                .andExpect(flash().attribute("success", org.hamcrest.Matchers.containsString("hors fichier")));
+        assertThat(agentRepository.existsByUsernameIgnoreCase("recrue." + u + "@test.local")).isTrue();
+
+        // Jamais un compte réservé à l'administrateur.
+        mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "Pirate " + u)
+                        .param("username", "pirate2." + u + "@test.local").param("role", "ADMIN")
+                        .with(csrf()).with(rhUser))
+                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("réservé à l'administrateur")));
+        assertThat(agentRepository.existsByUsernameIgnoreCase("pirate2." + u + "@test.local")).isFalse();
+
+        // Un autre super admin (non principal) ou un superviseur : refusé.
+        mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "X " + u).param("role", "AGENT")
+                        .with(csrf()).with(user("dg@test.local").roles("DIRECTION_GENERALE")))
+                .andExpect(status().isForbidden());
+    }
 }
