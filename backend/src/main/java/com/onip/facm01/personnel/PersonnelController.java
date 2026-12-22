@@ -36,10 +36,13 @@ public class PersonnelController {
     private final PersonnelImportService importService;
     private final AgentRepository agentRepository;
     private final com.onip.facm01.contrat.ContratService contrats;
+    private final com.onip.facm01.agent.StaffMemberRepository staffMembers;
 
     public PersonnelController(PersonnelService service, PersonnelImportService importService, AgentRepository agentRepository,
-                               com.onip.facm01.contrat.ContratService contrats) {
+                               com.onip.facm01.contrat.ContratService contrats,
+                               com.onip.facm01.agent.StaffMemberRepository staffMembers) {
         this.contrats = contrats;
+        this.staffMembers = staffMembers;
         this.service = service;
         this.importService = importService;
         this.agentRepository = agentRepository;
@@ -233,7 +236,10 @@ public class PersonnelController {
 
     @GetMapping("/import")
     public String importPage(Authentication auth, Model model) {
-        viewer(auth, model);
+        Agent viewer = viewer(auth, model);
+        model.addAttribute("staffCount", staffMembers.count());
+        model.addAttribute("rolesCreables", viewer.getRole().rolesCreablesDepuisLaListe().stream()
+                .sorted().map(com.onip.facm01.agent.AgentRole::label).toList());
         return "personnel-import";
     }
 

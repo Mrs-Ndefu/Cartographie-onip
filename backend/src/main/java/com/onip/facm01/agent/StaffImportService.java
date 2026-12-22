@@ -39,10 +39,16 @@ public class StaffImportService {
 
     @Transactional
     public int importFrom(MultipartFile file) {
+        return importFrom(file, java.util.EnumSet.allOf(AgentRole.class));
+    }
+
+    /** rolesPermis : rôles que l'auteur de l'import peut faire figurer dans la liste (cf. AgentRole.rolesCreablesDepuisLaListe). */
+    @Transactional
+    public int importFrom(MultipartFile file, Set<AgentRole> rolesPermis) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Choisissez un fichier Excel (.xlsx) à importer");
         }
-        List<StaffMember> parsed = parse(file);
+        List<StaffMember> parsed = parse(file, rolesPermis);
         if (parsed.isEmpty()) {
             throw new IllegalArgumentException(
                     "Aucune ligne valide trouvée (colonnes attendues : nom, e-mail facultatif, rôle obligatoire — première ligne ignorée si c'est un en-tête)");
@@ -58,9 +64,10 @@ public class StaffImportService {
         return parsed.size();
     }
 
-    private List<StaffMember> parse(MultipartFile file) {
+    private List<StaffMember> parse(MultipartFile file, Set<AgentRole> rolesPermis) {
         List<StaffMember> result = new ArrayList<>();
         List<String> missingRole = new ArrayList<>();
+        List<String> roleReserve = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         Instant now = Instant.now();
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
@@ -92,12 +99,22 @@ public class StaffImportService {
                             + (roleText.isBlank() ? ", rôle vide" : ", rôle « " + roleText + " » inconnu") + ")");
                     continue;
                 }
+                if (!rolesPermis.contains(role)) {
+                    roleReserve.add("ligne " + (row.getRowNum() + 1) + " (" + fullName.trim() + ", " + role.label() + ")");
+                    continue;
+                }
                 result.add(new StaffMember(UUID.randomUUID(), email.isEmpty() ? null : email, fullName.trim(), role, now));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Impossible de lire le fichier Excel", e);
         } catch (Exception e) {
             throw new IllegalArgumentException("Fichier Excel invalide ou illisible : " + e.getMessage());
+        }
+        if (!roleReserve.isEmpty()) {
+            throw new IllegalArgumentException("Rôle réservé à l'administrateur (seuls "
+                    + rolesPermis.stream().map(AgentRole::label).collect(Collectors.joining(", "))
+                    + " sont permis) : " + String.join(" ; ", roleReserve.subList(0, Math.min(10, roleReserve.size())))
+                    + (roleReserve.size() > 10 ? " … (" + roleReserve.size() + " lignes en tout)" : "") + ".");
         }
         if (!missingRole.isEmpty()) {
             throw new IllegalArgumentException("Le rôle est obligatoire (colonne C : "

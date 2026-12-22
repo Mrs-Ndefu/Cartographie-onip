@@ -50,6 +50,24 @@
         <button class="btn btn-sm btn-primary">Importer</button>
       </form>
     </section>
+    <section class="acc-card mt-3" id="comptes">
+      <h2>Comptes de l'application : liste du personnel autorisé</h2>
+      <p class="acc-card-sub" th:text="${staffCount} + ' personne(s) dans la liste actuelle. Seules les personnes de cette liste peuvent recevoir un compte.'">0</p>
+      <ol class="pers-etapes">
+        <li>Fichier Excel simple : colonne A le nom, colonne B l'e-mail (facultatif : sans e-mail, la personne se connecte avec son matricule), colonne C le rôle (obligatoire).</li>
+        <li>Chaque import <strong>remplace</strong> la liste précédente.</li>
+        <li th:text="'Rôles que vous pouvez mettre dans la liste et créer : ' + ${#strings.listJoin(rolesCreables, ', ')} + '.'">Rôles</li>
+        <li>« Créer tous les comptes » crée un compte, avec un mot de passe différent, pour chaque personne de la liste qui n'en a pas encore. Les mots de passe se consultent dans le registre des agents (« Gérer »).</li>
+      </ol>
+      <form th:action="@{/dashboard/agents/import-staff}" method="post" enctype="multipart/form-data" class="pers-inline">
+        <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required>
+        <button class="btn btn-sm btn-outline-primary">Importer la liste (remplace l'actuelle)</button>
+      </form>
+      <form th:if="${staffCount > 0}" th:action="@{/dashboard/agents/create-all}" method="post" class="mt-2"
+            onsubmit="return confirm('Créer un compte pour chaque personne de la liste qui n’en a pas encore ?')">
+        <button class="btn btn-sm btn-primary">Créer tous les comptes</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>

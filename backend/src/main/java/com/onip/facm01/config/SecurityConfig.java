@@ -194,8 +194,11 @@ public class SecurityConfig {
                         // Import du personnel et suppression d'un compte : réservés à l'ADMIN/SUPER_ADMIN,
                         // donc listés avant la règle générale sur /dashboard/agents/** (ouverte en plus
                         // au SUPERVISEUR, qui ne doit pouvoir que désactiver ses agents, pas les supprimer).
-                        .requestMatchers(HttpMethod.POST,
-                                "/dashboard/agents/import-staff", "/dashboard/agents/create-all", "/dashboard/agents/*/delete")
+                        // Liste du personnel autorisé et création de tous ses comptes : aussi le
+                        // Gestionnaire RH, limité aux comptes de terrain (cf. AgentRole.rolesCreablesDepuisLaListe).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/import-staff", "/dashboard/agents/create-all")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/delete")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/role", "/dashboard/agents/*/superviseur")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")

@@ -231,14 +231,20 @@ public class AgentAdminController {
     // la règle générale sur /dashboard/agents/**. Remplace la liste du personnel importée
     // précédemment par celle de ce fichier.
     @PostMapping("/import-staff")
-    public String importStaff(@RequestParam MultipartFile file, RedirectAttributes redirectAttributes) {
+    public String importStaff(@RequestParam MultipartFile file, Authentication authentication, RedirectAttributes redirectAttributes) {
+        AgentRole role = actor(authentication).getRole();
         try {
-            int count = staffImportService.importFrom(file);
+            int count = staffImportService.importFrom(file, role.rolesCreablesDepuisLaListe());
             redirectAttributes.addFlashAttribute("success", count + " personne(s) importée(s) depuis le fichier.");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return retourListe(role);
+    }
+
+    // Le Gestionnaire RH n'a pas accès au registre des agents : il importe depuis la page d'import du personnel.
+    private static String retourListe(AgentRole role) {
+        return role == AgentRole.GESTIONNAIRE_RH ? "redirect:/dashboard/personnel/import" : "redirect:/dashboard/agents";
     }
 
     // Crée en une seule fois un compte (rôle AGENT par défaut, ou celui suggéré par le fichier
@@ -248,13 +254,17 @@ public class AgentAdminController {
     // "Gérer" (cf. list ci-dessus, AgentDto.withGeneratedPassword) : pas la peine de tous les
     // afficher ici. Réservé à l'ADMIN/SUPER_ADMIN, comme l'import lui-même.
     @PostMapping("/create-all")
-    public String createAll(RedirectAttributes redirectAttributes) {
-        AgentService.BulkCreationResult result = agentService.createAllFromStaffList();
+    public String createAll(Authentication authentication, RedirectAttributes redirectAttributes) {
+        AgentRole role = actor(authentication).getRole();
+        AgentService.BulkCreationResult result = agentService.createAllFromStaffList(role.rolesCreablesDepuisLaListe());
         redirectAttributes.addFlashAttribute("success",
                 result.created() + " compte(s) créé(s)"
                         + (result.skipped() > 0 ? ", " + result.skipped() + " déjà existant(s) ignoré(s)" : "")
-                        + ". Mots de passe consultables dans \"Gérer\" pour chaque compte.");
-        return "redirect:/dashboard/agents";
+                        + (result.reserves() > 0 ? ", " + result.reserves() + " laissé(s) à l'administrateur (rôle réservé)" : "")
+                        + (role == AgentRole.GESTIONNAIRE_RH
+                        ? ". L'administrateur communique les mots de passe (« Gérer » dans le registre des agents)."
+                        : ". Mots de passe consultables dans \"Gérer\" pour chaque compte."));
+        return retourListe(role);
     }
 
     @PostMapping("/{id}/active")

@@ -157,6 +157,18 @@ public enum AgentRole {
         return canManagePersonnel() || this == SUPER_SUPERVISEUR || this == DIRECTION_GENERALE;
     }
 
+    // Rôles des comptes que le Gestionnaire RH peut créer à partir de la liste du personnel
+    // (comptes de terrain) ; les autres rôles restent réservés à l'ADMIN et au SUPER_ADMIN.
+    public static final java.util.Set<AgentRole> ROLES_TERRAIN = java.util.EnumSet.of(SUPERVISEUR, CHEF_EQUIPE, AGENT);
+
+    /** Rôles qu'un compte de ce rôle peut mettre dans la liste du personnel et créer en masse ; vide si aucun. */
+    public java.util.Set<AgentRole> rolesCreablesDepuisLaListe() {
+        if (isAdminTier()) {
+            return java.util.EnumSet.allOf(AgentRole.class);
+        }
+        return this == GESTIONNAIRE_RH ? ROLES_TERRAIN : java.util.EnumSet.noneOf(AgentRole.class);
+    }
+
     public boolean canManagePersonnel() {
         return isAdminTier() || this == GESTIONNAIRE_RH;
     }

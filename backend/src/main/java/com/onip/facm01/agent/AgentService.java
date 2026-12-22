@@ -74,12 +74,22 @@ public class AgentService {
     // sinon AGENT par défaut. Une ligne déjà pourvue d'un compte (même email) est simplement
     // ignorée, pas remontée en erreur — importer plusieurs fois ne doit jamais faire échouer le
     // reste du lot.
-    public record BulkCreationResult(int created, int skipped) {
+    public record BulkCreationResult(int created, int skipped, int reserves) {
+        public BulkCreationResult(int created, int skipped) {
+            this(created, skipped, 0);
+        }
+
     }
 
     public BulkCreationResult createAllFromStaffList() {
+        return createAllFromStaffList(java.util.EnumSet.allOf(AgentRole.class));
+    }
+
+    /** Variante limitée aux rôles que l'auteur peut créer (cf. AgentRole.rolesCreablesDepuisLaListe) ; les autres lignes sont comptées dans « reserves ». */
+    public BulkCreationResult createAllFromStaffList(java.util.Set<AgentRole> rolesPermis) {
         int created = 0;
         int skipped = 0;
+        int reserves = 0;
         for (StaffMember staff : staffMemberRepository.findAll()) {
             // Personne sans e-mail : déjà pourvue d'un compte si un compte porte son nom.
             boolean exists = staff.getEmail() == null || staff.getEmail().isBlank()
@@ -90,6 +100,10 @@ public class AgentService {
                 continue;
             }
             AgentRole role = staff.getRole() != null ? staff.getRole() : AgentRole.AGENT;
+            if (!rolesPermis.contains(role)) {
+                reserves++;
+                continue;
+            }
             try {
                 createAgent(staff.getEmail(), PasswordGenerator.generate(), staff.getFullName(), role);
                 created++;
@@ -99,7 +113,7 @@ public class AgentService {
                 skipped++;
             }
         }
-        return new BulkCreationResult(created, skipped);
+        return new BulkCreationResult(created, skipped, reserves);
     }
 
     // Variante utilisée par la création d'un compte depuis le tableau de bord/l'API (pas par le
