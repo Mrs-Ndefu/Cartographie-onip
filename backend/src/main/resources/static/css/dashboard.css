@@ -4128,8 +4128,8 @@ body:has(.sirh-sidebar) { padding-left: var(--sirh-w); }
 .acc-bar-fill.mid { background: #d4a017; }
 .acc-bar-fill.ok { background: #15803d; }
 .acc-soon .acc-kpi.is-soon { background: #f5f7fa; border-style: dashed; box-shadow: none; }
-.acc-soon .acc-kpi-value { font-size: 1.4rem; color: #a3b1c2; }
-.acc-soon .acc-kpi-sub { font-style: italic; }
+.acc-soon .acc-kpi.is-soon .acc-kpi-value { font-size: 1.4rem; color: #a3b1c2; }
+.acc-soon .acc-kpi.is-soon .acc-kpi-sub { font-style: italic; }
 .acc-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
 .acc-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -4270,3 +4270,185 @@ body:has(.sirh-sidebar) .topbar h1 { text-align: left; font-size: 1.05rem; margi
 .paie-taux { width: 6rem !important; }
 .conge-actions { white-space: nowrap; }
 .conge-refus[open] { display: block !important; }
+
+/* =====================================================================================
+   Refonte visuelle du SIRH : finitions et animations.
+   Couche ajoutée en fin de feuille : elle affine ce qui précède sans le réécrire.
+   Toutes les animations sont coupées si le système demande moins de mouvement.
+   ===================================================================================== */
+
+:root {
+  --brand: #0f5fa8;
+  --brand-600: #0d5596;
+  --brand-50: #eef5fc;
+  --navy-1: #0a2240;
+  --navy-2: #0f2f57;
+  --ink: #15202d;
+  --ink-muted: #5f6b7a;
+  --border: #e4e8ee;
+  --bg: #f4f6fa;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.12);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body { background: var(--bg); font-feature-settings: "cv11", "ss01"; }
+::selection { background: rgba(15, 95, 168, 0.18); }
+
+/* ---- Menu latéral ---- */
+.sirh-sidebar {
+  background: linear-gradient(180deg, var(--navy-2) 0%, var(--navy-1) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent;
+}
+.sirh-brand { gap: 0.7rem; padding: 0.4rem 0.5rem 1rem; }
+.sirh-brand img { height: 34px; border-radius: 8px; padding: 3px 5px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.sirh-brand-text { display: flex; flex-direction: column; line-height: 1.1; font-size: 1rem; letter-spacing: 0.04em; }
+.sirh-brand-text small { font-size: 0.68rem; font-weight: 500; letter-spacing: 0; color: #9fbbdc; margin-top: 0.15rem; }
+.sirh-group { color: #7f9dc2; font-size: 0.64rem; margin-top: 1.1rem; }
+.sirh-link {
+  position: relative; gap: 0.7rem; padding: 0.5rem 0.65rem; color: #c9d9ee; font-weight: 500;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease-out);
+}
+.sirh-link:hover { background: rgba(255, 255, 255, 0.07); color: #fff; transform: translateX(2px); }
+.sirh-link.active {
+  background: linear-gradient(90deg, rgba(56, 139, 236, 0.32), rgba(56, 139, 236, 0.12));
+  color: #fff; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(120, 180, 255, 0.18);
+}
+.sirh-link.active::before {
+  content: ""; position: absolute; left: -0.6rem; top: 22%; bottom: 22%; width: 3px;
+  border-radius: 0 3px 3px 0; background: #5fb0ff; box-shadow: 0 0 10px rgba(95, 176, 255, 0.8);
+  animation: sirh-indicator 0.35s var(--ease-out);
+}
+svg.sirh-ico {
+  width: 18px; height: 18px; flex: 0 0 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; transition: opacity 0.18s, transform 0.25s var(--ease-out);
+}
+.sirh-link:hover svg.sirh-ico, .sirh-link.active svg.sirh-ico { opacity: 1; }
+.sirh-link:hover svg.sirh-ico { transform: scale(1.08); }
+.sirh-link.active svg.sirh-ico { color: #8cc8ff; }
+.sirh-menu-button svg.sirh-ico { width: 22px; height: 22px; flex-basis: 22px; }
+@keyframes sirh-indicator { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+
+/* ---- Barre supérieure ---- */
+body:has(.sirh-sidebar) .topbar {
+  grid-template-columns: 1fr auto; padding: 0.7rem 1.75rem; min-height: 62px;
+  background: rgba(255, 255, 255, 0.82); backdrop-filter: saturate(1.6) blur(10px); -webkit-backdrop-filter: saturate(1.6) blur(10px);
+  box-shadow: 0 1px 0 var(--border);
+}
+body:has(.sirh-sidebar) .topbar-logo { display: none; }
+body:has(.sirh-sidebar) .topbar h1 {
+  text-align: left; font-size: 1.15rem; font-weight: 750; letter-spacing: -0.01em; display: flex; flex-direction: column; gap: 0.2rem;
+}
+body:has(.sirh-sidebar) .topbar h1::before {
+  content: "ONIP · SIRH de l'opération d'adressage"; font-size: 0.66rem; font-weight: 600; color: var(--ink-muted);
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.avatar-link { transition: transform 0.2s var(--ease-out), box-shadow 0.2s; border-radius: 50%; }
+.avatar-link:hover { transform: translateY(-1px); box-shadow: 0 0 0 3px var(--brand-50); }
+
+/* ---- Cartes et indicateurs ---- */
+.acc-main { padding: 1.5rem 1.75rem 3rem; max-width: 1600px; }
+.acc-card {
+  border-radius: var(--radius); border-color: var(--border); box-shadow: var(--shadow); padding: 1.25rem 1.4rem;
+}
+.acc-card h2 {
+  font-size: 0.78rem; letter-spacing: 0.07em; color: #42526a; margin-bottom: 0.35rem;
+}
+.acc-card h2::before { content: ""; display: inline-block; vertical-align: -0.12em; margin-right: 0.5rem; width: 4px; height: 1em; border-radius: 2px; background: linear-gradient(180deg, #3b8de0, var(--brand)); }
+.acc-card-sub { font-size: 0.8rem; line-height: 1.5; }
+.acc-kpis { gap: 1rem; }
+.acc-kpi {
+  position: relative; overflow: hidden; border-radius: var(--radius); padding: 1.05rem 1.2rem 1rem;
+  transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out), border-color 0.25s;
+}
+.acc-kpi::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, #3b8de0, var(--brand)); transform: scaleX(0); transform-origin: left;
+  transition: transform 0.35s var(--ease-out);
+}
+.acc-kpi-link:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: #cfdcec; }
+.acc-kpi-link:hover::after { transform: scaleX(1); }
+.acc-kpi-label { font-size: 0.7rem; letter-spacing: 0.07em; color: #6a778a; }
+.acc-kpi-value { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.acc-kpi.is-alert { border-color: #f5b546; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15), var(--shadow); }
+.acc-kpi.is-alert::before {
+  content: ""; position: absolute; top: 0.9rem; right: 0.9rem; width: 9px; height: 9px; border-radius: 50%;
+  background: #f59e0b; animation: sirh-pulse 1.8s ease-out infinite;
+}
+@keyframes sirh-pulse { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,0.6); } 80%, 100% { box-shadow: 0 0 0 10px rgba(245,158,11,0); } }
+.acc-soon .acc-kpi.is-soon { background: repeating-linear-gradient(135deg, #f7f9fc 0 10px, #f2f5f9 10px 20px); }
+
+.acc-bar { height: 8px; background: #e8eef6; }
+.acc-bar-fill { background: linear-gradient(90deg, #e0702b, #c2410c); animation: sirh-grow 1.1s var(--ease-out) both 0.25s; }
+.acc-bar-fill.mid { background: linear-gradient(90deg, #e9b93a, #d4a017); }
+.acc-bar-fill.ok { background: linear-gradient(90deg, #26a35a, #15803d); }
+@keyframes sirh-grow { from { width: 0; } }
+
+.acc-alert { border-radius: 10px; background: #fafbfd; transition: transform 0.2s var(--ease-out), box-shadow 0.2s; }
+.acc-alert:hover { transform: translateX(3px); box-shadow: var(--shadow); }
+
+/* ---- Tableaux ---- */
+.households-table thead th { background: #f6f8fb; color: #4a5a70; border-bottom: 1px solid var(--border); font-size: 0.66rem; }
+.households-table tbody tr:nth-child(even) { background: #fbfcfe; }
+.households-table tbody tr:hover { background: #f0f6fd; box-shadow: inset 3px 0 0 var(--brand); }
+.households-table td a { color: var(--brand); text-decoration: none; font-weight: 600; }
+.households-table td a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.acc-card > .table-responsive, .acc-card > .households-table { border: 1px solid var(--border); border-radius: 10px; overflow: auto; }
+
+/* ---- Badges de statut : pastille + point ---- */
+.camp-badge {
+  display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.66rem; padding: 0.22rem 0.6rem 0.22rem 0.5rem;
+  border: 1px solid rgba(0, 0, 0, 0.04); white-space: nowrap;
+}
+.camp-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.75; }
+.camp-run::before { animation: sirh-blink 2.4s ease-in-out infinite; }
+@keyframes sirh-blink { 50% { opacity: 0.25; } }
+
+/* ---- Boutons et champs ---- */
+.btn { border-radius: var(--radius-sm); font-weight: 600; letter-spacing: 0.005em;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s; }
+.btn:active { transform: translateY(1px) scale(0.98); }
+.btn-primary { background: linear-gradient(180deg, #1770c2, var(--brand)); border-color: var(--brand-600); box-shadow: 0 1px 2px rgba(15,95,168,0.3), inset 0 1px 0 rgba(255,255,255,0.12); }
+.btn-primary:hover { background: linear-gradient(180deg, #1468b4, var(--brand-600)); box-shadow: 0 4px 12px rgba(15,95,168,0.28); transform: translateY(-1px); }
+.btn-success:hover, .btn-danger:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.btn-outline-primary:hover, .btn-outline-secondary:hover { transform: translateY(-1px); }
+.form-control, .form-select { border-radius: var(--radius-sm); border-color: #d5dce5; transition: border-color 0.18s, box-shadow 0.18s; }
+.form-control:focus, .form-select:focus { border-color: #5a9be0; box-shadow: 0 0 0 4px rgba(15, 95, 168, 0.12); }
+.form-control:hover:not(:focus), .form-select:hover:not(:focus) { border-color: #b9c5d3; }
+
+/* ---- Messages ---- */
+.agents-messages .alert { border-radius: 10px; border: 0; box-shadow: var(--shadow); animation: sirh-drop 0.45s var(--ease-out) both; }
+.agents-messages .alert-success { background: #ecfdf3; color: #14532d; box-shadow: inset 4px 0 0 #22a35a, var(--shadow); }
+.agents-messages .alert-danger { background: #fef2f2; color: #7f1d1d; box-shadow: inset 4px 0 0 #dc4646, var(--shadow); }
+.agents-messages .alert.is-leaving { animation: sirh-fade-out 0.4s ease forwards; }
+@keyframes sirh-drop { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes sirh-fade-out { to { opacity: 0; transform: translateY(-6px); height: 0; padding: 0; margin: 0; } }
+
+/* ---- Volets « Ajuster », « Refuser », « Rejeter » ---- */
+details[open] > form, details[open] > div { animation: sirh-unfold 0.28s var(--ease-out); }
+@keyframes sirh-unfold { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---- Apparition des pages : blocs en cascade ---- */
+.acc-main > *, .acc-kpis > *, .pers-grid > * {
+  animation: sirh-rise 0.55s var(--ease-out) both;
+}
+.acc-main > *:nth-child(2), .acc-kpis > *:nth-child(2), .pers-grid > *:nth-child(2) { animation-delay: 0.05s; }
+.acc-main > *:nth-child(3), .acc-kpis > *:nth-child(3) { animation-delay: 0.1s; }
+.acc-main > *:nth-child(4), .acc-kpis > *:nth-child(4) { animation-delay: 0.15s; }
+.acc-main > *:nth-child(5), .acc-kpis > *:nth-child(5) { animation-delay: 0.2s; }
+.acc-main > *:nth-child(n+6), .acc-kpis > *:nth-child(n+6) { animation-delay: 0.25s; }
+.households-table tbody tr { animation: sirh-fade 0.4s ease both; }
+.households-table tbody tr:nth-child(-n+30) { animation-delay: calc(0.15s + var(--row, 0) * 18ms); }
+@keyframes sirh-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sirh-fade { from { opacity: 0; } }
+
+/* ---- Pages imprimées : aucune animation ---- */
+@media print { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+}

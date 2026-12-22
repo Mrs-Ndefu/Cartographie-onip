@@ -76,7 +76,7 @@ public class RapportController {
         if (module == null || module.isBlank() || "personnel".equals(module)) {
             for (JournalDossier j : journalDossiers.findTop300ByOrderByAtDesc()) {
                 String nom = noms.get(j.getDossierId());
-                evts.add(new Evenement(j.getAt(), j.getPar(), "Personnel", nom == null ? "Dossier supprimé" : nom,
+                evts.add(new Evenement(j.getAt(), j.getPar(), "Ressources humaines", nom == null ? "Dossier supprimé" : nom,
                         nom == null ? null : "/dashboard/personnel/" + j.getDossierId(), j.getAction()));
             }
         }
