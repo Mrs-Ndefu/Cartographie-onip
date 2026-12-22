@@ -37,12 +37,17 @@ public class PersonnelController {
     private final AgentRepository agentRepository;
     private final com.onip.facm01.contrat.ContratService contrats;
     private final com.onip.facm01.agent.StaffMemberRepository staffMembers;
+    private final com.onip.facm01.paie.PaieService paie;
+    private final com.onip.facm01.conge.CongeService conges;
 
     public PersonnelController(PersonnelService service, PersonnelImportService importService, AgentRepository agentRepository,
                                com.onip.facm01.contrat.ContratService contrats,
-                               com.onip.facm01.agent.StaffMemberRepository staffMembers) {
+                               com.onip.facm01.agent.StaffMemberRepository staffMembers,
+                               com.onip.facm01.paie.PaieService paie, com.onip.facm01.conge.CongeService conges) {
         this.contrats = contrats;
         this.staffMembers = staffMembers;
+        this.paie = paie;
+        this.conges = conges;
         this.service = service;
         this.importService = importService;
         this.agentRepository = agentRepository;
@@ -128,10 +133,43 @@ public class PersonnelController {
         model.addAttribute("contrats", contrats.deDossier(id));
         model.addAttribute("today", PersonnelService.today());
         model.addAttribute("categories", CategoriePiece.values());
+        model.addAttribute("conges", conges.deDossier(id));
+        model.addAttribute("profil", paie.profil(id));
+        model.addAttribute("modesPaiement", com.onip.facm01.paie.ProfilPaie.MODES);
+        model.addAttribute("devises", com.onip.facm01.paie.PaieService.DEVISES);
+        Agent lecteur = agentRepository.findByUsername(auth.getName()).orElseThrow();
+        model.addAttribute("voitPaie", lecteur.getRole().canViewPaie());
+        if (lecteur.getRole().canViewPaie()) {
+            model.addAttribute("historiquePaie", paie.historique(id));
+        }
         if (Boolean.TRUE.equals(model.getAttribute("peutGerer")) && d.getAgent() == null) {
             model.addAttribute("comptesLiables", service.comptesLiables(d));
         }
         return "personnel-detail";
+    }
+
+    @PostMapping("/{id}/paie")
+    public String profilPaie(@PathVariable UUID id, @RequestParam(required = false) String salaireBase,
+                             @RequestParam(required = false) String devise, @RequestParam(required = false) String mode,
+                             @RequestParam(required = false) String operateur, @RequestParam(required = false) String numero,
+                             Authentication auth, Model model, RedirectAttributes ra) {
+        viewer(auth, model);
+        if (!Boolean.TRUE.equals(model.getAttribute("peutGerer"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        dossier(id);
+        try {
+            java.math.BigDecimal salaire = salaireBase == null || salaireBase.isBlank() ? null
+                    : new java.math.BigDecimal(salaireBase.replaceAll("[\\s\u00a0\u202f]", "").replace(',', '.'));
+            paie.enregistrerProfil(id, salaire, devise, mode, operateur, numero, auth.getName());
+            service.noter(id, auth.getName(), "Profil de paie mis à jour");
+            ra.addFlashAttribute("success", "Profil de paie enregistré.");
+        } catch (NumberFormatException e) {
+            ra.addFlashAttribute("error", "Salaire de base invalide.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/personnel/" + id + "#paie";
     }
 
     @GetMapping("/{id}/edit")

@@ -120,6 +120,80 @@
       </table>
     </section>
 
+    <section class="acc-card mt-3" id="conges">
+      <div class="camp-head"><h2>Congés et permissions</h2>
+        <a th:if="${peutGerer and d.statut.name() != 'SORTI'}" th:href="@{/dashboard/conges/new(dossier=${d.id})}" class="btn btn-sm btn-primary">+ Congé ou permission</a></div>
+      <p th:if="${conges.isEmpty()}" class="acc-card-sub">Aucun congé.</p>
+      <table th:unless="${conges.isEmpty()}" class="households-table camp-table">
+        <thead><tr><th>Type</th><th>Période</th><th>Jours</th><th>Payé</th><th>Motif</th><th>Statut</th><th th:if="${peutGerer}"></th></tr></thead>
+        <tbody>
+          <tr th:each="c : ${conges}">
+            <td th:text="${c.type.label()}">t</td>
+            <td th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">p</td>
+            <td th:text="${c.joursOuvrables}">0</td>
+            <td th:text="${c.paye} ? 'oui' : 'non'">oui</td>
+            <td><span th:text="${c.motif} ?: '—'">m</span>
+              <small th:if="${c.motifDecision != null}" class="d-block text-muted" th:text="'Décision : ' + ${c.motifDecision}">d</small></td>
+            <td><span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">st</span></td>
+            <th:block th:if="${peutGerer}"><td th:replace="~{fragments/conge-actions :: actions(c=${c}, depuis='dossier')}"></td></th:block>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="acc-card mt-3" id="paie" th:if="${voitPaie}">
+      <h2>Paie</h2>
+      <div class="pers-grid">
+        <div>
+          <p class="acc-card-sub mb-1">Profil de paie</p>
+          <ul class="pers-list">
+            <li th:if="${d.type.name() == 'AGENT_ONIP'}">Salaire de base :
+              <strong th:text="${profil != null and profil.salaireLisible != null} ? ${profil.salaireLisible} : 'non renseigné'">-</strong></li>
+            <li th:if="${d.type.name() != 'AGENT_ONIP'}">Rémunération : selon les contrats ci-dessus</li>
+            <li>Paiement : <strong th:text="${profil != null and profil.paiementLisible != null} ? ${profil.paiementLisible} : 'non renseigné'">-</strong></li>
+          </ul>
+          <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/paie(id=${d.id})}" method="post" class="pers-paie-form">
+            <th:block th:if="${d.type.name() == 'AGENT_ONIP'}">
+              <label>Salaire de base mensuel
+                <input type="text" inputmode="decimal" name="salaireBase" class="form-control form-control-sm"
+                       th:value="${profil != null and profil.salaireBase != null} ? ${profil.salaireBase.toPlainString()} : ''"></label>
+              <label>Devise
+                <select name="devise" class="form-select form-select-sm">
+                  <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${profil != null and profil.deviseSalaire == dv}">CDF</option>
+                </select></label>
+            </th:block>
+            <label>Mode de paiement
+              <select name="mode" class="form-select form-select-sm">
+                <option value="">—</option>
+                <option th:each="m : ${modesPaiement}" th:value="${m}" th:text="${m}" th:selected="${profil != null and profil.modePaiement == m}">m</option>
+              </select></label>
+            <label>Opérateur ou banque
+              <input type="text" name="operateur" maxlength="60" class="form-control form-control-sm" placeholder="M-Pesa, Airtel Money, Rawbank…"
+                     th:value="${profil != null} ? ${profil.operateur} : ''"></label>
+            <label>Numéro (téléphone ou compte)
+              <input type="text" name="numero" maxlength="40" class="form-control form-control-sm"
+                     th:value="${profil != null} ? ${profil.numeroPaiement} : ''"></label>
+            <button class="btn btn-sm btn-outline-primary">Enregistrer le profil de paie</button>
+          </form>
+        </div>
+        <div>
+          <p class="acc-card-sub mb-1">Historique de paie</p>
+          <p th:if="${historiquePaie == null or historiquePaie.isEmpty()}" class="acc-card-sub">Aucune paie calculée.</p>
+          <table th:unless="${historiquePaie == null or historiquePaie.isEmpty()}" class="households-table camp-table">
+            <thead><tr><th>Mois</th><th>Élément</th><th>Net</th><th>État</th></tr></thead>
+            <tbody>
+              <tr th:each="h : ${historiquePaie}">
+                <td><a th:href="@{/dashboard/paie/{id}/bulletins(id=${h.etatId()},dossier=${d.id})}" th:text="${h.libelleMois()}">mois</a></td>
+                <td th:text="${h.element()}">e</td>
+                <td th:text="${h.net()}">n</td>
+                <td><span class="camp-badge" th:classappend="${h.statut().css()}" th:text="${h.statut().label()}">s</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section class="acc-card mt-3" th:if="${d.agent != null}">
       <h2>Campagnes</h2>
       <p th:if="${campagnes.isEmpty()}" class="acc-card-sub">Pas encore membre d'une campagne.</p>

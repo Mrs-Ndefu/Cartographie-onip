@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>État de paie — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1 th:text="|Paie — ${e.libelle}|">Paie</h1>
+    <nav class="topbar-nav">
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+  <main class="acc-main">
+    <section class="acc-card">
+      <div class="camp-head">
+        <div>
+          <a th:href="@{/dashboard/paie}" class="small">← États de paie</a>
+          <h2 class="mb-0"><span th:text="${e.libelle}">mois</span>
+            <span class="camp-badge" th:classappend="${e.statut.css()}" th:text="${e.statut.label()}">st</span></h2>
+          <p class="acc-card-sub mb-0">
+            <span th:if="${e.calculeAt != null}" th:text="'Calculé le ' + ${#temporals.format(e.calculeAt, 'dd/MM/yyyy HH:mm')}">c</span>
+            <span th:if="${e.soumisAt != null}" th:text="' · soumis par ' + ${e.soumisPar}">s</span>
+            <span th:if="${e.valideAt != null}" th:text="' · validé par ' + ${e.validePar} + ' le ' + ${#temporals.format(e.valideAt, 'dd/MM/yyyy HH:mm')}">v</span>
+            <span th:if="${e.payeAt != null}" th:text="' · payé le ' + ${#temporals.format(e.payeAt, 'dd/MM/yyyy')}">p</span>
+          </p>
+        </div>
+        <div class="pers-actl">
+          <a th:href="@{/dashboard/paie/{id}/export.xlsx(id=${e.id})}" class="btn btn-sm btn-outline-secondary">Exporter (Excel)</a>
+          <a th:href="@{/dashboard/paie/{id}/bulletins(id=${e.id})}" class="btn btn-sm btn-outline-secondary" target="_blank">Bulletins de paie</a>
+          <th:block th:if="${peutPreparer and brouillon}">
+            <form th:action="@{/dashboard/paie/{id}/recalculer(id=${e.id})}" method="post" class="d-inline">
+              <button class="btn btn-sm btn-outline-primary">Recalculer</button></form>
+            <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="d-inline"
+                  onsubmit="return confirm('Soumettre cet état à la DGA Finances ? Il ne pourra plus être modifié, sauf rejet.')">
+              <button class="btn btn-sm btn-primary">Soumettre à la DGA Finances</button></form>
+            <form th:action="@{/dashboard/paie/{id}/supprimer(id=${e.id})}" method="post" class="d-inline"
+                  onsubmit="return confirm('Supprimer ce brouillon ?')">
+              <button class="btn btn-sm btn-link text-danger">Supprimer le brouillon</button></form>
+          </th:block>
+          <th:block th:if="${peutValider and e.statut.name() == 'SOUMIS'}">
+            <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="d-inline"
+                  onsubmit="return confirm('Valider cet état de paie ?')">
+              <button class="btn btn-sm btn-success">Valider</button></form>
+            <details class="d-inline-block conge-refus">
+              <summary class="btn btn-sm btn-outline-danger">Rejeter</summary>
+              <form th:action="@{/dashboard/paie/{id}/rejeter(id=${e.id})}" method="post" class="pers-inline mt-1">
+                <input type="text" name="motif" required maxlength="500" class="form-control form-control-sm" placeholder="Motif du rejet (renvoyé aux RH)">
+                <button class="btn btn-sm btn-danger">Confirmer le rejet</button>
+              </form>
+            </details>
+          </th:block>
+          <form th:if="${peutValider and e.statut.name() == 'VALIDE'}" th:action="@{/dashboard/paie/{id}/payer(id=${e.id})}" method="post" class="d-inline"
+                onsubmit="return confirm('Confirmer que cet état a été payé ?')">
+            <button class="btn btn-sm btn-success">Marquer payé</button></form>
+        </div>
+      </div>
+      <div th:if="${e.rejetMotif != null and brouillon}" class="alert alert-warning py-2" th:text="'Rejeté par la DGA Finances : ' + ${e.rejetMotif}">rejet</div>
+      <div th:if="${e.statut.name() == 'SOUMIS'}" class="alert alert-info py-2">En attente de la validation de la DGA Finances.</div>
+      <div th:if="${brouillon and onipSansSalaire > 0}" class="alert alert-warning py-2">
+        <span th:text="${onipSansSalaire}">0</span> agent(s) de l'ONIP actif(s) sans salaire de base : renseignez-le dans leur dossier (section Paie), puis recalculez.</div>
+
+      <section class="acc-kpis">
+        <div class="acc-kpi"><span class="acc-kpi-label">Lignes</span><span class="acc-kpi-value" th:text="${nbLignes}">0</span>
+          <span class="acc-kpi-sub" th:text="${nbAlertes} + ' à vérifier'">-</span></div>
+        <div class="acc-kpi" th:each="t : ${totaux}">
+          <span class="acc-kpi-label" th:text="'Net à payer ' + ${t.devise()}">Net</span>
+          <span class="acc-kpi-value acc-kpi-money" th:text="${t.netLisible()}">0</span>
+          <span class="acc-kpi-sub" th:text="'brut ' + ${t.brutLisible()} + ' · retenues ' + ${t.retenuesLisible()}">-</span></div>
+      </section>
+    </section>
+
+    <section class="acc-card mt-3" th:unless="${parCampagne.isEmpty()}">
+      <h2>Par campagne</h2>
+      <table class="households-table camp-table">
+        <thead><tr><th>Campagne</th><th>Lignes</th><th>Brut</th><th>Net</th></tr></thead>
+        <tbody>
+          <tr th:each="pc : ${parCampagne}">
+            <td th:text="${pc.key}">c</td>
+            <td th:text="${#aggregates.sum(pc.value.![lignes()])}">0</td>
+            <td><span th:each="t : ${pc.value}" class="d-block" th:text="${t.brutLisible()}">-</span></td>
+            <td><strong th:each="t : ${pc.value}" class="d-block" th:text="${t.netLisible()}">-</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="acc-card mt-3">
+      <div class="camp-head"><h2 class="mb-0">Détail</h2>
+        <form class="pers-filtres" method="get" th:action="@{/dashboard/paie/{id}(id=${e.id})}">
+          <input type="search" name="q" class="form-control form-control-sm" placeholder="Nom, matricule, contrat, campagne…" th:value="${q}">
+          <button class="btn btn-sm btn-outline-primary">Filtrer</button>
+        </form></div>
+      <p th:if="${lignes.isEmpty()}" class="acc-card-sub">Aucune ligne. Le personnel sans salaire de base ni contrat rémunéré sur le mois n'apparaît pas.</p>
+      <div class="table-responsive" th:unless="${lignes.isEmpty()}">
+        <table class="households-table camp-table paie-table">
+          <thead><tr><th>Personne</th><th>Élément</th><th>Calcul</th><th>Base</th><th>Primes</th><th>Retenues</th><th>Net</th><th>Paiement</th></tr></thead>
+          <tbody>
+            <tr th:each="l : ${lignes}" th:id="'l-' + ${l.id}" th:classappend="${l.alerte != null} ? 'paie-alerte'">
+              <td><a th:href="@{/dashboard/personnel/{id}(id=${l.dossier.id})}" th:text="${l.dossier.nomComplet}">Nom</a>
+                <small class="d-block text-muted" th:text="${l.dossier.matricule}">MAT</small></td>
+              <td><span th:text="${l.libelle}">e</span>
+                <small th:if="${l.campagne != null}" class="d-block text-muted" th:text="${l.campagne.nom}">c</small></td>
+              <td class="small" th:text="${l.detailCalcul}">calc</td>
+              <td th:text="${l.montantBaseLisible}">0</td>
+              <td>
+                <span th:text="${l.primesLisible}">0</span>
+                <small th:if="${l.motifAjustement != null}" class="d-block text-muted" th:text="${l.motifAjustement}">m</small>
+              </td>
+              <td><span th:text="${l.retenuesLisible}">0</span>
+                <small th:if="${l.detailRetenues != null}" class="d-block text-muted" th:text="${l.detailRetenues}">d</small></td>
+              <td><strong th:text="${l.netLisible}">0</strong></td>
+              <td class="small"><span th:text="${l.paiement} ?: '—'">p</span>
+                <span th:if="${l.alerte != null}" class="d-block text-danger" th:text="'⚠ ' + ${l.alerte}">a</span>
+                <details th:if="${peutPreparer and brouillon}" class="paie-ajuster">
+                  <summary>Ajuster</summary>
+                  <form th:action="@{/dashboard/paie/{id}/lignes/{l}(id=${e.id},l=${l.id})}" method="post">
+                    <label>Prime <input type="text" inputmode="decimal" name="primes" class="form-control form-control-sm" th:value="${l.primes.signum() == 0} ? '' : ${l.primes.toPlainString()}"></label>
+                    <label>Retenue <input type="text" inputmode="decimal" name="retenues" class="form-control form-control-sm" th:value="${l.retenuesManuelles.signum() == 0} ? '' : ${l.retenuesManuelles.toPlainString()}"></label>
+                    <label>Motif <input type="text" name="motif" maxlength="300" class="form-control form-control-sm" th:value="${l.motifAjustement}"></label>
+                    <button class="btn btn-sm btn-outline-primary">Enregistrer</button>
+                  </form>
+                </details>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="acc-card mt-3">
+      <h2>Journal</h2>
+      <p th:if="${journal.isEmpty()}" class="acc-card-sub">Rien pour l'instant.</p>
+      <ul th:unless="${journal.isEmpty()}" class="pers-list">
+        <li th:each="j : ${journal}"><small class="text-muted" th:text="${#temporals.format(j.at, 'dd/MM/yyyy HH:mm')} + ' · ' + ${j.par}">quand</small>
+          — <span th:text="${j.action}">action</span></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

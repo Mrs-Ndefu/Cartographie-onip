@@ -21,10 +21,15 @@ public class AccueilController {
     private final CampagneService campagneService;
     private final PersonnelService personnelService;
     private final ContratService contratService;
+    private final com.onip.facm01.paie.PaieService paieService;
+    private final com.onip.facm01.conge.CongeService congeService;
 
     public AccueilController(AccueilService accueilService, AgentRepository agentRepository, CampagneService campagneService,
-                             PersonnelService personnelService, ContratService contratService) {
+                             PersonnelService personnelService, ContratService contratService,
+                             com.onip.facm01.paie.PaieService paieService, com.onip.facm01.conge.CongeService congeService) {
         this.contratService = contratService;
+        this.paieService = paieService;
+        this.congeService = congeService;
         this.accueilService = accueilService;
         this.agentRepository = agentRepository;
         this.campagneService = campagneService;
@@ -39,6 +44,11 @@ public class AccueilController {
         model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
         model.addAttribute("effectifs", agent.getRole().canViewPersonnel() ? personnelService.effectifs() : null);
         model.addAttribute("contratsFinProche", agent.getRole().canViewPersonnel() ? contratService.nombreFinProche() : null);
+        model.addAttribute("enConge", agent.getRole().canViewPersonnel() ? congeService.enCongeAujourdhui() : null);
+        model.addAttribute("congesEnAttente", agent.getRole().canViewPersonnel() ? congeService.enAttente() : null);
+        boolean paie = agent.getRole().canViewPaie();
+        model.addAttribute("paieAValider", paie ? paieService.aValider() : null);
+        model.addAttribute("dernierePaie", paie ? paieService.dernierePaie() : null);
         // Campagnes en cours que ce compte peut voir (le superviseur et le chef d'équipe : les leurs).
         model.addAttribute("campagnesEnCours", campagneService.visibles(agent).stream()
                 .filter(c -> c.getStatut() == CampagneStatut.EN_COURS).map(campagneService::resume).toList());

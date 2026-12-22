@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="|Bulletins de paie — ${e.libelle}|">Bulletins</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; max-width: 800px; margin: 1.5rem auto; padding: 0 1.5rem; font-size: 13px; line-height: 1.45; }
+    .bulletin { border: 1px solid #999; padding: 1rem 1.2rem; margin-bottom: 1.5rem; page-break-after: always; }
+    .bulletin:last-child { page-break-after: auto; }
+    header { display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid #111; padding-bottom: .6rem; }
+    header img { height: 52px; }
+    h1 { font-size: 16px; text-align: center; margin: .9rem 0 .6rem; text-transform: uppercase; }
+    .ident { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1.5rem; margin-bottom: .8rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; vertical-align: top; padding: .35rem .5rem; border: 1px solid #bbb; }
+    th { background: #f2f2f2; }
+    td.n { text-align: right; white-space: nowrap; }
+    .net { font-size: 15px; font-weight: 700; text-align: right; margin-top: .6rem; }
+    .statut { font-size: 12px; color: #555; margin-top: .6rem; }
+    .actions { text-align: right; }
+    .brouillon { color: #b45309; font-weight: 700; text-align: center; }
+    @media print { .actions { display: none; } body { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <p class="actions"><button onclick="window.print()">Imprimer</button></p>
+  <p th:if="${bulletins.isEmpty()}">Aucun bulletin pour ce mois.</p>
+  <div class="bulletin" th:each="b : ${bulletins}" th:with="ls=${b.lignes}, d=${ls[0].dossier}">
+    <header>
+      <img th:src="@{/img/onip-logo.png}" alt="ONIP">
+      <div><strong>Office National d'Identification de la Population</strong><br>Opération d'adressage des foyers</div>
+    </header>
+    <h1 th:text="|Bulletin de paie — ${e.libelle}|">Bulletin</h1>
+    <p th:if="${e.statut.name() == 'BROUILLON' or e.statut.name() == 'SOUMIS'}" class="brouillon">PROJET — état non validé par la DGA Finances</p>
+    <div class="ident">
+      <div>Nom : <strong th:text="${d.nomComplet}">-</strong></div>
+      <div>Matricule : <strong th:text="${d.matricule}">-</strong></div>
+      <div>Catégorie : <span th:text="${d.type.label()}">-</span></div>
+      <div>Fonction : <span th:text="${d.fonction} ?: '—'">-</span></div>
+      <div>Paiement : <span th:text="${ls[0].paiement} ?: 'non renseigné'">-</span></div>
+    </div>
+    <table>
+      <thead><tr><th>Élément</th><th>Calcul</th><th>Base</th><th>Primes</th><th>Retenues</th><th>Net</th></tr></thead>
+      <tbody>
+        <tr th:each="l : ${ls}">
+          <td><span th:text="${l.libelle}">e</span><small th:if="${l.campagne != null}" style="display:block;color:#555" th:text="${l.campagne.nom}">c</small></td>
+          <td><span th:text="${l.detailCalcul}">calc</span>
+            <small th:if="${l.motifAjustement != null}" style="display:block;color:#555" th:text="'Ajustement : ' + ${l.motifAjustement}">m</small>
+            <small th:if="${l.detailRetenues != null}" style="display:block;color:#555" th:text="${l.detailRetenues}">r</small></td>
+          <td class="n" th:text="${l.montantBaseLisible}">0</td>
+          <td class="n" th:text="${l.primesLisible}">0</td>
+          <td class="n" th:text="${l.retenuesLisible}">0</td>
+          <td class="n" th:text="${l.netLisible}">0</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="net" th:each="t : ${b.totaux}" th:text="'Net à payer : ' + ${t.netLisible()}">Net</p>
+    <p class="statut">
+      <span th:text="'État ' + ${e.statut.label().toLowerCase()}">statut</span><span th:if="${e.valideAt != null}"
+        th:text="' — validé le ' + ${#temporals.format(e.valideAt, 'dd/MM/yyyy')} + ' par la DGA Finances'">v</span><span th:if="${e.payeAt != null}"
+        th:text="' — payé le ' + ${#temporals.format(e.payeAt, 'dd/MM/yyyy')}">p</span>
+    </p>
+  </div>
+</body>
+</html>

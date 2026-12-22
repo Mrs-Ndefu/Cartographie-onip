@@ -28,6 +28,10 @@ public enum AgentRole {
     // jointes, liaison aux comptes). Pas d'accès aux foyers ni à la gestion des comptes ; consulte
     // les campagnes et les présences. Compte web uniquement, créé par l'ADMIN ou le SUPER_ADMIN.
     GESTIONNAIRE_RH,
+    // Direction financière : valide (ou rejette) les états de paie préparés par les RH, les marque
+    // payés et fixe les retenues ; consulte le personnel, les contrats et les rapports. N'en
+    // prépare jamais (séparation des tâches). Compte web, créé par l'ADMIN ou le SUPER_ADMIN.
+    DGA_FINANCES,
     AGENT;
 
     // Libellé affiché dans le tableau de bord.
@@ -40,6 +44,7 @@ public enum AgentRole {
             case CHEF_EQUIPE -> "Chef d'équipe";
             case DIRECTION_GENERALE -> "Direction générale";
             case GESTIONNAIRE_RH -> "Gestionnaire RH";
+            case DGA_FINANCES -> "DGA Finances";
             case AGENT -> "Agent";
         };
     }
@@ -154,7 +159,31 @@ public enum AgentRole {
     // Dossiers du personnel (SIRH) : consultation (Direction générale et super-superviseur en lecture
     // seule) et gestion (ressources humaines et administrateurs). Cf. PersonnelService, SecurityConfig.
     public boolean canViewPersonnel() {
-        return canManagePersonnel() || this == SUPER_SUPERVISEUR || this == DIRECTION_GENERALE;
+        return canManagePersonnel() || this == SUPER_SUPERVISEUR || this == DIRECTION_GENERALE || this == DGA_FINANCES;
+    }
+
+    // Paie : consultation (sans le super-superviseur : montants individuels), préparation par les RH
+    // et les administrateurs, validation par la DGA Finances seule (cf. PaieService, SecurityConfig).
+    public boolean canViewPaie() {
+        return canPreparePaie() || this == DGA_FINANCES || this == DIRECTION_GENERALE;
+    }
+
+    public boolean canPreparePaie() {
+        return isAdminTier() || this == GESTIONNAIRE_RH;
+    }
+
+    public boolean canValidatePaie() {
+        return this == DGA_FINANCES;
+    }
+
+    // Taux des retenues appliquées par la paie.
+    public boolean canManageRetenues() {
+        return isAdminTier() || this == DGA_FINANCES;
+    }
+
+    // Rapports (masse salariale) et journal d'audit.
+    public boolean canViewRapports() {
+        return canViewPaie();
     }
 
     // Rôles des comptes que le Gestionnaire RH peut créer à partir de la liste du personnel
@@ -182,11 +211,11 @@ public enum AgentRole {
     // CHEF_EQUIPE (plus directement des AGENT) ; un CHEF_EQUIPE crée des AGENT.
     public List<AgentRole> assignableRoles() {
         return switch (this) {
-            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT);
-            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT);
+            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT);
+            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT);
             case SUPERVISEUR -> List.of(CHEF_EQUIPE);
             case CHEF_EQUIPE -> List.of(AGENT);
-            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, GESTIONNAIRE_RH, AGENT -> List.of();
+            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT -> List.of();
         };
     }
 

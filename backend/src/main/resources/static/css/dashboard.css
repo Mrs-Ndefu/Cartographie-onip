@@ -4256,3 +4256,17 @@ body:has(.sirh-sidebar) .topbar h1 { text-align: left; font-size: 1.05rem; margi
 .pers-remu { font-size: 1.15rem; font-weight: 700; margin: 0.2rem 0 0.6rem; }
 .aff-anomalies { margin: 0; padding-left: 1rem; color: #c2410c; font-size: 0.8rem; }
 #contrats h2 { font-size: 1rem; font-weight: 800; margin: 0; }
+
+/* ---- Paie, congés et rapports (SIRH, étape 5) ---- */
+.acc-kpi-value.acc-kpi-money, .acc-kpi-money { font-size: 1.25rem; }
+.acc-kpi.is-alert { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
+.paie-table td { font-size: 0.85rem; }
+.paie-table tr.paie-alerte td { background: #fffbeb; }
+.paie-ajuster summary, .conge-refus summary { cursor: pointer; list-style: none; }
+.paie-ajuster summary { color: var(--primary, #1d4ed8); font-size: 0.8rem; margin-top: 0.25rem; }
+.paie-ajuster form { display: grid; gap: 0.3rem; margin-top: 0.35rem; min-width: 190px; }
+.paie-ajuster label, .pers-paie-form label { font-size: 0.78rem; color: var(--ink-muted); display: block; }
+.pers-paie-form { display: grid; gap: 0.45rem; max-width: 380px; margin-top: 0.6rem; }
+.paie-taux { width: 6rem !important; }
+.conge-actions { white-space: nowrap; }
+.conge-refus[open] { display: block !important; }

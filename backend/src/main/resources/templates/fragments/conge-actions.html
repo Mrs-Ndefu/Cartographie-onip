@@ -1,0 +1,22 @@
+<!-- Actions sur un congé (RH et administrateurs) : approuver, refuser avec motif, annuler. -->
+<td th:fragment="actions(c, depuis)" class="conge-actions">
+  <th:block th:if="${c.statut.name() == 'DEMANDE'}">
+    <form th:action="@{/dashboard/conges/{id}/decider(id=${c.id})}" method="post" class="d-inline">
+      <input type="hidden" name="approuve" value="true"><input type="hidden" name="depuis" th:value="${depuis}">
+      <button class="btn btn-sm btn-success">Approuver</button>
+    </form>
+    <details class="d-inline-block conge-refus">
+      <summary class="btn btn-sm btn-outline-danger">Refuser</summary>
+      <form th:action="@{/dashboard/conges/{id}/decider(id=${c.id})}" method="post" class="pers-inline mt-1">
+        <input type="hidden" name="approuve" value="false"><input type="hidden" name="depuis" th:value="${depuis}">
+        <input type="text" name="motif" required maxlength="500" class="form-control form-control-sm" placeholder="Motif du refus">
+        <button class="btn btn-sm btn-danger">Confirmer le refus</button>
+      </form>
+    </details>
+  </th:block>
+  <form th:if="${c.statut.name() == 'DEMANDE' or c.statut.name() == 'APPROUVE'}" th:action="@{/dashboard/conges/{id}/annuler(id=${c.id})}" method="post"
+        class="d-inline" onsubmit="return confirm('Annuler ce congé ?')">
+    <input type="hidden" name="depuis" th:value="${depuis}">
+    <button class="btn btn-sm btn-link text-danger">Annuler</button>
+  </form>
+</td>

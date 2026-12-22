@@ -113,7 +113,9 @@ public class CampagneService {
         if (viewer.getRole() == AgentRole.AGENT) {
             return List.of();
         }
+        // Campagnes chargées ici : la page les lit après la transaction (open-in-view désactivé).
         return membres.findByAgent_Id(viewer.getId()).stream().map(CampagneMembre::getCampagne)
+                .map(c -> (Campagne) org.hibernate.Hibernate.unproxy(c))
                 .sorted(Comparator.comparing(Campagne::getDateDebut).reversed()).toList();
     }
 

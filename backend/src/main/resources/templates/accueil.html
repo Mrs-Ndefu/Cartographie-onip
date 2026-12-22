@@ -16,7 +16,7 @@
   <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <!-- Accueil du SIRH de l'opération d'adressage : chiffres du jour, rendement (objectif : 30 foyers
        par jour et par agent), évolution sur 14 jours, alertes. Périmètre : l'équipe du superviseur
-       ou du chef d'équipe, tous les agents pour les autres rôles. Cases « bientôt » : modules prévus. -->
+       ou du chef d'équipe, tous les agents pour les autres rôles. Cases grisées : modules hors du rôle. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Tableau de bord</h1>
@@ -96,22 +96,42 @@
       </div>
     </section>
 
-    <!-- Modules à venir -->
-    <section class="acc-kpis acc-soon" aria-label="Modules à venir">
+    <!-- Ressources humaines et paie -->
+    <section class="acc-kpis acc-soon" aria-label="Ressources humaines et paie">
       <a th:if="${effectifs != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/personnel}">
         <span class="acc-kpi-label">Effectif ONIP / recrutés</span>
         <span class="acc-kpi-value"><span th:text="${effectifs.onipActifs()}">0</span> / <span th:text="${effectifs.recruesActives()}">0</span></span>
         <span class="acc-kpi-sub" th:text="${effectifs.dossiers()} + ' dossier(s) · ' + ${effectifs.sansCompte()} + ' sans compte'">-</span>
       </a>
       <div th:unless="${effectifs != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
-      <div class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
-      <div class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">bientôt</span></div>
+      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/rapports/masse-salariale}">
+        <span class="acc-kpi-label">Masse salariale (dernière paie)</span>
+        <th:block th:if="${dernierePaie != null}">
+          <span class="acc-kpi-value acc-kpi-money">
+            <span th:each="t,it : ${dernierePaie.totaux}"><span th:text="${t.netLisible()}">0</span><br th:unless="${it.last}"></span>
+          </span>
+          <span class="acc-kpi-sub" th:text="'net · ' + ${dernierePaie.etat.libelle} + ' (' + ${dernierePaie.etat.statut.label().toLowerCase()} + ')'">-</span>
+        </th:block>
+        <th:block th:if="${dernierePaie == null}"><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">aucun état validé</span></th:block>
+      </a>
+      <div th:unless="${paieAValider != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Masse salariale / budget</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service paie</span></div>
+      <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/paie}" th:classappend="${paieAValider > 0} ? 'is-alert'">
+        <span class="acc-kpi-label">Paie à valider</span>
+        <span class="acc-kpi-value" th:text="${paieAValider}">0</span>
+        <span class="acc-kpi-sub">état(s) soumis à la DGA Finances</span>
+      </a>
+      <div th:unless="${paieAValider != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Paie à valider</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service paie</span></div>
       <a th:if="${contratsFinProche != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/contrats(fin=true)}">
         <span class="acc-kpi-label">Contrats qui se terminent</span>
         <span class="acc-kpi-value" th:text="${contratsFinProche}">0</span>
         <span class="acc-kpi-sub">dans les 15 prochains jours</span>
       </a>
       <div th:unless="${contratsFinProche != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
+      <a th:if="${enConge != null}" class="acc-kpi acc-kpi-link" th:href="@{/dashboard/conges(enCours=true)}">
+        <span class="acc-kpi-label">En congé aujourd'hui</span>
+        <span class="acc-kpi-value" th:text="${enConge}">0</span>
+        <span class="acc-kpi-sub" th:text="${congesEnAttente} + ' demande(s) à traiter'">-</span>
+      </a>
     </section>
 
     <div>

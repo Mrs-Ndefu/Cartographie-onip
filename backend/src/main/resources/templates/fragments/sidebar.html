@@ -1,7 +1,7 @@
 <!-- Menu latéral du SIRH de l'opération, commun à toutes les pages du tableau de bord.
      N'affiche que les entrées que le rôle peut ouvrir (mêmes règles que SecurityConfig) ; aucun
      formulaire ici (pages en lecture seule) : la déconnexion reste sur la page Mon profil ;
-     « bientôt » : modules prévus, pas encore construits. -->
+     Paie, congés et rapports suivent AgentRole (canViewPaie, canViewPersonnel, canViewRapports). -->
 <th:block th:fragment="sidebar" th:if="${menuRole != null}"
           th:with="r=${menuRole.name()},
                    foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR'},
@@ -49,17 +49,27 @@
     <div class="sirh-group">Temps de travail</div>
     <a th:href="@{/dashboard/presences}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/presences')} ? 'active'">
       <span class="sirh-ico">✓</span>Présences</a>
-    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">☼</span>Congés et permissions<em>bientôt</em></span>
+    <a th:if="${dossiers}" th:href="@{/dashboard/conges}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/conges')} ? 'active'">
+      <span class="sirh-ico">☼</span>Congés et permissions</a>
 
-    <div class="sirh-group">Paie</div>
-    <span class="sirh-link disabled" title="Module prévu"><span class="sirh-ico">₣</span>États de paie<em>bientôt</em></span>
+    <th:block th:if="${menuRole.canViewPaie()}">
+      <div class="sirh-group">Paie</div>
+      <a th:href="@{/dashboard/paie}" class="sirh-link" th:classappend="${p == '/dashboard/paie' or (#strings.startsWith(p, '/dashboard/paie/') and !#strings.startsWith(p, '/dashboard/paie/retenues'))} ? 'active'">
+        <span class="sirh-ico">₣</span>États de paie</a>
+      <a th:href="@{/dashboard/paie/retenues}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/paie/retenues')} ? 'active'">
+        <span class="sirh-ico">%</span>Retenues</a>
+    </th:block>
 
-    <th:block th:if="${stats or perf}">
+    <th:block th:if="${stats or perf or menuRole.canViewRapports()}">
       <div class="sirh-group">Rapports</div>
       <a th:if="${stats}" th:href="@{/dashboard/stats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/stats')} ? 'active'">
         <span class="sirh-ico">▤</span>Statistiques</a>
       <a th:if="${perf}" th:href="@{/dashboard/historique/superviseurs}" class="sirh-link" th:classappend="${p == '/dashboard/historique/superviseurs'} ? 'active'">
         <span class="sirh-ico">↗</span>Performances des équipes</a>
+      <a th:if="${menuRole.canViewRapports()}" th:href="@{/dashboard/rapports/masse-salariale}" class="sirh-link" th:classappend="${p == '/dashboard/rapports/masse-salariale'} ? 'active'">
+        <span class="sirh-ico">Σ</span>Masse salariale</a>
+      <a th:if="${menuRole.canViewRapports()}" th:href="@{/dashboard/rapports/journal}" class="sirh-link" th:classappend="${p == '/dashboard/rapports/journal'} ? 'active'">
+        <span class="sirh-ico">⟲</span>Journal d'audit</a>
     </th:block>
 
     <th:block th:if="${r == 'SUPERVISEUR'}">

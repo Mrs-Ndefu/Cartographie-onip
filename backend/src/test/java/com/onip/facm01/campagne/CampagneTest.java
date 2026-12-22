@@ -108,6 +108,10 @@ class CampagneTest {
         String supHtml = mvc.perform(get(detail).with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(supHtml).contains(c.getNom()).doesNotContain("method=\"post\"");
+        // Membre d'une seule campagne : l'accueil et la liste la lisent hors transaction.
+        mvc.perform(get("/dashboard/accueil").with(user(sup.getUsername()).roles("SUPERVISEUR"))).andExpect(status().isOk());
+        assertThat(mvc.perform(get("/dashboard/campagnes").with(user(sup.getUsername()).roles("SUPERVISEUR"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains(c.getNom());
         mvc.perform(post(detail + "/demarrer").with(csrf()).with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/dashboard/campagnes/new").with(user(sup.getUsername()).roles("SUPERVISEUR")))

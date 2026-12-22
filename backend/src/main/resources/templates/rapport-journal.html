@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Journal d'audit — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1>Journal d'audit</h1>
+    <nav class="topbar-nav">
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+  <main class="acc-main">
+    <section class="acc-card">
+      <div class="camp-head">
+        <p class="acc-card-sub mb-0">Qui a fait quoi, et quand, sur les dossiers du personnel (contrats, congés, pièces, comptes)
+          et sur la paie. 400 derniers événements.</p>
+        <form class="pers-filtres" method="get" th:action="@{/dashboard/rapports/journal}">
+          <select name="module" class="form-select form-select-sm">
+            <option value="">Tout</option>
+            <option value="personnel" th:selected="${module == 'personnel'}">Personnel</option>
+            <option value="paie" th:selected="${module == 'paie'}">Paie</option>
+          </select>
+          <button class="btn btn-sm btn-outline-primary">Filtrer</button>
+        </form>
+      </div>
+      <p th:if="${evenements.isEmpty()}" class="acc-card-sub">Aucun événement.</p>
+      <div class="table-responsive" th:unless="${evenements.isEmpty()}">
+        <table class="households-table camp-table">
+          <thead><tr><th>Quand</th><th>Qui</th><th>Module</th><th>Sur</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr th:each="ev : ${evenements}">
+              <td class="text-nowrap" th:text="${#temporals.format(ev.at(), 'dd/MM/yyyy HH:mm')}">q</td>
+              <td th:text="${ev.par()}">p</td>
+              <td th:text="${ev.module()}">m</td>
+              <td><a th:if="${ev.lien() != null}" th:href="@{${ev.lien()}}" th:text="${ev.sujet()}">s</a>
+                <span th:if="${ev.lien() == null}" th:text="${ev.sujet()}">s</span></td>
+              <td th:text="${ev.action()}">a</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
