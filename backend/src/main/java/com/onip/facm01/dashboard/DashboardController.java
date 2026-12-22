@@ -159,6 +159,11 @@ public class DashboardController {
         String[] lieu = resolvePlace(province, ville, commune);
         GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, "", zone, dateFrom, dateTo);
         model.addAttribute("resume", geoStatsService.summary(criteria, scope));
+        // Raccourcis des tuiles (Aujourd'hui / Ce mois-ci / Cette année) vers le tableau filtré.
+        LocalDate jour = LocalDate.now(DashboardService.ZONE);
+        model.addAttribute("jour", jour.toString());
+        model.addAttribute("debutMois", jour.withDayOfMonth(1).toString());
+        model.addAttribute("debutAnnee", jour.withDayOfYear(1).toString());
         model.addAttribute("filtered", zone != null || criteria.province() != null || criteria.commune() != null
                 || dateFrom != null || dateTo != null);
 

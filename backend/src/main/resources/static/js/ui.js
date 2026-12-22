@@ -45,3 +45,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Lien vers une ancre (ex. tuiles des Foyers → #menages) : la carte se charge après coup et
+// décale la page ; on revient sur l'ancre une fois tout chargé.
+window.addEventListener('load', function () {
+  if (!location.hash || location.hash.length < 2) return;
+  var cible = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (cible) setTimeout(function () { cible.scrollIntoView({ block: 'start' }); }, 150);
+});
