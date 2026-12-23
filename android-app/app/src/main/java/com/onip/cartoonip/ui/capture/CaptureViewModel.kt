@@ -460,7 +460,12 @@ class CaptureViewModel : ViewModel() {
         // Le fichier existe-t-il vraiment et fait-il un poids plausible ? Certains appareils
         // renvoient "success" alors que le fichier est resté vide (annulation silencieuse).
         if (success && file != null && file.exists() && file.length() > 0) {
-            update { copy(photoPaths = (photoPaths + file.absolutePath).take(MAX_HOUSEHOLD_PHOTOS), photoError = null) }
+            // Compression (et sens de la photo) avant de l'ajouter à la galerie, hors du fil
+            // d'affichage : une à deux secondes au plus.
+            viewModelScope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PhotoFiles.compress(file) }
+                update { copy(photoPaths = (photoPaths + file.absolutePath).take(MAX_HOUSEHOLD_PHOTOS), photoError = null) }
+            }
         } else if (success) {
             update { copy(photoError = "La photo n'a pas été enregistrée — réessayez.") }
         } else {
