@@ -6,6 +6,9 @@ import com.onip.cartoonip.data.AppContainer
 import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.AttendanceDay
 import com.onip.cartoonip.data.model.AttendanceEntry
+import com.onip.cartoonip.data.LocationHelper
+import com.onip.cartoonip.data.model.Pointage
+import com.onip.cartoonip.data.model.PointageRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +51,17 @@ data class AttendanceUiState(
     fun count(p: Presence) = agents.count { statuses[it.id] == p }
 }
 
+/** Pointage du chef d'équipe lui-même, pour aujourd'hui. */
+data class PointageUi(
+    val pointage: Pointage? = null,
+    // Pointé hors connexion : l'heure de l'appui est gardée, envoi dès que le réseau revient.
+    val enAttente: String? = null,
+    val enCours: Boolean = false,
+    val chargement: Boolean = true,
+) {
+    val pointe get() = pointage?.status != null || enAttente != null
+}
+
 // Comme le serveur : aujourd'hui ou l'un des 7 derniers jours.
 const val JOURS_RATTRAPAGE = 7
 
@@ -60,8 +74,50 @@ class AttendanceViewModel : ViewModel() {
     private val _state = MutableStateFlow(AttendanceUiState())
     val state: StateFlow<AttendanceUiState> = _state.asStateFlow()
 
+    private val _pointage = MutableStateFlow(PointageUi())
+    val pointage: StateFlow<PointageUi> = _pointage.asStateFlow()
+
     init {
         load(LocalDate.now())
+        loadPointage()
+    }
+
+    private fun heureLocale(iso: String): String = runCatching {
+        java.time.Instant.parse(iso).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0).toString()
+    }.getOrDefault("")
+
+    private fun loadPointage() {
+        viewModelScope.launch {
+            val sent = AppContainer.flushPointage()
+            val pending = AppContainer.pendingPointage()?.let { heureLocale(it.at) }
+            val p = sent ?: runCatching { AppContainer.api().team.pointage() }.getOrNull()
+            _pointage.value = PointageUi(pointage = p, enAttente = pending, chargement = false)
+        }
+    }
+
+    /** Le chef pointe sa présence : heure de l'appui, et position si la tablette en a une. */
+    fun pointer() {
+        if (_pointage.value.enCours || _pointage.value.pointe) return
+        val at = java.time.Instant.now().toString()
+        _pointage.value = _pointage.value.copy(enCours = true)
+        viewModelScope.launch {
+            val helper = LocationHelper(AppContainer.appContext)
+            val fix = if (!helper.hasPermission()) null else helper.recentLastKnown()
+                ?: helper.bestFix(targetAccuracyMeters = 30f, firstFixWaitMs = 20_000, refineWaitMs = 0)
+            val request = PointageRequest(at, fix?.latitude, fix?.longitude, fix?.accuracyMeters?.toDouble())
+            _pointage.value = try {
+                val p = AppContainer.api().team.pointer(request)
+                _state.value = _state.value.copy(message = "Présence pointée à ${p.heure} : ${if (p.status == "RETARD") "en retard" else "à l'heure"}.")
+                PointageUi(pointage = p, chargement = false)
+            } catch (e: IOException) {
+                AppContainer.queuePointage(request)
+                _state.value = _state.value.copy(message = "Hors connexion : pointage gardé (${heureLocale(at)}), envoyé dès que le réseau revient.")
+                PointageUi(enAttente = heureLocale(at), chargement = false)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(message = errorText(e))
+                _pointage.value.copy(enCours = false)
+            }
+        }
     }
 
     fun previousDay() {

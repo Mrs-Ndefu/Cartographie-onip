@@ -137,7 +137,32 @@ object AppContainer {
      * Envoie les présences notées hors connexion. S'arrête au premier problème de réseau ; un jour
      * refusé par le serveur (trop ancien, agent changé d'équipe…) est abandonné et son message renvoyé.
      */
+    /** Pointage du chef fait hors connexion, pas encore envoyé (ou null). */
+    fun pendingPointage(): com.onip.cartoonip.data.model.PointageRequest? =
+        sessionManager.pointageOpJson?.let {
+            runCatching { Gson().fromJson(it, com.onip.cartoonip.data.model.PointageRequest::class.java) }.getOrNull()
+        }
+
+    fun queuePointage(request: com.onip.cartoonip.data.model.PointageRequest) {
+        // Le premier pointage fait foi : on ne remplace pas celui déjà gardé.
+        if (pendingPointage() == null) sessionManager.pointageOpJson = Gson().toJson(request)
+    }
+
+    /** Envoie le pointage gardé hors connexion ; renvoie le pointage enregistré, ou null. */
+    suspend fun flushPointage(): com.onip.cartoonip.data.model.Pointage? {
+        val pending = pendingPointage() ?: return null
+        return try {
+            api().team.pointer(pending).also { sessionManager.pointageOpJson = null }
+        } catch (e: java.io.IOException) {
+            null
+        } catch (e: retrofit2.HttpException) {
+            if (e.code() != 401) sessionManager.pointageOpJson = null
+            null
+        }
+    }
+
     suspend fun flushAttendance(): List<String> {
+        flushPointage()
         val refused = mutableListOf<String>()
         var remaining = pendingAttendance()
         while (remaining.isNotEmpty()) {

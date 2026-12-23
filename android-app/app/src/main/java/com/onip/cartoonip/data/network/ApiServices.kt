@@ -3,6 +3,8 @@ package com.onip.cartoonip.data.network
 import com.onip.cartoonip.data.model.ActiveRequest
 import com.onip.cartoonip.data.model.AgentDto
 import com.onip.cartoonip.data.model.AttendanceDay
+import com.onip.cartoonip.data.model.Pointage
+import com.onip.cartoonip.data.model.PointageRequest
 import com.onip.cartoonip.data.model.ChangePasswordRequest
 import com.onip.cartoonip.data.model.HouseholdSyncRequest
 import com.onip.cartoonip.data.model.LatestAppDto
@@ -77,6 +79,13 @@ interface TeamApi {
 
     @PUT("api/team/attendance")
     suspend fun markAttendance(@Body day: AttendanceDay): AttendanceDay
+
+    // Pointage du chef d'équipe lui-même (aujourd'hui).
+    @GET("api/team/me/attendance")
+    suspend fun pointage(): Pointage
+
+    @POST("api/team/me/attendance")
+    suspend fun pointer(@Body request: PointageRequest): Pointage
 }
 
 interface AppApi {

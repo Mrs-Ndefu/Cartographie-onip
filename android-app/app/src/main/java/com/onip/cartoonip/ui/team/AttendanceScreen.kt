@@ -63,6 +63,7 @@ private val PresenceColors = mapOf(
 @Composable
 fun AttendanceContent(snackbar: SnackbarHostState, viewModel: AttendanceViewModel) {
     val state by viewModel.state.collectAsState()
+    val pointage by viewModel.pointage.collectAsState()
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -81,15 +82,19 @@ fun AttendanceContent(snackbar: SnackbarHostState, viewModel: AttendanceViewMode
                 Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                 Button(onClick = viewModel::refresh, modifier = Modifier.padding(top = 12.dp)) { Text("Réessayer") }
             }
-            state.agents.isEmpty() -> Text(
-                "Aucun agent actif ne vous est encore affecté.",
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            state.agents.isEmpty() -> Column(Modifier.padding(16.dp)) {
+                PointageCard(pointage, viewModel::pointer)
+                Text(
+                    "Aucun agent actif ne vous est encore affecté.",
+                    modifier = Modifier.padding(top = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             else -> LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item { PointageCard(pointage, viewModel::pointer) }
                 item { DayHeader(state, viewModel) }
                 if (state.offline || state.pending) {
                     item {
@@ -223,6 +228,49 @@ private fun AgentPresenceCard(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * « Ma présence » : le chef d'équipe pointe lui-même chaque jour (heure de l'appui, position si la
+ * tablette en a une). Présent jusqu'à l'heure limite, en retard ensuite ; le premier pointage du
+ * jour fait foi.
+ */
+@Composable
+private fun PointageCard(state: PointageUi, onPointer: () -> Unit) {
+    val p = state.pointage
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Ma présence aujourd'hui", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            when {
+                state.chargement -> Text("Chargement…", style = MaterialTheme.typography.bodySmall)
+                p?.status != null -> {
+                    val retard = p.status == "RETARD"
+                    Text(
+                        (if (retard) "En retard" else "Présent") + " — pointé à ${p.heure}",
+                        color = if (retard) PresenceColors.getValue(Presence.RETARD) else PresenceColors.getValue(Presence.PRESENT),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                state.enAttente != null -> Text(
+                    "Pointé à ${state.enAttente}, hors connexion : envoi dès que le réseau revient.",
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                else -> {
+                    Text(
+                        "Pas encore pointé. Après ${p?.heureLimite ?: "08:30"}, la présence est notée « en retard ».",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
+                    Button(onClick = onPointer, enabled = !state.enCours, modifier = Modifier.fillMaxWidth()) {
+                        if (state.enCours) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        else Text("Je suis présent")
+                    }
+                }
             }
         }
     }
