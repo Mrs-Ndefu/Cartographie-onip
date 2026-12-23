@@ -44,6 +44,8 @@
         <span th:if="${d.today() != null}" class="att-badge att-badge-lg" th:classappend="${d.today().status.css()}"
               th:text="${d.today().status.label()}">Présent</span>
         <span th:if="${d.today() != null and d.today().note != null}" class="att-note" th:text="${d.today().note}">note</span>
+        <span th:if="${d.today() != null and d.today().heurePointage != null}" class="att-note"
+              th:text="'Pointé à ' + ${d.today().heurePointage} + (${d.today().latitude != null} ? ' · position ' + ${#numbers.formatDecimal(d.today().latitude, 1, 5)} + ', ' + ${#numbers.formatDecimal(d.today().longitude, 1, 5)} : ' · sans position')">Pointé à 08:10</span>
         <span th:if="${d.today() == null}" class="agent-muted">Pas encore noté</span>
       </div>
     </div>

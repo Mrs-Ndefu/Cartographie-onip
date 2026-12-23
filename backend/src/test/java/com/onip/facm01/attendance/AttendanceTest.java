@@ -19,6 +19,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -128,5 +129,51 @@ class AttendanceTest {
         // L'agent n'a pas accès au tableau de bord des présences.
         mvc.perform(get("/dashboard/presences").with(user(a1.getUsername()).roles("AGENT")))
                 .andExpect(status().isForbidden());
+    }
+
+    // Le chef d'équipe pointe lui-même : présent jusqu'à 8 h 30, en retard ensuite ; le premier
+    // pointage du jour fait foi ; le superviseur le voit sur la page Présences.
+    @Test
+    void chefPointsHisOwnAttendance() throws Exception {
+        String k = UUID.randomUUID().toString().substring(0, 6);
+        Agent sup = account("pt.sup." + k + "@test.local", "SUP POINT " + k, AgentRole.SUPERVISEUR, null);
+        Agent chef = account("pt.chef." + k + "@test.local", "CHEF POINT " + k, AgentRole.CHEF_EQUIPE, sup);
+        Agent chefTard = account("pt.chef2." + k + "@test.local", "CHEF TARD " + k, AgentRole.CHEF_EQUIPE, sup);
+        Agent agent = account("pt.a." + k + "@test.local", "AGENT POINT " + k, AgentRole.AGENT, chef);
+        LocalDate hier = AttendanceService.today().minusDays(1);
+        java.util.function.Function<String, String> a = h -> hier.atTime(java.time.LocalTime.parse(h))
+                .atZone(com.onip.facm01.dashboard.DashboardService.ZONE).toInstant().toString();
+
+        mvc.perform(get("/api/team/me/attendance").header("Authorization", bearer(chef)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.heureLimite").value("08:30"));
+        mvc.perform(post("/api/team/me/attendance").header("Authorization", bearer(chef)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"at\":\"%s\",\"latitude\":-4.33,\"longitude\":15.31,\"precision\":12}".formatted(a.apply("08:05"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PRESENT")).andExpect(jsonPath("$.heure").value("08:05"));
+        // Un second pointage le même jour ne change rien.
+        mvc.perform(post("/api/team/me/attendance").header("Authorization", bearer(chef)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"at\":\"%s\"}".formatted(a.apply("10:00"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PRESENT")).andExpect(jsonPath("$.heure").value("08:05"));
+        mvc.perform(post("/api/team/me/attendance").header("Authorization", bearer(chefTard)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"at\":\"%s\"}".formatted(a.apply("09:15"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RETARD"));
+        Attendance pointe = attendanceRepository.findByAgent_IdAndJour(chef.getId(), hier).orElseThrow();
+        assertThat(pointe.getLatitude()).isEqualTo(-4.33);
+        assertThat(pointe.getHeurePointage()).isEqualTo("08:05");
+
+        // Trop ancien, ou par un agent : refusé.
+        mvc.perform(post("/api/team/me/attendance").header("Authorization", bearer(chef)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"at\":\"%s\"}".formatted(AttendanceService.today().minusDays(9).atStartOfDay(com.onip.facm01.dashboard.DashboardService.ZONE).plusHours(8).toInstant())))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/team/me/attendance").header("Authorization", bearer(agent)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        // Le superviseur voit ses chefs sur la page Présences, et leur fiche.
+        String page = mvc.perform(get("/dashboard/presences").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains(chef.getFullName(), chefTard.getFullName(), "Chef d'équipe</span>", agent.getFullName());
+        mvc.perform(get("/dashboard/presences/" + chef.getId()).with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isOk());
     }
 }

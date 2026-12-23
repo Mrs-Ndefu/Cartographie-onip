@@ -47,6 +47,17 @@ public class Attendance {
     @Column(name = "marked_at", nullable = false)
     private Instant markedAt;
 
+    // Pointage du chef d'équipe lui-même (cf. AttendanceService.pointer) : position au moment du
+    // pointage, si la tablette en avait une. Vide pour une présence notée par le chef.
+    private Double latitude;
+    private Double longitude;
+    @Column(name = "precision_m")
+    private Double precisionM;
+
+    // Vrai pour un pointage du chef d'équipe lui-même (pas une présence notée par son chef).
+    @Column(name = "pointe", nullable = false, columnDefinition = "boolean default false")
+    private boolean pointe = false;
+
     protected Attendance() {
     }
 
@@ -62,6 +73,39 @@ public class Attendance {
         this.markedBy = by.getUsername();
         this.markedByName = by.getFullName();
         this.markedAt = Instant.now();
+        this.pointe = false;
+    }
+
+    /** Pointage : l'heure est celle de l'appui sur la tablette (même hors connexion). */
+    public void pointer(AttendanceStatus status, Instant at, Double latitude, Double longitude, Double precisionM, Agent by) {
+        mark(status, null, by);
+        this.markedAt = at;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.precisionM = precisionM;
+        this.pointe = true;
+    }
+
+    public boolean isPointage() {
+        return pointe;
+    }
+
+    /** Heure du pointage (HH:mm, Kinshasa), ou null pour une présence notée par le chef. */
+    public String getHeurePointage() {
+        return isPointage() ? markedAt.atZone(com.onip.facm01.dashboard.DashboardService.ZONE).toLocalTime()
+                .withSecond(0).withNano(0).toString() : null;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public Double getPrecisionM() {
+        return precisionM;
     }
 
     public UUID getId() {
