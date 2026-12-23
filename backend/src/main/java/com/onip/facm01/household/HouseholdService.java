@@ -478,11 +478,16 @@ public class HouseholdService {
                 .orElseThrow(() -> new IllegalArgumentException("Ménage introuvable : " + id));
         requireAccess(household, currentAgent);
 
+        // Une photo renvoyée à l'identique par la tablette garde la rotation enregistrée.
+        List<HouseholdPhoto> anciennes = householdPhotoRepository.findByHousehold_IdOrderByPosition(id);
         householdPhotoRepository.deleteByHousehold_Id(id);
         List<HouseholdPhoto> entities = new ArrayList<>();
         for (int i = 0; i < photos.size(); i++) {
             PhotoUpload upload = photos.get(i);
-            entities.add(new HouseholdPhoto(household, i, upload.bytes(), upload.contentType()));
+            HouseholdPhoto p = new HouseholdPhoto(household, i, upload.bytes(), upload.contentType());
+            anciennes.stream().filter(a -> java.util.Arrays.equals(a.getPhoto(), upload.bytes())).findFirst()
+                    .ifPresent(a -> p.setRotation(a.getRotation()));
+            entities.add(p);
         }
         householdPhotoRepository.saveAll(entities);
 
@@ -503,6 +508,21 @@ public class HouseholdService {
     @Transactional(readOnly = true)
     public HouseholdPhoto getPhoto(UUID id, int position) {
         return findPhotoByPosition(id, position);
+    }
+
+    /** Rotation enregistrée de chaque photo du ménage, dans l'ordre de la galerie. */
+    @Transactional(readOnly = true)
+    public List<Integer> photoRotations(UUID id) {
+        return householdPhotoRepository.rotations(id);
+    }
+
+    /** Enregistre la rotation d'une photo (0, 90, 180 ou 270) ; les droits sont vérifiés par l'appelant. */
+    @Transactional
+    public void rotatePhoto(UUID id, int position, int angle) {
+        if (angle < 0 || angle > 270 || angle % 90 != 0) {
+            throw new IllegalArgumentException("Rotation invalide : 0, 90, 180 ou 270 degrés.");
+        }
+        findPhotoByPosition(id, position).setRotation(angle);
     }
 
     private HouseholdPhoto findPhotoByPosition(UUID id, int position) {

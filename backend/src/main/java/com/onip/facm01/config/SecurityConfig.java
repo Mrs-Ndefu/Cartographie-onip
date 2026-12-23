@@ -192,6 +192,9 @@ public class SecurityConfig {
                         .requestMatchers("/dashboard/households/*/edit", "/dashboard/households/*/edit-form")
                         // SUPERVISEUR : ménages incomplets de son équipe seulement (cf. TeamScope).
                         .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR")
+                        // Rotation enregistrée des photos : SUPERVISEUR sur son équipe (cf. TeamScope).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/households/*/photo/*/rotation")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/validate", "/dashboard/households/*/reject")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         // Fiches de repérage : ADMIN et SUPERVISEUR ; ce dernier ne modifie que les

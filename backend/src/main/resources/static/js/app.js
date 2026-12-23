@@ -986,14 +986,16 @@ document.addEventListener('change', function (e) {
 // Visionneuse des photos de la fiche (page détail d'un foyer, .js-photo-viewer) : clic sur une
 // vignette = photo en grand ; flèches ← → (ou boutons) pour passer à la suivante, Échap ou clic
 // sur le fond pour fermer, « Ouvrir l'original » pour l'afficher seule (zoom du navigateur,
-// enregistrement). ↺ / ↻ (ou touche R) pivotent la photo d'un quart de tour, à l'affichage
-// seulement : le fichier d'origine n'est pas modifié. L'angle est gardé pour chaque photo pendant
-// la visite et s'applique aussi à sa vignette.
+// enregistrement). ↺ / ↻ (ou touche R) pivotent la photo d'un quart de tour ; le fichier d'origine
+// n'est jamais modifié. L'angle part de la rotation enregistrée (data-rotation) et s'applique aussi
+// à la vignette. Pour l'administrateur et le superviseur de l'équipe (data-rotation-save), il est
+// enregistré à chaque clic ; pour les autres profils, il ne vaut que pendant la visite.
 (function () {
   var links = Array.prototype.slice.call(document.querySelectorAll('.js-photo-viewer'));
   if (!links.length) return;
   var index = 0;
-  var angles = links.map(function () { return 0; });
+  var angles = links.map(function (a) { return (parseInt(a.getAttribute('data-rotation'), 10) || 0) % 360; });
+  var canSave = !!document.querySelector('[data-rotation-save]');
   var overlay = document.createElement('div');
   overlay.className = 'photo-viewer';
   overlay.hidden = true;
@@ -1004,11 +1006,13 @@ document.addEventListener('change', function (e) {
     + '<button type="button" class="pv-rot-left" aria-label="Pivoter vers la gauche" title="Pivoter vers la gauche">↺</button>'
     + '<button type="button" class="pv-rot-right" aria-label="Pivoter vers la droite" title="Pivoter vers la droite (R)">↻</button>'
     + '<a class="pv-open" target="_blank" rel="noopener">Ouvrir l\'original</a>'
-    + '<span class="pv-count"></span>';
+    + '<span class="pv-count"></span>'
+    + '<span class="pv-status" aria-live="polite"></span>';
   document.body.appendChild(overlay);
   var img = overlay.querySelector('img');
   var open = overlay.querySelector('.pv-open');
   var count = overlay.querySelector('.pv-count');
+  var status = overlay.querySelector('.pv-status');
   var multiple = links.length > 1;
   overlay.querySelector('.pv-prev').hidden = !multiple;
   overlay.querySelector('.pv-next').hidden = !multiple;
@@ -1018,6 +1022,7 @@ document.addEventListener('change', function (e) {
     img.src = links[index].href;
     open.href = links[index].href;
     count.textContent = multiple ? (index + 1) + ' / ' + links.length : '';
+    status.textContent = '';
     applyAngle();
     overlay.hidden = false;
   }
@@ -1033,10 +1038,24 @@ document.addEventListener('change', function (e) {
   function rotate(step) {
     angles[index] = (angles[index] + step + 360) % 360;
     applyAngle();
+    if (canSave) save(index, angles[index]);
+  }
+  function save(i, angle) {
+    var meta = document.querySelector('meta[name="_csrf"]');
+    var header = document.querySelector('meta[name="_csrf_header"]');
+    var headers = {};
+    if (meta && header) headers[header.content] = meta.content;
+    fetch(links[i].getAttribute('href') + '/rotation?angle=' + angle, { method: 'POST', credentials: 'same-origin', headers: headers })
+      .then(function (r) {
+        status.textContent = r.ok ? 'Rotation enregistrée' : 'Rotation non enregistrée';
+      })
+      .catch(function () { status.textContent = 'Rotation non enregistrée (réseau)'; });
   }
   function close() { overlay.hidden = true; img.removeAttribute('src'); }
 
   links.forEach(function (a, i) {
+    var t = a.querySelector('img');
+    if (t && angles[i]) t.style.transform = 'rotate(' + angles[i] + 'deg)';
     a.addEventListener('click', function (e) { e.preventDefault(); show(i); });
   });
   overlay.querySelector('.pv-close').addEventListener('click', close);

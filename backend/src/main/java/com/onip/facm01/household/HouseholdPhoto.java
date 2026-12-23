@@ -38,6 +38,11 @@ public class HouseholdPhoto {
     @Column(name = "photo_content_type", nullable = false)
     private String photoContentType;
 
+    // Rotation d'affichage enregistrée (0, 90, 180 ou 270 degrés, sens horaire) par un
+    // administrateur ou un superviseur : les octets d'origine ne sont jamais modifiés.
+    @Column(name = "rotation", nullable = false, columnDefinition = "integer default 0")
+    private int rotation = 0;
+
     protected HouseholdPhoto() {
     }
 
@@ -66,5 +71,13 @@ public class HouseholdPhoto {
 
     public String getPhotoContentType() {
         return photoContentType;
+    }
+
+    public int getRotation() {
+        return rotation;
+    }
+
+    public void setRotation(int rotation) {
+        this.rotation = rotation;
     }
 }

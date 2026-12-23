@@ -1478,6 +1478,7 @@ h1, h2, h3 {
 .photo-viewer .pv-open { bottom: 1rem; right: 1rem; }
 .photo-viewer .pv-rot-left { bottom: 1rem; left: 1rem; font-size: 1.2rem; }
 .photo-viewer .pv-rot-right { bottom: 1rem; left: 4rem; font-size: 1.2rem; }
+.photo-viewer .pv-status { position: absolute; bottom: 1.35rem; left: 7.2rem; color: #fff; font-size: 0.85rem; }
 .photo-viewer img { transition: transform 0.2s ease; }
 /* Photo pivotée d'un quart de tour : largeur et hauteur s'échangent à l'écran. */
 .photo-viewer img.pv-quart { max-width: 86vh; max-height: 92vw; }

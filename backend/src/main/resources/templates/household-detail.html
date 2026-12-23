@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
   <title>Foyer <span th:text="${household.codeMenage}"></span> — Adressage de Foyers</title>
   <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -221,11 +223,13 @@
             <h2>Photos de la fiche <span th:text="'(' + ${household.photoCount} + ')'"></span></h2>
           </div>
           <div class="detail-card-body">
-            <div class="detail-photo-gallery">
+            <p class="text-muted small mb-2" th:if="${canRotatePhotos}">↺ ↻ dans la visionneuse : la rotation est enregistrée pour tous.</p>
+            <div class="detail-photo-gallery" th:attr="data-rotation-save=${canRotatePhotos} ? 'true' : null">
               <!-- Clic = photo en grand (visionneuse, cf. app.js : flèches, Échap pour fermer). -->
               <a th:each="i : ${#numbers.sequence(0, household.photoCount - 1)}"
                  class="detail-photo-link js-photo-viewer"
                  th:href="@{/dashboard/households/{id}/photo/{i}(id=${household.id}, i=${i})}"
+                 th:attr="data-rotation=${i < photoRotations.size()} ? ${photoRotations[i]} : 0"
                  th:title="'Photo ' + ${i + 1} + ' — cliquer pour agrandir'">
                 <img class="detail-photo-thumb"
                      th:src="@{/dashboard/households/{id}/photo/{i}(id=${household.id}, i=${i})}"
