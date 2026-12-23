@@ -74,7 +74,11 @@ class AttendanceTest {
                 """.formatted(today, a1.getId(), a2.getId());
         mvc.perform(put("/api/team/attendance").header("Authorization", bearer(chef))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                // L'heure à laquelle la présence a été notée revient à la tablette.
+                .andExpect(jsonPath("$.entries[?(@.status)].heure", org.hamcrest.Matchers.everyItem(
+                        org.hamcrest.Matchers.matchesPattern("\\d{2}:\\d{2}"))))
+                .andExpect(jsonPath("$.entries[?(@.status)]", org.hamcrest.Matchers.hasSize(2)));
         // Correction le même jour : remplace, sans doublon.
         mvc.perform(put("/api/team/attendance").header("Authorization", bearer(chef))
                         .contentType(MediaType.APPLICATION_JSON)
