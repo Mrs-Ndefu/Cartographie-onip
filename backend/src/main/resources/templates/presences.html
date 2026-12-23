@@ -70,7 +70,8 @@
         <div>
           <h2>Présences par agent</h2>
           <span class="table-card-count">
-            Notées chaque jour par le chef d'équipe depuis l'application mobile. Taux = jours de présence
+            Notées chaque jour par le chef d'équipe depuis l'application mobile ; le chef d'équipe pointe
+            lui-même sa présence (en retard après 8 h 30). Taux = jours de présence
             (à l'heure ou en retard) sur les jours notés, sans compter les absences justifiées.
           </span>
         </div>
@@ -110,11 +111,14 @@
                 <a class="hist-member" th:href="@{/dashboard/presences/{id}(id=${r.agent().id})}" th:text="${r.agent().fullName}">Nom</a>
                 <span class="agent-muted att-matricule" th:if="${r.agent().matricule != null}" th:text="${r.agent().matricule}">ONIP-0001</span>
                 <span class="att-badge att-inactive" th:unless="${r.agent().active}">Bloqué</span>
+                <span class="agent-role-badge" th:if="${r.agent().role.name() == 'CHEF_EQUIPE'}">Chef d'équipe</span>
               </td>
-              <td th:text="${r.chef().isEmpty() ? '—' : r.chef()}">Chef</td>
+              <td th:text="${r.chef().isEmpty() ? '—' : (r.agent().role.name() == 'CHEF_EQUIPE' ? 'Superviseur : ' + r.chef() : r.chef())}">Chef</td>
               <td>
                 <span th:if="${r.today() != null}" class="att-badge" th:classappend="${r.today().status.css()}"
                       th:text="${r.today().status.label()}" th:title="${r.today().note}">Présent</span>
+                <small class="agent-muted" th:if="${r.today() != null and r.today().heurePointage != null}"
+                       th:text="'pointé à ' + ${r.today().heurePointage}">pointé à 08:10</small>
                 <span th:if="${r.today() == null}" class="agent-muted">Non noté</span>
               </td>
               <td th:replace="~{presences :: rate(${r.week()})}"></td>

@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -129,6 +131,41 @@ public class AttendanceService {
         return LocalDate.now(DashboardService.ZONE);
     }
 
+    // Pointage du chef d'équipe : après cette heure (Kinshasa), il est noté « En retard ».
+    public static final LocalTime HEURE_LIMITE = LocalTime.of(8, 30);
+
+    // ---------------------------------------------------------------- pointage (chef d'équipe)
+
+    /** Pointage du chef d'équipe pour ce jour, ou null. */
+    public Attendance pointageDu(Agent chef, LocalDate date) {
+        return repository.findByAgent_IdAndJour(chef.getId(), date).orElse(null);
+    }
+
+    /**
+     * Le chef d'équipe pointe lui-même sa présence depuis la tablette, à l'heure de l'appui (le
+     * pointage peut partir plus tard, hors connexion). Présent jusqu'à {@link #HEURE_LIMITE}, en
+     * retard ensuite. Le premier pointage du jour fait foi : un second ne change rien.
+     */
+    @Transactional
+    public Attendance pointer(Agent chef, Instant at, Double latitude, Double longitude, Double precisionM) {
+        Instant now = Instant.now();
+        // Horloge de la tablette en avance : on garde l'heure du serveur.
+        Instant moment = at == null || at.isAfter(now.plusSeconds(300)) ? now : at;
+        LocalDate jour = moment.atZone(DashboardService.ZONE).toLocalDate();
+        if (jour.isBefore(today().minusDays(JOURS_RATTRAPAGE))) {
+            throw new IllegalArgumentException("Pointage trop ancien (plus de " + JOURS_RATTRAPAGE + " jours).");
+        }
+        Attendance existant = pointageDu(chef, jour);
+        if (existant != null) {
+            return existant;
+        }
+        boolean retard = moment.atZone(DashboardService.ZONE).toLocalTime().isAfter(HEURE_LIMITE);
+        Attendance a = new Attendance(chef, jour);
+        a.pointer(retard ? AttendanceStatus.RETARD : AttendanceStatus.PRESENT, moment, latitude, longitude, precisionM, chef);
+        log.info("Pointage du chef {} le {} : {}", chef.getUsername(), jour, a.getStatus());
+        return repository.save(a);
+    }
+
     // ---------------------------------------------------------------- saisie (chef d'équipe)
 
     /** Agents du chef d'équipe (actifs ou non), par nom. */
@@ -181,7 +218,7 @@ public class AttendanceService {
         return viewer != null && viewer.getRole() != AgentRole.AGENT;
     }
 
-    /** Agents (rôle AGENT) que ce compte peut suivre. */
+    /** Agents et chefs d'équipe (qui pointent eux-mêmes) que ce compte peut suivre. */
     public List<Agent> visibleAgents(Agent viewer) {
         if (!canView(viewer)) {
             return List.of();
@@ -192,7 +229,7 @@ public class AttendanceService {
             default -> agentRepository.findAll();
         };
         return agents.stream()
-                .filter(a -> a.getRole() == AgentRole.AGENT)
+                .filter(a -> a.getRole() == AgentRole.AGENT || a.getRole() == AgentRole.CHEF_EQUIPE)
                 .sorted(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }

@@ -46,6 +46,14 @@ public class TeamController {
     public record AttendanceDay(LocalDate date, List<AttendanceEntry> entries) {
     }
 
+    // Pointage du chef lui-même : heure de l'appui sur la tablette et position, si elle en a une.
+    public record PointageRequest(java.time.Instant at, Double latitude, Double longitude, Double precision) {
+    }
+
+    // Pointage du jour (statut null = pas encore pointé) ; heure au format HH:mm, heure de Kinshasa.
+    public record Pointage(LocalDate date, AttendanceStatus status, String heure, String heureLimite) {
+    }
+
     private final AgentService agentService;
     private final AgentRepository agentRepository;
 
@@ -104,6 +112,31 @@ public class TeamController {
                 .map(e -> new AttendanceService.Entry(e.agentId(), e.status(), e.note()))
                 .toList());
         return attendance(body.date(), request);
+    }
+
+    /** Pointage du chef connecté pour aujourd'hui. */
+    @GetMapping("/me/attendance")
+    public Pointage pointage(HttpServletRequest request) {
+        return pointageDto(currentChef(request), AttendanceService.today());
+    }
+
+    /** Le chef pointe sa présence ; le premier pointage du jour fait foi. */
+    @org.springframework.web.bind.annotation.PostMapping("/me/attendance")
+    public Pointage pointer(@RequestBody PointageRequest body, HttpServletRequest request) {
+        Agent chef = currentChef(request);
+        Attendance a = attendanceService.pointer(chef, body.at(), body.latitude(), body.longitude(), body.precision());
+        return pointageDto(chef, a.getJour());
+    }
+
+    private Pointage pointageDto(Agent chef, LocalDate jour) {
+        Attendance a = attendanceService.pointageDu(chef, jour);
+        String limite = AttendanceService.HEURE_LIMITE.toString();
+        if (a == null) {
+            return new Pointage(jour, null, null, limite);
+        }
+        String heure = a.getMarkedAt().atZone(com.onip.facm01.dashboard.DashboardService.ZONE).toLocalTime()
+                .withSecond(0).withNano(0).toString();
+        return new Pointage(jour, a.getStatus(), heure, limite);
     }
 
     private Agent currentChef(HttpServletRequest request) {
