@@ -38,7 +38,10 @@ fun QuartierField(
     allowed: List<String> = emptyList(),
     // Message rouge sous le champ (quartier obligatoire non renseigné) ; null = rien.
     error: String? = null,
+    // Ajoute « * » au libellé (champ obligatoire, ex. fiche foyer).
+    required: Boolean = false,
 ) {
+    val label = if (required) "Quartier/Groupement*" else "Quartier/Groupement"
     val restricted = allowed.isNotEmpty()
     val options = remember(ville, commune, allowed) {
         val ofCommune = quartiersFor(ville, commune)
@@ -53,7 +56,7 @@ fun QuartierField(
     if (options.isEmpty()) {
         OutlinedTextField(
             value = value, onValueChange = { onValueChange(it.uppercase()) },
-            label = { Text("Quartier/Groupement") }, singleLine = true,
+            label = { Text(label) }, singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
             modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -69,7 +72,7 @@ fun QuartierField(
             value = if (other) OTHER_LABEL else options.firstOrNull { it.equals(value, ignoreCase = true) } ?: value,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Quartier/Groupement") },
+            label = { Text(label) },
             isError = error != null && !other,
             supportingText = {
                 if (error != null && !other) Text(error, color = MaterialTheme.colorScheme.error)
@@ -98,7 +101,7 @@ fun QuartierField(
     if (other) {
         OutlinedTextField(
             value = value, onValueChange = { onValueChange(it.uppercase()) },
-            label = { Text("Quartier/Groupement") }, singleLine = true,
+            label = { Text(label) }, singleLine = true,
             isError = error != null,
             supportingText = error?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),

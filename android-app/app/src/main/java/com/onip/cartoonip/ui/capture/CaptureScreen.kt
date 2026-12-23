@@ -288,6 +288,7 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             onValueChange = viewModel::onQuartierChange,
                             allowed = agentZone?.quartiers.orEmpty(),
                             error = if (uiState.showErrors && uiState.quartierManquant) "Quartier obligatoire." else null,
+                            required = true,
                         )
                     }
                     val showRue = parcelle == null || parcelle.rueManquante
