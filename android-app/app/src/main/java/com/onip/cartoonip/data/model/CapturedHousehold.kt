@@ -61,13 +61,14 @@ data class CapturedHousehold(
     val isFullySynced: Boolean
         get() = syncedAt != null && (photoPaths.isEmpty() || photoSyncedAt != null)
 
-    /** Complet quand chef de ménage (nom, postnom, prénom, date de naissance, sexe), adresse
+    /** Complet quand chef de ménage (nom, postnom OU prénom — certaines personnes n'ont que l'un
+     * des deux —, date de naissance, sexe), adresse
      * (province, ville, commune, quartier, rue, numéro) et GPS sont tous renseignés. Ne sont pas
      * exigés : la photo, l'immeuble et l'étage (maisons basses sans immeuble ni étage) — ces
      * champs restent saisissables. Sinon le foyer est un brouillon côté serveur (affiché
      * "Incomplet" dans le tableau de bord). */
     val isComplete: Boolean
-        get() = chefNom.isNotBlank() && chefPostnom.isNotBlank() && chefPrenom.isNotBlank() &&
+        get() = chefNom.isNotBlank() && (chefPostnom.isNotBlank() || chefPrenom.isNotBlank()) &&
             chefDateNaissance.isNotBlank() && chefSexe != null &&
             province.isNotBlank() && ville.isNotBlank() && commune.isNotBlank() && quartier.isNotBlank() &&
             rue.isNotBlank() && numero.isNotBlank() &&
