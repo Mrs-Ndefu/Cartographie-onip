@@ -234,8 +234,8 @@
 
     <section class="acc-card mt-3" th:if="${candidats != null}">
       <h2>Ajouter à l'équipe</h2>
-      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs qui ne sont pas déjà dans une autre campagne en cours ou en préparation. Ceux des zones de la campagne apparaissent en premier.</p>
-      <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible.</p>
+      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs déjà affectés aux zones de la campagne et qui ne sont pas dans une autre campagne en cours ou en préparation. Pour en ajouter un autre, changez d'abord sa zone dans le Registre des agents.</p>
+      <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible dans les zones de la campagne.</p>
       <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post">
         <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…" onkeydown="if(event.key==='Enter'){event.preventDefault();}"
                oninput="var q=this.value.toLowerCase();this.form.querySelectorAll('.camp-check').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)<0?'none':''});">
@@ -248,7 +248,7 @@
           </label>
         </div>
         <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true" checked>
-          <span>Ajouter aussi leurs équipes : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur</span></label>
+          <span>Ajouter aussi leurs équipes (membres affectés aux zones de la campagne) : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur</span></label>
         <button type="submit" class="btn btn-primary mt-2">Ajouter à l'équipe</button>
       </form>
     </section>

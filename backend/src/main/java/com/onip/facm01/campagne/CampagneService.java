@@ -284,14 +284,32 @@ public class CampagneService {
         Set<UUID> occupes = new HashSet<>();
         membres.findOuvertesForAgents(tous.stream().map(Agent::getId).toList())
                 .forEach(m -> occupes.add(m.getAgent().getId()));
-        Set<UUID> zones = new HashSet<>();
-        c.getZones().forEach(z -> zones.add(z.getId()));
-        return tous.stream().filter(a -> !occupes.contains(a.getId()))
-                // D'abord les comptes des zones de la campagne, puis par rôle et par nom.
-                .sorted(Comparator.comparing((Agent a) -> a.getZone() == null || !zones.contains(a.getZone().getId()))
-                        .thenComparing(a -> a.getRole().ordinal())
+        Set<UUID> zones = zoneIds(c);
+        // Seuls les comptes déjà affectés à une zone de la campagne, par rôle puis par nom.
+        return tous.stream().filter(a -> !occupes.contains(a.getId()) && dansLesZones(a, zones))
+                .sorted(Comparator.comparing((Agent a) -> a.getRole().ordinal())
                         .thenComparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    private static Set<UUID> zoneIds(Campagne c) {
+        Set<UUID> zones = new HashSet<>();
+        c.getZones().forEach(z -> zones.add(z.getId()));
+        return zones;
+    }
+
+    /**
+     * Compte affecté à l'une des zones de la campagne : sa zone, ou l'une des zones qu'il encadre
+     * (superviseur, chef d'équipe). Une campagne sans zone n'impose aucun filtre.
+     */
+    static boolean dansLesZones(Agent a, Set<UUID> zones) {
+        if (zones.isEmpty()) {
+            return true;
+        }
+        if (a.getZone() != null && zones.contains(a.getZone().getId())) {
+            return true;
+        }
+        return a.getSupervisedZones().stream().anyMatch(z -> zones.contains(z.getId()));
     }
 
     /** Résultat d'un ajout : nombre de personnes ajoutées, superviseurs laissés de côté (déjà ailleurs). */
@@ -339,9 +357,17 @@ public class CampagneService {
         }
         Set<UUID> deja = new HashSet<>();
         membres.findByCampagne_Id(id).forEach(m -> deja.add(m.getAgent().getId()));
+        // L'équipe d'un superviseur ou d'un chef ne part que pour ses membres affectés aux zones de
+        // la campagne ; les autres restent sur leur zone.
+        Set<UUID> zones = zoneIds(c);
         List<Agent> aAjouter = choisis.stream()
-                .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
+                .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId())
+                        && dansLesZones(a, zones))
                 .toList();
+        if (aAjouter.isEmpty()) {
+            throw new IllegalArgumentException("Personne à ajouter : seuls les comptes affectés aux zones de la campagne"
+                    + " peuvent rejoindre son équipe.");
+        }
         List<CampagneMembre> ailleurs = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
                 .filter(m -> !m.getCampagne().getId().equals(id))
                 .toList();

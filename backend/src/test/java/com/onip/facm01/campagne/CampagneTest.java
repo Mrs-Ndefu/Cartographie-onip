@@ -185,17 +185,29 @@ class CampagneTest {
         var z2 = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "A2-" + v, "Kinshasa", "Kinshasa", List.of("Lemba")));
         var dehors = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "AX-" + v, "Kinshasa", "Kinshasa", List.of("Masina")));
         Agent sup = agent(AgentRole.SUPERVISEUR, null);
-        sup.setSupervisedZones(List.of(dehors));
+        sup.setSupervisedZones(List.of(dehors, z2));
         agentRepository.save(sup);
         Agent chef = agent(AgentRole.CHEF_EQUIPE, sup);
+        chef.setZone(z2);
+        agentRepository.save(chef);
         Agent terrain = agent(AgentRole.AGENT, chef);
         terrain.setZone(z2);
         terrain.setAssignedTerritory(List.of("LEMBA"), List.of());
         agentRepository.save(terrain);
+        // Même équipe, mais affecté à une zone hors campagne : ni proposé, ni ajouté avec l'équipe.
+        Agent ailleurs = agent(AgentRole.AGENT, chef);
+        ailleurs.setZone(dehors);
+        agentRepository.save(ailleurs);
         Agent horsEquipe = agent(AgentRole.AGENT, null);
         Campagne c = service.creer(new CampagneService.Formulaire("Zones " + u, null, LocalDate.now(), LocalDate.now().plusDays(30),
                 BigDecimal.ZERO, List.of(z1.getId(), z2.getId())), "test");
+        assertThat(service.candidats(c)).extracting(Agent::getId)
+                .contains(sup.getId(), chef.getId(), terrain.getId()).doesNotContain(ailleurs.getId(), horsEquipe.getId());
         service.ajouterMembres(c.getId(), List.of(sup.getId()), true, "test");
+        assertThat(membres.findByCampagne_Id(c.getId())).extracting(m -> m.getAgent().getId())
+                .contains(sup.getId(), chef.getId(), terrain.getId()).doesNotContain(ailleurs.getId());
+        assertThatThrownBy(() -> service.ajouterMembres(c.getId(), List.of(ailleurs.getId()), false, "test"))
+                .hasMessageContaining("affectés aux zones");
 
         // Toute l'équipe dans la zone 1 : le superviseur garde sa zone hors campagne, le territoire repart sur toute la zone.
         assertThat(service.affecterZoneEquipe(c.getId(), sup.getId(), z1.getId())).isEqualTo(3);
