@@ -110,8 +110,7 @@ data class CaptureUiState(
     val emplacementManquant get() = parcelleId != null && appartement.isBlank() && etage.isBlank()
     val hasLocation get() = latitude != null && longitude != null
     val chefFilled get() = chefNom.isNotBlank()
-    // Adresse : province, ville, commune, quartier, rue et numéro obligatoires ; immeuble,
-    // appartement (sauf foyer suivant d'une parcelle) et étage facultatifs.
+    // Adresse : province, ville et commune obligatoires ; le reste est facultatif.
     val addressFilled get() = province.isNotBlank() && ville.isNotBlank() && commune.isNotBlank()
     // Le code étant dérivé du GPS + chef + adresse (cf. CodeGenerator), le GPS est désormais une
     // condition de génération, pas seulement de soumission.
@@ -122,9 +121,6 @@ data class CaptureUiState(
     val gpsTropImprecis get() = parcelle == null && hasLocation && (locationPrecision ?: 0.0) > GPS_MAX_PRECISION_METERS
     // Quartier obligatoire, sauf s'il est repris d'une parcelle qui l'a déjà.
     val quartierManquant get() = quartier.isBlank() && (parcelle == null || parcelle.quartierManquant)
-    // Rue et numéro obligatoires, sauf s'ils sont repris d'une parcelle qui les a déjà.
-    val rueManquante get() = rue.isBlank() && (parcelle == null || parcelle.rueManquante)
-    val numeroManquant get() = numero.isBlank() && (parcelle == null || parcelle.numeroManquant)
     val chefSexeManquant get() = chefSexe == null
     val chefDateInvalide get() = !isValidBirthDate(chefDateNaissance)
     val membresIncomplets get() = members.any { it.sexeManquant || it.dateInvalide }
@@ -151,7 +147,6 @@ data class CaptureUiState(
     // (cf. gpsWarning), et le foyer est signalé à contrôler sur le tableau de bord.
     val canSubmit get() = canGenerateCode && generatedCode != null && hasLocation && membersConsistent &&
         !emplacementManquant && !dejaEnregistre && !gpsTropImprecis && !quartierManquant &&
-        !rueManquante && !numeroManquant &&
         !chefSexeManquant && !chefDateInvalide && !membresIncomplets
 
     // Ce qui bloque encore l'enregistrement, pour l'indiquer à l'agent sous le bouton grisé.
@@ -163,8 +158,6 @@ data class CaptureUiState(
             if (ville.isBlank()) add("la ville")
             if (commune.isBlank()) add("la commune")
             if (quartierManquant) add("le quartier")
-            if (rueManquante) add("la rue / avenue / village")
-            if (numeroManquant) add("le numéro")
             if (emplacementManquant) add("l'appartement ou l'étage (ou une précision : annexe, fond de cour…)")
             if (chefNom.isBlank()) add("le nom du chef de foyer")
             if (chefDateInvalide) add("la date de naissance du chef de foyer")
