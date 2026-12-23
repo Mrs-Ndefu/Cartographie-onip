@@ -96,6 +96,7 @@ public class CampagneController {
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidats(c));
         }
+        model.addAttribute("zonesEquipe", service.zonesEquipe(c));
         // Grille de rémunération : montants visibles par qui voit la paie, modifiables par le RH et
         // les administrateurs tant que la campagne n'est pas clôturée.
         if (viewer.getRole().canViewPaie()) {
@@ -216,6 +217,34 @@ public class CampagneController {
         try {
             service.retirerMembre(id, agentId);
             ra.addFlashAttribute("success", "Personne retirée de l'équipe.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#equipe";
+    }
+
+    // Zone d'une personne de l'équipe, parmi les zones de la campagne (administrateurs, cf. SecurityConfig).
+    @PostMapping("/{id}/membres/{agentId}/zone")
+    public String zoneMembre(@PathVariable UUID id, @PathVariable UUID agentId,
+                             @org.springframework.web.bind.annotation.RequestParam(required = false) UUID zoneId, RedirectAttributes ra) {
+        try {
+            boolean change = service.affecterZone(id, agentId, zoneId);
+            ra.addFlashAttribute("success", change ? "Zone enregistrée." : "Cette personne était déjà dans cette zone.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#equipe";
+    }
+
+    // Même zone pour toute une équipe (superviseur, chefs d'équipe et agents) ; sans superviseurId :
+    // les membres sans superviseur.
+    @PostMapping("/{id}/equipes/zone")
+    public String zoneEquipe(@PathVariable UUID id,
+                             @org.springframework.web.bind.annotation.RequestParam(required = false) UUID superviseurId,
+                             @org.springframework.web.bind.annotation.RequestParam(required = false) UUID zoneId, RedirectAttributes ra) {
+        try {
+            int n = service.affecterZoneEquipe(id, superviseurId, zoneId);
+            ra.addFlashAttribute("success", n == 0 ? "Toute l'équipe était déjà dans cette zone." : n + " personne(s) affectée(s) à la zone.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

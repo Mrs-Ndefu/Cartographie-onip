@@ -5113,3 +5113,8 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
 .stats-page .t-vert     { --kpi1: #052e16; --kpi2: #166534; }
 .stats-page .t-brun     { --kpi1: #431407; --kpi2: #9a3412; }
 .stats-page .t-marine   { --kpi1: #0b2447; --kpi2: #19376d; }
+/* Fiche campagne : zone de chaque membre et de toute une équipe */
+.camp-zone-form .form-select { min-width: 7.5rem; max-width: 12rem; font-size: 0.74rem; padding-top: 0.15rem; padding-bottom: 0.15rem; }
+.camp-zone-equipe { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.8rem; vertical-align: middle; }
+.camp-zone-equipe .form-select { width: auto; min-width: 12rem; font-size: 0.74rem; padding-top: 0.15rem; padding-bottom: 0.15rem; }
+.camp-zone-equipe .btn { font-size: 0.72rem; padding: 0.15rem 0.55rem; white-space: nowrap; }

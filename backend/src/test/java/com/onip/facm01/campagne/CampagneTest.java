@@ -39,6 +39,8 @@ class CampagneTest {
     AgentRepository agentRepository;
     @Autowired
     CampagneMembreRepository membres;
+    @Autowired
+    com.onip.facm01.zone.ZoneRepository zones;
 
     private Agent agent(AgentRole role, Agent superviseur) {
         String login = "camp." + role.name().toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@test.local";
@@ -172,5 +174,55 @@ class CampagneTest {
 
         // L'agent de terrain n'a pas accès au tableau de bord.
         mvc.perform(get("/dashboard/campagnes").with(user("agent@test.local").roles("AGENT"))).andExpect(status().isForbidden());
+    }
+
+    // Zone de l'équipe choisie depuis la fiche campagne, parmi les zones de la campagne.
+    @Test
+    void teamZonesAreChosenAmongCampaignZones() throws Exception {
+        String u = UUID.randomUUID().toString().substring(0, 4);
+        String v = u.substring(0, 3);
+        var z1 = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "A1-" + v, "Kinshasa", "Kinshasa", List.of("Gombe"), List.of("Q1", "Q2")));
+        var z2 = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "A2-" + v, "Kinshasa", "Kinshasa", List.of("Lemba")));
+        var dehors = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "AX-" + v, "Kinshasa", "Kinshasa", List.of("Masina")));
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        sup.setSupervisedZones(List.of(dehors));
+        agentRepository.save(sup);
+        Agent chef = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent terrain = agent(AgentRole.AGENT, chef);
+        terrain.setZone(z2);
+        terrain.setAssignedTerritory(List.of("LEMBA"), List.of());
+        agentRepository.save(terrain);
+        Agent horsEquipe = agent(AgentRole.AGENT, null);
+        Campagne c = service.creer(new CampagneService.Formulaire("Zones " + u, null, LocalDate.now(), LocalDate.now().plusDays(30),
+                BigDecimal.ZERO, List.of(z1.getId(), z2.getId())), "test");
+        service.ajouterMembres(c.getId(), List.of(sup.getId()), true, "test");
+
+        // Toute l'équipe dans la zone 1 : le superviseur garde sa zone hors campagne, le territoire repart sur toute la zone.
+        assertThat(service.affecterZoneEquipe(c.getId(), sup.getId(), z1.getId())).isEqualTo(3);
+        Agent s2 = agentRepository.findById(sup.getId()).orElseThrow();
+        assertThat(s2.supervisesZone(z1.getId()) && s2.supervisesZone(dehors.getId())).isTrue();
+        Agent c2 = agentRepository.findById(chef.getId()).orElseThrow();
+        assertThat(c2.getZone().getId()).isEqualTo(z1.getId());
+        Agent t2 = agentRepository.findById(terrain.getId()).orElseThrow();
+        assertThat(t2.getZone().getId()).isEqualTo(z1.getId());
+        assertThat(t2.getAssignedCommunes()).isEmpty();
+        assertThat(service.affecterZoneEquipe(c.getId(), sup.getId(), z1.getId())).isZero();
+
+        // Une personne seule, par la fiche (administrateur).
+        String base = "/dashboard/campagnes/" + c.getId();
+        mvc.perform(post(base + "/membres/" + terrain.getId() + "/zone").param("zoneId", z2.getId().toString())
+                .with(csrf()).with(user("admin@test.local").roles("ADMIN"))).andExpect(status().is3xxRedirection());
+        assertThat(agentRepository.findById(terrain.getId()).orElseThrow().getZone().getId()).isEqualTo(z2.getId());
+
+        // Refusés : zone hors campagne, personne hors équipe, superviseur (lecture seule sur la fiche).
+        assertThatThrownBy(() -> service.affecterZone(c.getId(), terrain.getId(), dehors.getId())).hasMessageContaining("pas une zone de la campagne");
+        assertThatThrownBy(() -> service.affecterZone(c.getId(), horsEquipe.getId(), z1.getId())).hasMessageContaining("ne fait pas partie");
+        mvc.perform(post(base + "/equipes/zone").param("superviseurId", sup.getId().toString()).param("zoneId", z2.getId().toString())
+                .with(csrf()).with(user(sup.getUsername()).roles("SUPERVISEUR"))).andExpect(status().isForbidden());
+
+        // La fiche montre le choix de zone à l'administrateur.
+        String html = mvc.perform(get(base).with(user("admin@test.local").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("/equipes/zone", "/membres/" + terrain.getId() + "/zone", "A1-" + v);
     }
 }

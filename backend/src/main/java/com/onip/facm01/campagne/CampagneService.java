@@ -371,6 +371,127 @@ public class CampagneService {
         membres.findByCampagne_IdAndAgent_Id(id, agentId).ifPresent(membres::delete);
     }
 
+    /** Chef d'équipe d'un agent (null si l'agent n'est pas rattaché à un chef). */
+    static Agent chefDe(Agent a) {
+        return a.getRole() == AgentRole.AGENT && a.getSuperviseur() != null
+                && a.getSuperviseur().getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
+    }
+
+    /** Superviseur de l'équipe d'une personne : lui-même, celui du chef, ou null s'il n'y en a pas. */
+    static Agent superviseurDe(Agent a) {
+        Agent chef = chefDe(a);
+        Agent sup = a.getRole() == AgentRole.SUPERVISEUR ? a
+                : a.getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur()
+                : chef != null ? chef.getSuperviseur() : a.getSuperviseur();
+        return sup != null && sup.getRole() == AgentRole.SUPERVISEUR ? sup : null;
+    }
+
+    // ---------------------------------------------------------------- zones de l'équipe
+
+    /**
+     * Zone d'une personne de l'équipe, choisie parmi les zones de la campagne (administrateurs) :
+     * - superviseur : zone encadrée (ses zones hors de cette campagne sont gardées) ;
+     * - chef d'équipe : zone de travail (idem), ses communes / quartiers confiés sont remis à « toute la zone » ;
+     * - agent : sa zone, communes / quartiers remis à « toute la zone ».
+     * Une personne déjà dans cette zone n'est pas touchée. Renvoie true si quelque chose a changé.
+     */
+    @Transactional
+    public boolean affecterZone(UUID id, UUID agentId, UUID zoneId) {
+        Campagne c = get(id);
+        Zone z = zoneDeLaCampagne(c, zoneId);
+        CampagneMembre m = membres.findByCampagne_IdAndAgent_Id(id, agentId)
+                .orElseThrow(() -> new IllegalArgumentException("Cette personne ne fait pas partie de l'équipe de la campagne."));
+        return appliquerZone(c, m.getAgent(), z);
+    }
+
+    /**
+     * Même zone pour toute une équipe de la campagne : le superviseur (s'il est membre), ses chefs
+     * d'équipe et leurs agents. superviseurId null = les membres sans superviseur. Renvoie le nombre
+     * de personnes dont la zone a changé.
+     */
+    @Transactional
+    public int affecterZoneEquipe(UUID id, UUID superviseurId, UUID zoneId) {
+        Campagne c = get(id);
+        Zone z = zoneDeLaCampagne(c, zoneId);
+        int n = 0;
+        for (CampagneMembre m : membres.findByCampagne_Id(id)) {
+            Agent sup = superviseurDe(m.getAgent());
+            UUID supId = sup == null ? null : sup.getId();
+            if (java.util.Objects.equals(supId, superviseurId) && appliquerZone(c, m.getAgent(), z)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Zone affichée pour une personne de l'équipe : libellé, et zone de la campagne actuelle (pour le choix). */
+    public record ZoneMembre(String libelle, UUID zoneCampagne, boolean horsCampagne) {
+    }
+
+    /** Zones actuelles des membres de l'équipe, par compte. */
+    @Transactional(readOnly = true)
+    public Map<UUID, ZoneMembre> zonesEquipe(Campagne c) {
+        Set<UUID> zonesCampagne = new HashSet<>();
+        c.getZones().forEach(x -> zonesCampagne.add(x.getId()));
+        Map<UUID, ZoneMembre> out = new HashMap<>();
+        for (CampagneMembre m : membres.findByCampagne_Id(c.getId())) {
+            Agent a = m.getAgent();
+            List<Zone> zs = a.getRole() == AgentRole.AGENT
+                    ? (a.getZone() == null ? List.of() : List.of(a.getZone()))
+                    : a.getSupervisedZones();
+            UUID dans = zs.stream().map(Zone::getId).filter(zonesCampagne::contains).findFirst().orElse(null);
+            String libelle = zs.isEmpty() ? null : String.join(", ", zs.stream().map(z -> z.getCode() == null ? z.getName() : z.getCode()).toList());
+            out.put(a.getId(), new ZoneMembre(libelle, dans, !zs.isEmpty() && dans == null));
+        }
+        return out;
+    }
+
+    private Zone zoneDeLaCampagne(Campagne c, UUID zoneId) {
+        if (!c.isOuverte()) {
+            throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer les zones de son équipe.");
+        }
+        if (zoneId == null) {
+            throw new IllegalArgumentException("Choisissez une zone.");
+        }
+        return c.getZones().stream().filter(z -> z.getId().equals(zoneId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Cette zone n'est pas une zone de la campagne."));
+    }
+
+    private boolean appliquerZone(Campagne c, Agent a, Zone z) {
+        Set<UUID> zonesCampagne = new HashSet<>();
+        c.getZones().forEach(x -> zonesCampagne.add(x.getId()));
+        switch (a.getRole()) {
+            case SUPERVISEUR, CHEF_EQUIPE -> {
+                List<Zone> actuelles = a.getSupervisedZones();
+                List<Zone> dansCampagne = actuelles.stream().filter(x -> zonesCampagne.contains(x.getId())).toList();
+                if (dansCampagne.size() == 1 && dansCampagne.get(0).getId().equals(z.getId())
+                        && (a.getRole() == AgentRole.SUPERVISEUR || a.getZone() != null && a.getZone().getId().equals(z.getId()))) {
+                    return false;
+                }
+                List<Zone> nouvelles = new ArrayList<>();
+                nouvelles.add(z);
+                actuelles.stream().filter(x -> !zonesCampagne.contains(x.getId())).forEach(nouvelles::add);
+                a.setSupervisedZones(nouvelles);
+                if (a.getRole() == AgentRole.CHEF_EQUIPE) {
+                    a.setZone(z);
+                    a.setAssignedTerritory(List.of(), List.of());
+                }
+            }
+            case AGENT -> {
+                if (a.getZone() != null && a.getZone().getId().equals(z.getId())) {
+                    return false;
+                }
+                a.setZone(z);
+                a.setAssignedTerritory(List.of(), List.of());
+            }
+            default -> {
+                return false;
+            }
+        }
+        agentRepository.save(a);
+        return true;
+    }
+
     // ---------------------------------------------------------------- chiffres
 
     /** Jours ouvrables (lundi à samedi) entre deux dates incluses. */
@@ -472,14 +593,8 @@ public class CampagneService {
             }
             foyersTotal += f;
             joursAgent += travailles;
-            Agent chef = a.getRole() == AgentRole.AGENT && a.getSuperviseur() != null
-                    && a.getSuperviseur().getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
-            Agent sup = a.getRole() == AgentRole.SUPERVISEUR ? a
-                    : a.getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur()
-                    : chef != null ? chef.getSuperviseur() : a.getSuperviseur();
-            if (sup != null && sup.getRole() != AgentRole.SUPERVISEUR) {
-                sup = null;
-            }
+            Agent chef = chefDe(a);
+            Agent sup = superviseurDe(a);
             lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
                     travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux,
                     sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId()));
