@@ -5,6 +5,8 @@ data class AttendanceEntry(
     val agentId: String,
     val status: String? = null,
     val note: String? = null,
+    // Heure (HH:mm) à laquelle le chef l'a notée, renvoyée par le serveur.
+    val heure: String? = null,
 )
 
 /** Présences d'un jour (date AAAA-MM-JJ) pour les agents du chef d'équipe. */

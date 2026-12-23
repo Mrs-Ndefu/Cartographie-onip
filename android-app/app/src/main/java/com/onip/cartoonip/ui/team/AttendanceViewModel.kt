@@ -34,6 +34,8 @@ data class AttendanceUiState(
     val agents: List<AgentDto> = emptyList(),
     val statuses: Map<String, Presence> = emptyMap(),
     val notes: Map<String, String> = emptyMap(),
+    // Heure à laquelle chaque présence enregistrée a été notée (HH:mm).
+    val heures: Map<String, String> = emptyMap(),
     val loading: Boolean = true,
     val saving: Boolean = false,
     val offline: Boolean = false,
@@ -133,7 +135,7 @@ class AttendanceViewModel : ViewModel() {
     fun setStatus(agentId: String, p: Presence) {
         val s = _state.value
         val notes = if (p == Presence.PRESENT) s.notes - agentId else s.notes
-        _state.value = s.copy(statuses = s.statuses + (agentId to p), notes = notes, dirty = true)
+        _state.value = s.copy(statuses = s.statuses + (agentId to p), notes = notes, heures = s.heures - agentId, dirty = true)
     }
 
     fun setNote(agentId: String, note: String) {
@@ -168,8 +170,9 @@ class AttendanceViewModel : ViewModel() {
         viewModelScope.launch {
             val next = try {
                 AppContainer.flushAttendance()
-                AppContainer.api().team.markAttendance(day)
+                val saved = AppContainer.api().team.markAttendance(day)
                 _state.value.copy(
+                    heures = saved.entries.mapNotNull { e -> e.heure?.let { e.agentId to it } }.toMap(),
                     saving = false, dirty = false, offline = false, pending = false,
                     message = "Présences ${ofDay(s.date)} enregistrées (${day.entries.size} agent(s)).",
                 )
@@ -212,6 +215,7 @@ class AttendanceViewModel : ViewModel() {
             agents = agents,
             statuses = entries.mapNotNull { e -> Presence.of(e.status)?.let { e.agentId to it } }.toMap(),
             notes = entries.mapNotNull { e -> e.note?.let { e.agentId to it } }.toMap(),
+            heures = entries.mapNotNull { e -> e.heure?.let { e.agentId to it } }.toMap(),
             loading = false,
             offline = offline,
             pending = pending,

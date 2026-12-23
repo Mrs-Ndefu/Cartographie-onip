@@ -116,6 +116,7 @@ fun AttendanceContent(snackbar: SnackbarHostState, viewModel: AttendanceViewMode
                         agent = agent,
                         status = state.statuses[agent.id],
                         note = state.notes[agent.id].orEmpty(),
+                        heure = state.heures[agent.id],
                         onStatus = { viewModel.setStatus(agent.id, it) },
                         onNote = { viewModel.setNote(agent.id, it) },
                     )
@@ -195,6 +196,7 @@ private fun AgentPresenceCard(
     agent: AgentDto,
     status: Presence?,
     note: String,
+    heure: String?,
     onStatus: (Presence) -> Unit,
     onNote: (String) -> Unit,
 ) {
@@ -217,6 +219,15 @@ private fun AgentPresenceCard(
                         ),
                     )
                 }
+            }
+            if (status != null && heure != null) {
+                Text(
+                    "${status.label} — noté à $heure",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PresenceColors.getValue(status),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
             if (status == null) {
                 Text("Pas encore noté.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
