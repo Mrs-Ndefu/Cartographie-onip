@@ -40,7 +40,8 @@ public class TeamController {
     }
 
     // Présences d'un jour : une ligne par agent (statut null = pas encore noté).
-    public record AttendanceEntry(UUID agentId, AttendanceStatus status, String note) {
+    // heure : HH:mm (Kinshasa) à laquelle la présence a été notée ; ignorée à l'envoi.
+    public record AttendanceEntry(UUID agentId, AttendanceStatus status, String note, String heure) {
     }
 
     public record AttendanceDay(LocalDate date, List<AttendanceEntry> entries) {
@@ -98,7 +99,9 @@ public class TeamController {
         List<AttendanceEntry> entries = attendanceService.agentsOfChef(chef).stream()
                 .map(a -> {
                     Attendance at = marked.get(a.getId());
-                    return new AttendanceEntry(a.getId(), at == null ? null : at.getStatus(), at == null ? null : at.getNote());
+                    return new AttendanceEntry(a.getId(), at == null ? null : at.getStatus(), at == null ? null : at.getNote(),
+                            at == null ? null : at.getMarkedAt().atZone(com.onip.facm01.dashboard.DashboardService.ZONE)
+                                    .toLocalTime().withSecond(0).withNano(0).toString());
                 })
                 .toList();
         return new AttendanceDay(day, entries);
