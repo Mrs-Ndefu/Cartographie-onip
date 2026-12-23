@@ -32,6 +32,7 @@ public class AgentService {
     private final SiteRepository siteRepository;
     private final AttendanceRepository attendanceRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccountGuard accountGuard;
 
     public AgentService(
             AgentRepository agentRepository,
@@ -39,13 +40,27 @@ public class AgentService {
             HouseholdRepository householdRepository,
             SiteRepository siteRepository,
             AttendanceRepository attendanceRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            AccountGuard accountGuard) {
         this.agentRepository = agentRepository;
         this.staffMemberRepository = staffMemberRepository;
         this.householdRepository = householdRepository;
         this.siteRepository = siteRepository;
         this.attendanceRepository = attendanceRepository;
         this.passwordEncoder = passwordEncoder;
+        this.accountGuard = accountGuard;
+    }
+
+    // Auteur du compte = utilisateur connecté qui fait la création (un par un, depuis le fichier
+    // du personnel, en masse ou hors fichier). Le super admin principal reste anonyme : « Super admin ».
+    private void markCreator(Agent agent) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth.getName() == null) {
+            return;
+        }
+        agentRepository.findByUsername(auth.getName()).ifPresent(c -> agent.setCreatedBy(c.getId(),
+                accountGuard.isPrincipal(c) ? AgentRole.SUPER_ADMIN.label()
+                        : c.getFullName() + " (" + c.getRole().label() + ")"));
     }
 
     // Identifiant = adresse e-mail (cf. Identifiers) ; sans e-mail (fréquent en province), le
@@ -63,6 +78,7 @@ public class AgentService {
                 passwordEncoder.encode(rawPassword), fullName, role);
         agent.setGeneratedPassword(rawPassword);
         agent.setMatricule(matricule);
+        markCreator(agent);
         return agentRepository.save(agent);
     }
 

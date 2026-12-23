@@ -22,6 +22,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,6 +93,13 @@ class ListePersonnelRhTest {
 
         // Supprimer un compte reste réservé à l'administrateur.
         Agent cible = agentRepository.findByUsername("agent." + u + "@test.local").orElseThrow();
+        // L'auteur du compte est enregistré et affiché dans « Gérer les agents ».
+        assertThat(cible.getCreatedById()).isEqualTo(rh.getId());
+        assertThat(cible.getCreatedByLabel()).isEqualTo("RH " + u + " (" + AgentRole.GESTIONNAIRE_RH.label() + ")");
+        mvc.perform(get("/dashboard/agents").param("search", "agent." + u).with(user("admin@test.local").roles("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Créé par")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("RH " + u + " (")));
         mvc.perform(post("/dashboard/agents/" + cible.getId() + "/delete").with(csrf()).with(rhUser))
                 .andExpect(status().isForbidden());
         // Les autres rôles sans droit sur le personnel n'importent rien.

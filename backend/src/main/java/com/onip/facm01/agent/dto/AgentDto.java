@@ -44,6 +44,8 @@ public record AgentDto(
         List<ZoneInfo> zones,
         UUID superviseurId,
         String superviseurName,
+        // Auteur du compte (« NOM (Profil) », « Super admin » pour le principal) ; null si inconnu.
+        String createdByLabel,
         // Jamais rempli par from(Agent) ci-dessous (toujours null) — seule
         // withGeneratedPassword(Agent) le renseigne. Ce DTO est renvoyé par l'API REST (login,
         // /me...) et pour afficher sa PROPRE fiche (profil, topbar) ; un mot de passe en clair
@@ -90,6 +92,7 @@ public record AgentDto(
                 agent.getWorkZones().stream().map(ZoneInfo::from).toList(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getId(),
                 agent.getSuperviseur() == null ? null : agent.getSuperviseur().getFullName(),
+                agent.getCreatedByLabel(),
                 generatedPassword);
     }
 

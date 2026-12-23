@@ -190,6 +190,7 @@
               <th>Statut</th>
               <th>Application</th>
               <th>Créé le</th>
+              <th>Créé par</th>
               <th class="col-actions">Actions</th>
             </tr>
           </thead>
@@ -277,6 +278,7 @@
                 </th:block>
               </td>
               <td class="cell-date" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy')}">-</td>
+              <td th:text="${a.createdByLabel != null ? a.createdByLabel : '—'}">—</td>
               <td class="col-actions">
                 <details class="agent-manage" th:if="${manageableIds.contains(a.id)}">
                   <summary class="btn btn-sm btn-outline-secondary btn-icon" title="Gérer le compte" aria-label="Gérer le compte"><svg class="act-ico" aria-hidden="true"><use href="#si-gear"/></svg></summary>
@@ -346,7 +348,7 @@
               </td>
             </tr>
             <tr th:if="${agents.isEmpty()}">
-              <td colspan="7" class="table-empty"
+              <td colspan="9" class="table-empty"
                   th:text="${search != null and !search.isBlank()} ? 'Aucun compte ne correspond à cette recherche.' : (${actorRole.name() == 'SUPERVISEUR'} ? 'Aucun agent ne vous est encore affecté.' : 'Aucun compte.')">Aucun compte.</td>
             </tr>
           </tbody>
