@@ -986,11 +986,14 @@ document.addEventListener('change', function (e) {
 // Visionneuse des photos de la fiche (page détail d'un foyer, .js-photo-viewer) : clic sur une
 // vignette = photo en grand ; flèches ← → (ou boutons) pour passer à la suivante, Échap ou clic
 // sur le fond pour fermer, « Ouvrir l'original » pour l'afficher seule (zoom du navigateur,
-// enregistrement).
+// enregistrement). ↺ / ↻ (ou touche R) pivotent la photo d'un quart de tour, à l'affichage
+// seulement : le fichier d'origine n'est pas modifié. L'angle est gardé pour chaque photo pendant
+// la visite et s'applique aussi à sa vignette.
 (function () {
   var links = Array.prototype.slice.call(document.querySelectorAll('.js-photo-viewer'));
   if (!links.length) return;
   var index = 0;
+  var angles = links.map(function () { return 0; });
   var overlay = document.createElement('div');
   overlay.className = 'photo-viewer';
   overlay.hidden = true;
@@ -998,6 +1001,8 @@ document.addEventListener('change', function (e) {
     + '<button type="button" class="pv-close" aria-label="Fermer">✕ Fermer</button>'
     + '<button type="button" class="pv-prev" aria-label="Photo précédente">‹</button>'
     + '<button type="button" class="pv-next" aria-label="Photo suivante">›</button>'
+    + '<button type="button" class="pv-rot-left" aria-label="Pivoter vers la gauche" title="Pivoter vers la gauche">↺</button>'
+    + '<button type="button" class="pv-rot-right" aria-label="Pivoter vers la droite" title="Pivoter vers la droite (R)">↻</button>'
     + '<a class="pv-open" target="_blank" rel="noopener">Ouvrir l\'original</a>'
     + '<span class="pv-count"></span>';
   document.body.appendChild(overlay);
@@ -1013,7 +1018,21 @@ document.addEventListener('change', function (e) {
     img.src = links[index].href;
     open.href = links[index].href;
     count.textContent = multiple ? (index + 1) + ' / ' + links.length : '';
+    applyAngle();
     overlay.hidden = false;
+  }
+  function applyAngle() {
+    var a = angles[index];
+    img.style.transform = a ? 'rotate(' + a + 'deg)' : '';
+    img.classList.toggle('pv-quart', a % 180 !== 0);
+    var thumb = links[index].querySelector('img');
+    if (thumb) {
+      thumb.style.transform = a ? 'rotate(' + a + 'deg)' : '';
+    }
+  }
+  function rotate(step) {
+    angles[index] = (angles[index] + step + 360) % 360;
+    applyAngle();
   }
   function close() { overlay.hidden = true; img.removeAttribute('src'); }
 
@@ -1021,6 +1040,8 @@ document.addEventListener('change', function (e) {
     a.addEventListener('click', function (e) { e.preventDefault(); show(i); });
   });
   overlay.querySelector('.pv-close').addEventListener('click', close);
+  overlay.querySelector('.pv-rot-left').addEventListener('click', function (e) { e.stopPropagation(); rotate(-90); });
+  overlay.querySelector('.pv-rot-right').addEventListener('click', function (e) { e.stopPropagation(); rotate(90); });
   overlay.querySelector('.pv-prev').addEventListener('click', function (e) { e.stopPropagation(); show(index - 1); });
   overlay.querySelector('.pv-next').addEventListener('click', function (e) { e.stopPropagation(); show(index + 1); });
   overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
@@ -1029,6 +1050,7 @@ document.addEventListener('change', function (e) {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowLeft' && multiple) show(index - 1);
     else if (e.key === 'ArrowRight' && multiple) show(index + 1);
+    else if (e.key === 'r' || e.key === 'R') rotate(e.shiftKey ? -90 : 90);
   });
 })();
 

@@ -1476,6 +1476,12 @@ h1, h2, h3 {
 .photo-viewer .pv-prev { left: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.3rem; }
 .photo-viewer .pv-next { right: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.3rem; }
 .photo-viewer .pv-open { bottom: 1rem; right: 1rem; }
+.photo-viewer .pv-rot-left { bottom: 1rem; left: 1rem; font-size: 1.2rem; }
+.photo-viewer .pv-rot-right { bottom: 1rem; left: 4rem; font-size: 1.2rem; }
+.photo-viewer img { transition: transform 0.2s ease; }
+/* Photo pivotée d'un quart de tour : largeur et hauteur s'échangent à l'écran. */
+.photo-viewer img.pv-quart { max-width: 86vh; max-height: 92vw; }
+.detail-photo-thumb { transition: transform 0.2s ease; }
 .photo-viewer .pv-count { position: absolute; bottom: 1.2rem; left: 50%; transform: translateX(-50%); color: #fff; font-size: 0.9rem; }
 
 .detail-photo-thumb {
