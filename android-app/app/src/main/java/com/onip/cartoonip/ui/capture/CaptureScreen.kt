@@ -298,14 +298,18 @@ fun CaptureScreen(onNavigate: (String) -> Unit, editId: String? = null, parcelle
                             if (showRue) {
                                 OutlinedTextField(
                                     value = uiState.rue, onValueChange = viewModel::onRueChange,
-                                    label = { Text("Rue/Avenue/Village") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    label = { Text("Rue/Avenue/Village*") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    isError = uiState.showErrors && uiState.rueManquante,
+                                    supportingText = if (uiState.showErrors && uiState.rueManquante) { { Text("Rue obligatoire.", color = MaterialTheme.colorScheme.error) } } else null,
                                     modifier = Modifier.weight(2f),
                                 )
                             }
                             if (showNumero) {
                                 OutlinedTextField(
                                     value = uiState.numero, onValueChange = viewModel::onNumeroChange,
-                                    label = { Text("N°") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    label = { Text("N°*") }, singleLine = true, keyboardOptions = fieldKeyboardOptions,
+                                    isError = uiState.showErrors && uiState.numeroManquant,
+                                    supportingText = if (uiState.showErrors && uiState.numeroManquant) { { Text("N° obligatoire.", color = MaterialTheme.colorScheme.error) } } else null,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
