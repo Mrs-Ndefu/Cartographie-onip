@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -99,29 +100,27 @@ class ListePersonnelRhTest {
     }
 
     @Test
-    void hrCreatesFieldAccountOutsideStaffFile() throws Exception {
+    void onlyPrincipalCreatesAccountOutsideStaffFile() throws Exception {
         String u = UUID.randomUUID().toString().substring(0, 6);
         Agent rh = agentRepository.save(new Agent(UUID.randomUUID(), "rh2." + u + "@test.local", "x", "RH " + u, AgentRole.GESTIONNAIRE_RH));
         var rhUser = user(rh.getUsername()).roles("GESTIONNAIRE_RH");
 
-        // Personne absente de la liste : le RH crée quand même son compte de terrain.
+        // Le RH ne crée pas de compte hors du fichier du personnel, et ne voit pas le formulaire.
         mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "Recrue " + u)
                         .param("username", "recrue." + u + "@test.local").param("role", "AGENT")
                         .with(csrf()).with(rhUser))
-                .andExpect(redirectedUrl("/dashboard/personnel/import"))
-                .andExpect(flash().attribute("success", org.hamcrest.Matchers.containsString("hors fichier")));
-        assertThat(agentRepository.existsByUsernameIgnoreCase("recrue." + u + "@test.local")).isTrue();
+                .andExpect(status().isForbidden());
+        assertThat(agentRepository.existsByUsernameIgnoreCase("recrue." + u + "@test.local")).isFalse();
+        String page = mvc.perform(get("/dashboard/personnel/import").with(rhUser))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(page).doesNotContain("/dashboard/agents/hors-fichier");
 
-        // Jamais un compte réservé à l'administrateur.
-        mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "Pirate " + u)
-                        .param("username", "pirate2." + u + "@test.local").param("role", "ADMIN")
-                        .with(csrf()).with(rhUser))
-                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("réservé à l'administrateur")));
-        assertThat(agentRepository.existsByUsernameIgnoreCase("pirate2." + u + "@test.local")).isFalse();
-
-        // Un autre super admin (non principal) ou un superviseur : refusé.
+        // Ni la Direction générale, ni un administrateur.
         mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "X " + u).param("role", "AGENT")
                         .with(csrf()).with(user("dg@test.local").roles("DIRECTION_GENERALE")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/agents/hors-fichier").param("fullName", "Y " + u).param("role", "AGENT")
+                        .with(csrf()).with(user("adm." + u + "@test.local").roles("ADMIN")))
                 .andExpect(status().isForbidden());
     }
 }

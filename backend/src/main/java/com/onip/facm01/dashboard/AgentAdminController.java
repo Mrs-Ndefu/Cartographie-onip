@@ -200,11 +200,11 @@ public class AgentAdminController {
                 throw new IllegalArgumentException("Le mot de passe doit contenir au moins 5 caractères");
             }
             Agent actor = actor(authentication);
-            // "Hors fichier du personnel" : le super admin principal et le gestionnaire RH peuvent
+            // "Hors fichier du personnel" : seul le super admin principal peut
             // créer un compte pour une personne absente du fichier Excel importé (renfort, nouvelle
             // recrue pas encore dans le fichier...). Les autres restent limités au personnel importé.
             if (horsFichier && !accountGuard.canCreateOutsideStaffFile(actor)) {
-                throw new IllegalArgumentException("Seuls le super admin principal et le gestionnaire RH peuvent créer un compte hors du fichier du personnel.");
+                throw new IllegalArgumentException("Seul le super admin principal peut créer un compte hors du fichier du personnel.");
             }
             Agent created = horsFichier
                     ? agentService.createAgent(username, password, fullName, role)

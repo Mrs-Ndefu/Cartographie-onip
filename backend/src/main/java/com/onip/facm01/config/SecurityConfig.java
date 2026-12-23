@@ -221,9 +221,10 @@ public class SecurityConfig {
                         // au SUPERVISEUR, qui ne doit pouvoir que désactiver ses agents, pas les supprimer).
                         // Liste du personnel autorisé et création de tous ses comptes : aussi le
                         // Gestionnaire RH, limité aux comptes de terrain (cf. AgentRole.rolesCreablesDepuisLaListe).
-                        // Compte hors fichier : RH et super admin principal (cf. AccountGuard).
-                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/import-staff", "/dashboard/agents/create-all",
-                                "/dashboard/agents/hors-fichier")
+                        // Compte hors fichier : super admin principal seul (cf. AccountGuard).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/hors-fichier")
+                        .hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/import-staff", "/dashboard/agents/create-all")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/delete")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")

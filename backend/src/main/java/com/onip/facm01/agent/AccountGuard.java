@@ -32,11 +32,11 @@ public class AccountGuard {
 
     /**
      * Créer un compte pour une personne absente du fichier du personnel importé (case « hors du
-     * fichier ») : super admin principal et gestionnaire RH (nouvelle recrue, renfort pas encore
-     * dans le fichier). Tous les autres, autres super admins compris, restent limités au fichier.
+     * fichier ») : super admin principal seul (nouvelle recrue, renfort pas encore dans le fichier).
+     * Tous les autres, autres super admins et gestionnaire RH compris, restent limités au fichier.
      */
     public boolean canCreateOutsideStaffFile(Agent actor) {
-        return isPrincipal(actor) || (actor != null && actor.getRole() == AgentRole.GESTIONNAIRE_RH);
+        return isPrincipal(actor);
     }
 
     /** E-mail (normalisé) du super admin principal, "" s'il n'est pas désigné. */
