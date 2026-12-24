@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${c.nom} + ' — SIRH Adressage'">Campagne — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+  <script defer th:src="@{/js/ui.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1 th:text="${c.nom}">Campagne</h1>
+    <nav class="topbar-nav">
+      <a th:href="@{/dashboard/campagnes}" class="link-btn">← Campagnes</a>
+      <a th:if="${peutGerer and c.ouverte}" th:href="@{/dashboard/campagnes/{id}/edit(id=${c.id})}" class="btn btn-sm btn-outline-primary">Modifier</a>
+      <form th:if="${peutGerer and c.statut.name() == 'PREPARATION'}" th:action="@{/dashboard/campagnes/{id}/demarrer(id=${c.id})}" method="post" style="display:inline">
+        <button type="submit" class="btn btn-sm btn-success">Démarrer la campagne</button>
+      </form>
+      <form th:if="${peutGerer and c.statut.name() == 'EN_COURS'}" th:action="@{/dashboard/campagnes/{id}/cloturer(id=${c.id})}" method="post" style="display:inline"
+            onsubmit="return confirm('Clôturer cette campagne ? Ses chiffres seront figés et son équipe ne pourra plus changer.');">
+        <button type="submit" class="btn btn-sm btn-outline-danger">Clôturer</button>
+      </form>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+
+  <main class="acc-main" th:with="r=${t.resume()}">
+    <section class="camp-hero" th:classappend="'is-' + ${#strings.toLowerCase(c.statut.name())}">
+      <div class="camp-hero-main">
+        <div class="camp-card-top">
+          <span class="camp-badge" th:classappend="${c.statut.css()}" th:text="${c.statut.label()}">En cours</span>
+          <span class="camp-dates">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+            <span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
+          </span>
+          <span th:if="${c.budget != null}" class="camp-dates" th:text="'Budget ' + ${#numbers.formatDecimal(c.budget, 0, 'WHITESPACE', 0, 'POINT')} + ' FC'">budget</span>
+        </div>
+        <h2 th:text="${c.nom}">Nom</h2>
+        <p th:if="${c.description != null}" class="camp-hero-desc" th:text="${c.description}">description</p>
+        <p th:if="${c.clotureeAt != null}" class="camp-hero-desc" th:text="'Clôturée par ' + ${c.clotureePar}">clôture</p>
+        <ul class="camp-chips" th:unless="${c.zones.isEmpty()}">
+          <li th:each="z : ${c.zones}" th:title="${z.label}">
+            <b th:if="${z.code != null}" th:text="${z.code}">01-0001</b><span th:text="${#strings.listJoin(z.communes, ', ')}">GOMBE</span></li>
+        </ul>
+      </div>
+      <div class="camp-ring camp-ring-lg" th:style="'--p:' + ${r.progression()}" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : '')">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle class="camp-ring-track" cx="40" cy="40" r="34" pathLength="100"/>
+          <circle class="camp-ring-value" cx="40" cy="40" r="34" pathLength="100"/>
+        </svg>
+        <span class="camp-ring-label"><strong th:text="${r.progression()} + ' %'">0 %</strong><small th:text="${#numbers.formatInteger(r.foyers(), 1, 'WHITESPACE')} + ' / ' + ${#numbers.formatInteger(r.objectifTotal(), 1, 'WHITESPACE')}">foyers</small></span>
+      </div>
+    </section>
+
+    <section class="acc-kpis">
+      <div class="acc-kpi acc-kpi-wide">
+        <span class="acc-kpi-label">Foyers enregistrés</span>
+        <span class="acc-kpi-value"><span th:text="${r.foyers()}">0</span>
+          <small>/ <span th:text="${r.objectifTotal()}">0</span> attendus</small></span>
+        <div class="acc-bar"><div class="acc-bar-fill" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')"
+             th:style="'width:' + ${r.progression()} + '%'"></div></div>
+        <span class="acc-kpi-sub" th:text="${r.agentsTerrain()} + ' agent(s) × 30 foyers × ' + (${r.joursPrevus() != null} ? ${r.joursPrevus()} + ' jours prévus' : ${r.jourCourant()} + ' jours écoulés') + ' — ' + ${r.progression()} + ' %'">-</span>
+      </div>
+      <div class="acc-kpi">
+        <span class="acc-kpi-label">Avancement</span>
+        <span class="acc-kpi-value">Jour <span th:text="${r.jourCourant()}">0</span><small th:if="${r.joursPrevus() != null}" th:text="' / ' + ${r.joursPrevus()}"></small></span>
+        <span class="acc-kpi-sub">jours ouvrables (lundi à samedi)</span>
+      </div>
+      <div class="acc-kpi">
+        <span class="acc-kpi-label">Rendement moyen</span>
+        <span class="acc-kpi-value" th:if="${r.rendement() != null}" th:classappend="${r.rendement() >= 30} ? 'is-ok' : 'is-low'">
+          <span th:text="${r.rendement()}">0</span><small> / 30</small></span>
+        <span class="acc-kpi-value is-none" th:unless="${r.rendement() != null}">—</span>
+        <span class="acc-kpi-sub">foyers par jour travaillé</span>
+      </div>
+      <div class="acc-kpi">
+        <span class="acc-kpi-label">Taux de présence</span>
+        <span class="acc-kpi-value" th:text="${t.tauxPresence() != null} ? ${t.tauxPresence()} + ' %' : '—'">—</span>
+        <span class="acc-kpi-sub">hors absences justifiées</span>
+      </div>
+      <div class="acc-kpi">
+        <span class="acc-kpi-label">Équipe</span>
+        <span class="acc-kpi-value" th:text="${r.membres()}">0</span>
+        <span class="acc-kpi-sub" th:text="${r.agentsTerrain()} + ' agent(s) de terrain'">-</span>
+      </div>
+      <div class="acc-kpi">
+        <span class="acc-kpi-label">Quartiers couverts</span>
+        <span class="acc-kpi-value"><span th:text="${t.quartiersCouverts()}">0</span><small th:if="${t.quartiersPrevus() > 0}" th:text="' / ' + ${t.quartiersPrevus()}"></small></span>
+        <span class="acc-kpi-sub" th:text="${c.zones.size()} + ' zone(s)'">-</span>
+      </div>
+    </section>
+
+    <section class="acc-card mt-3" id="equipe">
+      <h2>Équipe et rendement</h2>
+      <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
+      <div class="table-scroll">
+        <table class="households-table camp-table">
+          <thead><tr><th>Nom</th><th>Rôle</th><th>Encadré par</th><th>Zone</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
+            <th class="num">Moyenne / jour</th><th class="num">Jours ≥ 30</th><th class="num">Présence</th><th th:if="${contrats != null}">Contrat</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
+          <tbody>
+            <tr th:if="${t.lignes().isEmpty()}"><td colspan="10" class="text-muted">Aucun membre pour le moment.</td></tr>
+            <th:block th:each="g : ${t.groupes()}">
+            <tr class="camp-groupe">
+              <td colspan="11">
+                <span class="camp-groupe-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg></span>
+                <strong th:text="${g.superviseurNom() != null} ? 'Équipe de ' + ${g.superviseurNom()} : 'Sans superviseur'">Équipe</strong>
+                <span class="camp-groupe-tag" th:if="${g.superviseurNom() != null and !g.superviseurMembre()}">superviseur hors campagne</span>
+                <span class="camp-groupe-nums">
+                  <span th:text="${g.chefs()} + ' chef(s) d’équipe'">0</span> ·
+                  <span th:text="${g.agents()} + ' agent(s)'">0</span> ·
+                  <span th:text="${g.foyers()} + ' foyer(s)'">0</span>
+                  <th:block th:if="${g.moyenne() != null}"> · moyenne <b th:classappend="${g.moyenne() >= 30} ? 'camp-ok' : 'camp-low'" th:text="${g.moyenne()}">0</b>/jour</th:block>
+                </span>
+                <!-- Même zone pour toute l'équipe (superviseur, chefs d'équipe et agents), parmi les zones de la campagne. -->
+                <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-equipe"
+                      th:action="@{/dashboard/campagnes/{id}/equipes/zone(id=${c.id})}" method="post"
+                      onsubmit="return confirm('Affecter toute cette équipe à cette zone ? Les communes et quartiers confiés aux chefs d’équipe et aux agents repartent sur toute la zone.');">
+                  <input type="hidden" name="superviseurId" th:if="${g.superviseurId() != null}" th:value="${g.superviseurId()}">
+                  <select name="zoneId" class="form-select form-select-sm" required aria-label="Zone pour toute l'équipe">
+                    <option value="" selected disabled>Zone pour toute l’équipe…</option>
+                    <option th:each="z : ${c.zones}" th:value="${z.id}" th:text="${z.label}">Zone</option>
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Affecter l’équipe</button>
+                </form>
+              </td>
+            </tr>
+            <tr th:each="l : ${g.lignes()}" th:class="'camp-role-' + ${#strings.toLowerCase(l.agent().role.name())}">
+              <td><a th:href="@{/dashboard/presences/{id}(id=${l.agent().id})}" th:text="${l.agent().fullName}" th:if="${l.agent().role.name() == 'AGENT'}">Nom</a>
+                  <span th:unless="${l.agent().role.name() == 'AGENT'}" th:text="${l.agent().fullName}">Nom</span>
+                  <small class="d-block text-muted" th:text="${l.agent().matricule}">ONIP-0001</small></td>
+              <td><span class="agent-role-badge" th:text="${l.agent().role.label()}">Agent</span></td>
+              <td th:text="${l.encadrant()}">Chef</td>
+              <td th:with="zm=${zonesEquipe.get(l.agent().id)}">
+                <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-form"
+                      th:action="@{/dashboard/campagnes/{id}/membres/{a}/zone(id=${c.id},a=${l.agent().id})}" method="post">
+                  <select name="zoneId" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Zone">
+                    <option value="" th:selected="${zm == null or zm.zoneCampagne() == null}" disabled>— Choisir —</option>
+                    <option th:each="z : ${c.zones}" th:value="${z.id}" th:text="${z.code != null ? z.code : z.name}"
+                            th:selected="${zm != null and z.id == zm.zoneCampagne()}">Zone</option>
+                  </select>
+                </form>
+                <span th:unless="${peutGerer and c.ouverte and !c.zones.isEmpty()}"
+                      th:text="${zm != null and zm.libelle() != null} ? ${zm.libelle()} : '—'">—</span>
+                <small th:if="${zm != null and zm.horsCampagne()}" class="d-block camp-low" th:text="'Hors campagne : ' + ${zm.libelle()}">Hors campagne</small>
+              </td>
+              <td class="num" th:text="${l.foyers()}">0</td>
+              <td class="num" th:text="${l.joursTravailles()}">0</td>
+              <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.moyenne() >= 30} ? 'camp-ok' : 'camp-low'" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
+              <td class="num" th:text="${l.joursObjectif()}">0</td>
+              <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
+              <td th:if="${contrats != null}" th:with="sc=${contrats.get(l.agent().id)}">
+                <span th:if="${sc != null and #strings.startsWith(sc, 'OK ')}" class="camp-ok" th:text="${#strings.substring(sc, 3)}">CTR</span>
+                <span th:if="${sc != null and !#strings.startsWith(sc, 'OK ')}" class="camp-low" th:text="${sc}">Sans contrat</span></td>
+              <td th:if="${peutGerer and c.ouverte}">
+                <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
+                      onsubmit="return confirm('Retirer cette personne de l’équipe de la campagne ?');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de l’équipe" aria-label="Retirer de l’équipe"><svg class="act-ico" aria-hidden="true"><use href="#si-user-minus"/></svg></button>
+                </form>
+              </td>
+            </tr>
+            </th:block>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="acc-card mt-3 grille-card" id="grille" th:if="${grille != null}">
+      <div class="camp-head">
+        <h2 class="mb-0">Grille de rémunération</h2>
+        <span class="camp-badge camp-prep" th:text="${grille.size()} + ' catégorie(s)'">0</span>
+      </div>
+      <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
+        Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.</p>
+      <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>
+      <div class="table-responsive" th:unless="${grille.isEmpty()}">
+        <table class="households-table grille-table">
+          <thead><tr><th>Catégorie</th><th>Mode</th><th class="num">Montant</th><th class="num">Contrats</th>
+            <th>Mis à jour</th><th th:if="${peutGererGrille}" class="col-actions">Actions</th></tr></thead>
+          <tbody>
+            <tr th:each="l : ${grille}" th:with="b=${l.bareme()}">
+              <td><strong th:text="${b.fonction}">Agent recenseur</strong></td>
+              <td><span class="grille-mode" th:classappend="'m-' + ${b.mode.name().toLowerCase()}" th:text="${b.mode.label()}">mode</span></td>
+              <td class="num"><strong th:text="${b.lisible}">500 CDF</strong></td>
+              <td class="num" th:text="${l.contrats()}">0</td>
+              <td><small th:text="${#temporals.format(b.majLe, 'dd/MM/yyyy HH:mm')} + (${b.majPar != null} ? ' · ' + ${b.majPar} : '')">date</small></td>
+              <td th:if="${peutGererGrille}" class="col-actions">
+                <details class="grille-edit">
+                  <summary class="btn btn-sm btn-outline-primary btn-icon" title="Modifier le montant" aria-label="Modifier le montant">
+                    <svg class="act-ico" aria-hidden="true"><use href="#si-pencil"/></svg></summary>
+                  <form class="grille-form" method="post" th:action="@{/dashboard/campagnes/{id}/grille/{rid}(id=${c.id},rid=${b.id})}">
+                    <input name="fonction" class="form-control form-control-sm" maxlength="120" required th:value="${b.fonction}">
+                    <select name="mode" class="form-select form-select-sm">
+                      <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()}" th:selected="${b.mode == m}">m</option></select>
+                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required th:value="${b.montant.stripTrailingZeros().toPlainString()}">
+                    <select name="devise" class="form-select form-select-sm">
+                      <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${b.devise == dv}">CDF</option></select>
+                    <button class="btn btn-sm btn-primary">Enregistrer</button>
+                  </form>
+                </details>
+                <form method="post" class="d-inline" th:action="@{/dashboard/campagnes/{id}/grille/{rid}/supprimer(id=${c.id},rid=${b.id})}"
+                      onsubmit="return confirm('Retirer cette catégorie de la grille ? Les contrats déjà enregistrés gardent leur montant.')">
+                  <button class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de la grille" aria-label="Retirer de la grille">
+                    <svg class="act-ico" aria-hidden="true"><use href="#si-trash"/></svg></button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <form th:if="${peutGererGrille}" class="grille-form grille-add" method="post" th:action="@{/dashboard/campagnes/{id}/grille(id=${c.id})}">
+        <span class="grille-add-title">Ajouter une catégorie</span>
+        <input name="fonction" class="form-control form-control-sm" maxlength="120" required placeholder="Catégorie (ex. Agent recenseur)" list="grille-fonctions">
+        <datalist id="grille-fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
+        <select name="mode" class="form-select form-select-sm">
+          <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'">m</option></select>
+        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required placeholder="Montant">
+        <select name="devise" class="form-select form-select-sm">
+          <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}">CDF</option></select>
+        <button class="btn btn-sm btn-primary">Ajouter</button>
+      </form>
+    </section>
+
+    <section class="acc-card mt-3" th:if="${candidats != null}">
+      <h2>Ajouter à l'équipe</h2>
+      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs déjà affectés aux zones de la campagne et qui ne sont pas dans une autre campagne en cours ou en préparation. Pour en ajouter un autre, changez d'abord sa zone dans le Registre des agents.</p>
+      <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible dans les zones de la campagne.</p>
+      <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post">
+        <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…" onkeydown="if(event.key==='Enter'){event.preventDefault();}"
+               oninput="var q=this.value.toLowerCase();this.form.querySelectorAll('.camp-check').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)<0?'none':''});">
+        <div class="camp-zone-list camp-candidates">
+          <label th:each="a : ${candidats}" class="camp-check">
+            <input type="checkbox" name="agents" th:value="${a.id}">
+            <span><strong th:text="${a.fullName}">Nom</strong>
+              <span class="agent-role-badge" th:text="${a.role.label()}">Agent</span>
+              <small th:text="(${a.matricule} ?: '') + (${a.zone != null} ? ' · Zone ' + ${a.zone.code} : ' · sans zone') + (${a.superviseur != null} ? ' · ' + ${a.superviseur.fullName} : '')">détails</small></span>
+          </label>
+        </div>
+        <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true" checked>
+          <span>Ajouter aussi leurs équipes (membres affectés aux zones de la campagne) : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur</span></label>
+        <button type="submit" class="btn btn-primary mt-2">Ajouter à l'équipe</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

@@ -53,6 +53,20 @@ public class TeamScope {
         return !isLimited(actor) || (!household.archived() && inTeam(actor, household.agentId()));
     }
 
+    /**
+     * Enregistrer la rotation des photos d'un ménage : administrateurs sur tous les ménages,
+     * superviseur sur les ménages non retirés de son équipe (complets ou non).
+     */
+    public boolean canRotatePhotos(Agent actor, HouseholdDto household) {
+        if (actor == null) {
+            return false;
+        }
+        if (actor.getRole().isAdminTier()) {
+            return true;
+        }
+        return actor.getRole() == AgentRole.SUPERVISEUR && !household.archived() && inTeam(actor, household.agentId());
+    }
+
     public boolean canEdit(Agent actor, SiteDto site) {
         if (actor == null || !actor.getRole().canEditSites()) {
             return false;

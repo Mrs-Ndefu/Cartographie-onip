@@ -121,4 +121,23 @@ class PrincipalSuperAdminTest {
                 .andExpect(status().is4xxClientError());
         assertThat(roleOf(sa2)).isEqualTo(AgentRole.SUPER_ADMIN);
     }
+
+    @Test
+    void principalAccountIsInvisibleToOtherProfiles() throws Exception {
+        save(PRINCIPAL, AgentRole.SUPER_ADMIN);
+        save(OTHER, AgentRole.SUPER_ADMIN);
+        String admin = save("admin.voit@test.local", AgentRole.ADMIN).getUsername();
+        for (String[] v : new String[][]{{OTHER, "SUPER_ADMIN"}, {admin, "ADMIN"}}) {
+            String page = mvc.perform(get("/dashboard/agents").param("search", "principal").with(user(v[0]).roles(v[1])))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(page).doesNotContain(PRINCIPAL);
+            String api = mvc.perform(get("/api/agents").with(user(v[0]).roles(v[1])))
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(api).doesNotContain(PRINCIPAL);
+        }
+        // Le principal, lui, se voit dans le registre.
+        String own = mvc.perform(get("/dashboard/agents").param("search", "principal").with(user(PRINCIPAL).roles("SUPER_ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(own).contains(PRINCIPAL);
+    }
 }

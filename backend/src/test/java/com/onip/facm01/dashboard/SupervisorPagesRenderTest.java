@@ -89,16 +89,20 @@ class SupervisorPagesRenderTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(zones).contains("Kinshasa — Kinshasa", "Haut-Katanga — Lubumbashi", "Zone T2", "2 quartier(s)");
 
-        // Historique de l'ADMIN : page cachée (aucun lien dans le tableau de bord), refusée au superviseur.
+        // Historique de l'ADMIN (Performances des équipes) : refusé au superviseur.
         String admin = mvc.perform(get("/dashboard/historique/superviseurs").with(user("admin@test.local").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(admin).contains("Superviseur Rendu", "Équipe de Zola Chef", "Amani Agent", "Moyen");
         mvc.perform(get("/dashboard/historique/superviseurs").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andExpect(status().isForbidden());
+        // Lien « Performances des équipes » du menu (Rapports) : visible de l'admin, pas du superviseur.
         String dashboard = mvc.perform(get("/dashboard").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(dashboard).doesNotContain("historique/superviseurs");
+        assertThat(dashboard).contains("historique/superviseurs");
+        String supDashboard = mvc.perform(get("/dashboard").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(supDashboard).doesNotContain("historique/superviseurs");
         // Seul accès : le lien « Voir les performances » du profil de l'admin.
         assertThat(mvc.perform(get("/dashboard/profile").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
@@ -114,15 +118,15 @@ class SupervisorPagesRenderTest {
         assertThat(mvc.perform(get("/dashboard/historique/superviseurs").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .contains("Superviseur Rendu", "Amani Agent", "← Statistiques");
+                .contains("Superviseur Rendu", "Amani Agent", "sirh-sidebar", "href=\"/dashboard/stats\"");
         // ... et visible dans son menu (page Statistiques), pas dans celui de l'admin.
         assertThat(mvc.perform(get("/dashboard/stats").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .contains("historique/superviseurs", ">Performances<");
+                .contains("historique/superviseurs", "Performances des équipes");
         assertThat(mvc.perform(get("/dashboard/stats").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .doesNotContain("historique/superviseurs");
+                .contains("historique/superviseurs"); // désormais dans le menu latéral de l'admin aussi
 
         String out = System.getProperty("render.out");
         if (out != null) {

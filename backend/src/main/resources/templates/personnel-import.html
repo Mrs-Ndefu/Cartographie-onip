@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import du personnel — SIRH Adressage</title>
+  <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script async th:src="@{/js/progress.js}"></script>
+  <script defer th:src="@{/js/ui.js}"></script>
+</head>
+<body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+  <header class="topbar">
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
+    <h1>Import du personnel</h1>
+    <nav class="topbar-nav">
+      <a th:href="@{/dashboard/personnel}" class="link-btn">← Personnel</a>
+      <div th:replace="~{fragments/notif-bell :: bell}"></div>
+      <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
+        <img th:if="${currentAgent.photoDataUrl != null}" th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
+        <span th:unless="${currentAgent.photoDataUrl != null}" class="avatar-placeholder-lg"
+              th:text="${#strings.substring(currentAgent.fullName,0,1)}">?</span>
+      </a>
+    </nav>
+  </header>
+  <section class="agents-messages" style="padding:0 1.75rem">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+  <main class="acc-main form-page">
+    <div class="form-head">
+      <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-archive"/></svg></span>
+      <div><h2>Import du personnel</h2><p>Importez le fichier Excel du personnel pour créer ou mettre à jour les dossiers.</p></div>
+    </div>
+    <section class="acc-card" th:if="${erreurs != null}">
+      <h2>Lignes à corriger</h2>
+      <ul class="pers-erreurs"><li th:each="e : ${erreurs}" th:text="${e}">erreur</li></ul>
+    </section>
+    <section class="acc-card mt-3">
+      <h2>Importer le fichier du personnel</h2>
+      <ol class="pers-etapes">
+        <li><a th:href="@{/dashboard/personnel/modele.xlsx}">Téléchargez le modèle Excel</a> (l'onglet « Aide » explique chaque colonne), ou utilisez votre fichier : les colonnes sont reconnues par leur titre (Nom, Postnom, Prénom, Matricule, Téléphone…).</li>
+        <li>Une ligne par personne. Seul le <strong>nom</strong> est obligatoire ; le matricule est obligatoire pour un agent de l'ONIP, et attribué automatiquement à un recruté qui n'en a pas.</li>
+        <li>Si le matricule existe déjà, le dossier est <strong>mis à jour</strong> avec les cellules remplies (une cellule vide n'efface rien). Sans matricule, la personne est reconnue par son nom (entre homonymes : par sa date de naissance ou son téléphone), donc réimporter le même fichier ne crée pas de doublons. Aucun dossier n'est supprimé.</li>
+        <li>S'il y a une erreur, <strong>rien n'est importé</strong> : la liste des lignes à corriger s'affiche ici.</li>
+        <li>Après l'import, chaque dossier est lié au compte de l'application qui lui correspond (même matricule, même e-mail ou même nom).</li>
+      </ol>
+      <form th:action="@{/dashboard/personnel/import}" method="post" enctype="multipart/form-data" class="pers-inline">
+        <input type="file" name="fichier" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="form-control form-control-sm" required>
+        <button class="btn btn-sm btn-primary">Importer</button>
+      </form>
+    </section>
+    <section class="acc-card mt-3" id="comptes">
+      <h2>Comptes de l'application : liste du personnel autorisé</h2>
+      <p class="acc-card-sub" th:text="${staffCount} + ' personne(s) dans la liste actuelle. Seules les personnes de cette liste peuvent recevoir un compte.'">0</p>
+      <ol class="pers-etapes">
+        <li>Fichier Excel simple : colonne A le nom, colonne B l'e-mail (facultatif : sans e-mail, la personne se connecte avec son matricule), colonne C le rôle (obligatoire).</li>
+        <li>Chaque import <strong>remplace</strong> la liste précédente.</li>
+        <li th:text="'Rôles que vous pouvez mettre dans la liste et créer : ' + ${#strings.listJoin(rolesCreables, ', ')} + '.'">Rôles</li>
+        <li>« Créer tous les comptes » crée un compte, avec un mot de passe différent, pour chaque personne de la liste qui n'en a pas encore. Les mots de passe se consultent dans le registre des agents (« Gérer »).</li>
+      </ol>
+      <form th:action="@{/dashboard/agents/import-staff}" method="post" enctype="multipart/form-data" class="pers-inline">
+        <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required>
+        <button class="btn btn-sm btn-outline-primary">Importer la liste (remplace l'actuelle)</button>
+      </form>
+      <form th:if="${staffCount > 0}" th:action="@{/dashboard/agents/create-all}" method="post" class="mt-2"
+            onsubmit="return confirm('Créer un compte pour chaque personne de la liste qui n’en a pas encore ?')">
+        <button class="btn btn-sm btn-primary">Créer tous les comptes</button>
+      </form>
+    </section>
+    <section class="acc-card mt-3" id="hors-fichier" th:unless="${rolesHorsFichier.isEmpty()}">
+      <h2>Créer un compte hors fichier</h2>
+      <p class="acc-card-sub">Pour une personne qui n'est pas dans le fichier du personnel (nouvelle recrue, renfort…).
+        Sans e-mail, la personne se connecte avec son matricule. Le mot de passe est généré : l'administrateur le communique (« Gérer » dans le registre des agents).</p>
+      <form th:action="@{/dashboard/agents/hors-fichier}" method="post" class="pers-inline">
+        <input type="text" name="fullName" class="form-control form-control-sm" placeholder="Nom complet" required maxlength="150">
+        <input type="email" name="username" class="form-control form-control-sm" placeholder="E-mail (facultatif)">
+        <select name="role" class="form-select form-select-sm" required>
+          <option value="" selected disabled>— Rôle —</option>
+          <option th:each="r : ${rolesHorsFichier}" th:value="${r}" th:text="${r.label()}">Rôle</option>
+        </select>
+        <button class="btn btn-sm btn-primary">Créer le compte</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

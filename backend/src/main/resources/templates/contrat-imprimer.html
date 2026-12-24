@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${c.numero} + ' — ' + ${c.dossier.nomComplet}">Contrat</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #111; max-width: 760px; margin: 2rem auto; padding: 0 1.5rem; font-size: 14px; line-height: 1.5; }
+    header { display: flex; align-items: center; gap: 1rem; border-bottom: 2px solid #111; padding-bottom: .8rem; }
+    header img { height: 64px; }
+    h1 { font-size: 20px; text-align: center; margin: 1.5rem 0 .2rem; text-transform: uppercase; }
+    .num { text-align: center; color: #444; margin: 0 0 1.5rem; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { text-align: left; vertical-align: top; padding: .4rem .6rem; border: 1px solid #999; }
+    th { width: 34%; background: #f2f2f2; font-weight: 600; }
+    .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 3rem; }
+    .sign div { border-top: 1px solid #111; padding-top: .4rem; min-height: 90px; }
+    .note { font-size: 12px; color: #555; margin-top: 2rem; }
+    .actions { text-align: right; }
+    @media print { .actions { display: none; } body { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <p class="actions"><button onclick="window.print()">Imprimer</button></p>
+  <header>
+    <img th:src="@{/img/onip-logo.png}" alt="ONIP">
+    <div><strong>Office National d'Identification de la Population</strong><br>Opération d'adressage des foyers</div>
+  </header>
+  <h1 th:text="${c.type.label()}">Contrat</h1>
+  <p class="num" th:text="'N° ' + ${c.numero}">N°</p>
+  <table>
+    <tr><th>Nom complet</th><td th:text="${c.dossier.nomComplet}">-</td></tr>
+    <tr><th>Matricule</th><td th:text="${c.dossier.matricule}">-</td></tr>
+    <tr th:if="${c.dossier.dateNaissance != null}"><th>Date et lieu de naissance</th>
+      <td th:text="${#temporals.format(c.dossier.dateNaissance, 'dd/MM/yyyy')} + (${c.dossier.lieuNaissance != null} ? ' à ' + ${c.dossier.lieuNaissance} : '')">-</td></tr>
+    <tr th:if="${c.dossier.pieceNumero != null}"><th>Pièce d'identité</th><td th:text="(${c.dossier.pieceType} ?: '') + ' ' + ${c.dossier.pieceNumero}">-</td></tr>
+    <tr th:if="${c.dossier.adresse != null}"><th>Adresse</th><td th:text="${c.dossier.adresse}">-</td></tr>
+    <tr th:if="${c.dossier.telephone != null}"><th>Téléphone</th><td th:text="${c.dossier.telephone}">-</td></tr>
+  </table>
+  <table>
+    <tr><th>Campagne</th><td th:text="${c.campagne != null} ? ${c.campagne.nom} : '—'">-</td></tr>
+    <tr><th>Fonction</th><td th:text="${c.fonction}">-</td></tr>
+    <tr th:if="${c.lieuAffectation != null}"><th>Lieu d'affectation</th><td th:text="${c.lieuAffectation}">-</td></tr>
+    <tr><th>Période</th><td th:text="'Du ' + ${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' au ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">-</td></tr>
+    <tr><th>Rémunération</th><td th:text="${c.remuneration} ?: '—'">-</td></tr>
+    <tr th:if="${c.resilieLe != null}"><th>Résiliation</th><td th:text="'Le ' + ${#temporals.format(c.resilieLe, 'dd/MM/yyyy')} + ' — ' + ${c.motifResiliation}">-</td></tr>
+  </table>
+  <p th:if="${c.conditions != null}" style="white-space: pre-line" th:text="${c.conditions}">conditions</p>
+  <div class="sign">
+    <div>L'intéressé(e)<br><small>Lu et approuvé, date et signature</small></div>
+    <div>Pour l'ONIP<br><small>Nom, qualité, date et signature</small></div>
+  </div>
+  <p class="note">Fiche établie depuis le SIRH de l'opération d'adressage. Le texte du contrat (obligations, clauses) reste celui validé par le service juridique de l'ONIP ; la version signée est à joindre au dossier de la personne.</p>
+</body>
+</html>

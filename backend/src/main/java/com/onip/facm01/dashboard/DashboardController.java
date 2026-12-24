@@ -76,7 +76,7 @@ public class DashboardController {
 
     @GetMapping("/")
     public String root() {
-        return "redirect:/dashboard";
+        return "redirect:/dashboard/accueil";
     }
 
     @GetMapping("/login")
@@ -159,6 +159,11 @@ public class DashboardController {
         String[] lieu = resolvePlace(province, ville, commune);
         GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, "", zone, dateFrom, dateTo);
         model.addAttribute("resume", geoStatsService.summary(criteria, scope));
+        // Raccourcis des tuiles (Aujourd'hui / Ce mois-ci / Cette année) vers le tableau filtré.
+        LocalDate jour = LocalDate.now(DashboardService.ZONE);
+        model.addAttribute("jour", jour.toString());
+        model.addAttribute("debutMois", jour.withDayOfMonth(1).toString());
+        model.addAttribute("debutAnnee", jour.withDayOfYear(1).toString());
         model.addAttribute("filtered", zone != null || criteria.province() != null || criteria.commune() != null
                 || dateFrom != null || dateTo != null);
 
@@ -315,8 +320,10 @@ public class DashboardController {
         HouseholdDto household = householdService.get(id);
         model.addAttribute("household", household);
         model.addAttribute("parcelle", householdService.autresFoyersParcelle(household));
-        model.addAttribute("canEdit", teamScope.canEdit(
-                agentRepository.findByUsername(authentication.getName()).orElse(null), household));
+        Agent viewer = agentRepository.findByUsername(authentication.getName()).orElse(null);
+        model.addAttribute("canEdit", teamScope.canEdit(viewer, household));
+        model.addAttribute("canRotatePhotos", teamScope.canRotatePhotos(viewer, household));
+        model.addAttribute("photoRotations", household.photoCount() > 0 ? householdService.photoRotations(id) : List.of());
         model.addAttribute("modifications", householdService.modifications(id));
         return "household-detail";
     }
@@ -410,6 +417,24 @@ public class DashboardController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.getPhotoContentType()))
                 .body(photo.getPhoto());
+    }
+
+    // Rotation d'une photo enregistrée depuis la visionneuse (cf. app.js) : administrateurs, et
+    // superviseur sur les ménages de son équipe (cf. TeamScope.canRotatePhotos).
+    @PostMapping("/dashboard/households/{id}/photo/{position}/rotation")
+    @ResponseBody
+    public ResponseEntity<String> rotateHouseholdPhoto(@PathVariable UUID id, @PathVariable int position,
+                                                       @RequestParam int angle, Authentication authentication) {
+        Agent actor = agentRepository.findByUsername(authentication.getName()).orElse(null);
+        if (!teamScope.canRotatePhotos(actor, householdService.get(id))) {
+            return ResponseEntity.status(403).body("Vous ne pouvez pas modifier les photos de ce ménage.");
+        }
+        try {
+            householdService.rotatePhoto(id, position, angle);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+        return ResponseEntity.noContent().build();
     }
 
     // Ménages retirés (anciennement "archivés") — l'URL garde son nom technique.

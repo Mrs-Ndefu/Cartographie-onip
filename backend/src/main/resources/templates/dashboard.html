@@ -15,21 +15,14 @@
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script async th:src="@{/js/progress.js}"></script>
+  <script defer th:src="@{/js/ui.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>ADRESSAGE DE FOYERS</h1>
     <nav class="topbar-nav">
-      <a th:href="@{/dashboard/archives}" class="link-btn">Archives</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewSupervisorHistory()}"
-         th:href="@{/dashboard/historique}" class="link-btn">Historique</a>
-      <a th:href="@{/dashboard/zones}" class="link-btn">Zones</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
-      <a th:if="${currentAgent != null and currentAgent.role.canAccessAgents()}"
-         th:href="@{/dashboard/agents}" class="link-btn"
-         th:text="${currentAgent.role.isReadOnly()} ? 'Comptes' : 'Gérer les agents'">Gérer les agents</a>
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
       </div>
@@ -43,14 +36,28 @@
     </nav>
   </header>
 
-  <section class="hero-row">
-    <div class="population-hero">
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
-      <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
+  <section class="hero-row hero-pro">
+    <div class="population-hero ph-foyers">
+      <span class="ph-ico" aria-hidden="true"><svg><use href="#si-home"/></svg></span>
+      <div class="ph-body">
+        <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
+        <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
+        <span class="ph-sub">
+          <span class="ph-chip ok" th:text="|${resume.complets} complets|">0 complets</span>
+          <span class="ph-chip warn" th:text="|${resume.incomplets} incomplets|">0 incomplets</span>
+        </span>
+      </div>
     </div>
-    <div class="population-hero">
-      <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.population)}" th:data-target="${resume.population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.population)} + ' personnes'">0</span>
-      <span class="population-hero-label" th:text="${filtered} ? 'Population (selon les filtres)' : 'Population totale'">Population totale</span>
+    <div class="population-hero ph-pop">
+      <span class="ph-ico" aria-hidden="true"><svg><use href="#si-users"/></svg></span>
+      <div class="ph-body">
+        <span class="population-hero-label" th:text="${filtered} ? 'Population (selon les filtres)' : 'Population totale'">Population totale</span>
+        <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.population)}" th:data-target="${resume.population}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.population)} + ' personnes'">0</span>
+        <span class="ph-sub">
+          <span class="ph-chip" th:if="${resume.foyers > 0}" th:text="|≈ ${#numbers.formatDecimal(1.0 * resume.population / resume.foyers, 1, 'WHITESPACE', 1, 'COMMA')} personnes par foyer|">≈ 5,1 personnes par foyer</span>
+          <span class="ph-chip" th:unless="${resume.foyers > 0}">Aucun foyer enregistré</span>
+        </span>
+      </div>
     </div>
   </section>
 
@@ -59,37 +66,32 @@
     <div th:if="${error}" class="alert alert-danger py-2" th:text="${error}">-</div>
   </section>
 
-  <section class="overview-row">
+  <section class="overview-row overview-solo">
     <div class="stat-grid">
-      <div class="stat-card complet">
+      <a class="stat-card stat-link complet" th:href="@{/dashboard(statut='complet')}+'#menages'" title="Voir les foyers complets"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-ok"/></svg></span>
         <span class="stat-value" th:text="${resume.complets}">0</span>
         <span class="stat-label">Complets</span>
-      </div>
-      <div class="stat-card incomplet">
+      </a>
+      <a class="stat-card stat-link incomplet" th:href="@{/dashboard(statut='incomplet')}+'#menages'" title="Voir les foyers incomplets"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span>
         <span class="stat-value" th:text="${resume.incomplets}">0</span>
         <span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Incomplets (mon équipe)' : 'Incomplets'">Incomplets</span>
-      </div>
-      <div class="stat-card archive">
+      </a>
+      <a class="stat-card stat-link archive" th:href="@{/dashboard/archives}" title="Voir les foyers retirés"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-archive"/></svg></span>
         <span class="stat-value" th:text="${resume.retires}">0</span>
         <span class="stat-label">Retirés</span>
-      </div>
-      <div class="stat-card">
+      </a>
+      <a class="stat-card stat-link st-today" th:href="@{/dashboard(dateFrom=${jour},dateTo=${jour})}+'#menages'" title="Voir les foyers enregistrés aujourd'hui"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span>
         <span class="stat-value" th:text="${resume.aujourdHui}">0</span>
         <span class="stat-label">Aujourd'hui</span>
-      </div>
-      <div class="stat-card">
+      </a>
+      <a class="stat-card stat-link st-month" th:href="@{/dashboard(dateFrom=${debutMois},dateTo=${jour})}+'#menages'" title="Voir les foyers de ce mois-ci"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span>
         <span class="stat-value" th:text="${resume.ceMois}">0</span>
         <span class="stat-label">Ce mois-ci</span>
-      </div>
-      <div class="stat-card">
+      </a>
+      <a class="stat-card stat-link st-year" th:href="@{/dashboard(dateFrom=${debutAnnee},dateTo=${jour})}+'#menages'" title="Voir les foyers de cette année"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-chart"/></svg></span>
         <span class="stat-value" th:text="${resume.cetteAnnee}">0</span>
         <span class="stat-label">Cette année</span>
-      </div>
-    </div>
-    <div class="chart-card">
-      <h2 th:text="'Enregistrements mensuels — ' + ${resume.periode}">Enregistrements mensuels</h2>
-      <p th:if="${filtered}" class="geo-card-note">Tous les chiffres de cette ligne suivent les filtres du tableau (lieu, zone, période), sauf le statut.</p>
-      <canvas id="monthly-chart"></canvas>
+      </a>
     </div>
   </section>
 
@@ -297,7 +299,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/chart.js@4/dist/chart.umd.js"></script>
   <script th:inline="javascript">
     /*<![CDATA[*/
     // Compteurs animés (total foyers, population) : partent de 0 et montent jusqu'à la valeur
@@ -332,25 +333,6 @@
         requestAnimationFrame(step);
       });
     })();
-
-    const monthlyRegistrations = /*[[${resume.months}]]*/ [];
-
-    new Chart(document.getElementById('monthly-chart'), {
-      type: 'bar',
-      data: {
-        labels: monthlyRegistrations.map(function (m) { return m.label; }),
-        datasets: [{
-          label: 'Foyers enregistrés',
-          data: monthlyRegistrations.map(function (m) { return m.foyers; }),
-          backgroundColor: '#178a17'
-        }]
-      },
-      options: {
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-      }
-    });
 
     // Carte (cf. /js/map.js) : tous les foyers correspondant aux filtres et les sites de repérage.
     window.CARTO_MAP = {

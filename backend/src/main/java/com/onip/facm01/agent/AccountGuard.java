@@ -32,11 +32,30 @@ public class AccountGuard {
 
     /**
      * Créer un compte pour une personne absente du fichier du personnel importé (case « hors du
-     * fichier ») : super admin principal seul. Tous les autres, autres super admins compris,
-     * restent limités au fichier.
+     * fichier ») : super admin principal seul (nouvelle recrue, renfort pas encore dans le fichier).
+     * Tous les autres, autres super admins et gestionnaire RH compris, restent limités au fichier.
      */
     public boolean canCreateOutsideStaffFile(Agent actor) {
         return isPrincipal(actor);
+    }
+
+    /** E-mail (normalisé) du super admin principal, "" s'il n'est pas désigné. */
+    public String principalUsername() {
+        return principalUsername;
+    }
+
+    /**
+     * Compte invisible pour ce visiteur : le compte du super admin principal n'apparaît que pour
+     * lui-même (listes, recherche, équipes, dossiers, tablettes…). Les autres profils, autres super
+     * admins compris, ne le voient pas.
+     */
+    public boolean hiddenFrom(Agent viewer, Agent target) {
+        return isPrincipal(target) && !isPrincipal(viewer);
+    }
+
+    /** Valeur à passer aux requêtes de recherche : "" = rien à cacher (le visiteur est le principal). */
+    public String hiddenUsernameFor(Agent viewer) {
+        return isPrincipal(viewer) ? "" : principalUsername;
     }
 
     /** Créer un compte de ce rôle, donner ce rôle à quelqu'un, ou gérer un compte qui l'a. */

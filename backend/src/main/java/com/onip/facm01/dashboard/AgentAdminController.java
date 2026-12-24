@@ -96,7 +96,7 @@ public class AgentAdminController {
         Page<Agent> rawPage = switch (actorRole) {
             case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), searchTerm, pageRequest);
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
-            default -> agentService.listAgents(searchTerm, pageRequest);
+            default -> agentService.listAgents(searchTerm, accountGuard.hiddenUsernameFor(actor), pageRequest);
         };
         Page<AgentDto> agentPage = rawPage.map(a -> accountGuard.canManage(actor, a)
                 ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
@@ -123,7 +123,7 @@ public class AgentAdminController {
         List<Agent> visible = switch (actorRole) {
             case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), "", everyone).getContent();
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), "", everyone).getContent();
-            default -> agentService.listAgents("", everyone).getContent();
+            default -> agentService.listAgents("", accountGuard.hiddenUsernameFor(actor), everyone).getContent();
         };
         model.addAttribute("outdatedDevices", visible.stream()
                 .map(a -> new OutdatedDevice(a.getFullName(), a.getMatricule(), a.getRole().label(), mobileAppTracker.usage(a)))
@@ -200,9 +200,9 @@ public class AgentAdminController {
                 throw new IllegalArgumentException("Le mot de passe doit contenir au moins 5 caractères");
             }
             Agent actor = actor(authentication);
-            // "Hors fichier du personnel" : seul le super admin principal peut créer un compte pour
-            // une personne absente du fichier Excel importé (renfort, nouvelle recrue pas encore
-            // dans le fichier...). Tous les autres restent limités au personnel importé.
+            // "Hors fichier du personnel" : seul le super admin principal peut
+            // créer un compte pour une personne absente du fichier Excel importé (renfort, nouvelle
+            // recrue pas encore dans le fichier...). Les autres restent limités au personnel importé.
             if (horsFichier && !accountGuard.canCreateOutsideStaffFile(actor)) {
                 throw new IllegalArgumentException("Seul le super admin principal peut créer un compte hors du fichier du personnel.");
             }
@@ -231,14 +231,56 @@ public class AgentAdminController {
     // la règle générale sur /dashboard/agents/**. Remplace la liste du personnel importée
     // précédemment par celle de ce fichier.
     @PostMapping("/import-staff")
-    public String importStaff(@RequestParam MultipartFile file, RedirectAttributes redirectAttributes) {
+    public String importStaff(@RequestParam MultipartFile file, Authentication authentication, RedirectAttributes redirectAttributes) {
+        AgentRole role = actor(authentication).getRole();
         try {
-            int count = staffImportService.importFrom(file);
+            int count = staffImportService.importFrom(file, role.rolesCreablesDepuisLaListe());
             redirectAttributes.addFlashAttribute("success", count + " personne(s) importée(s) depuis le fichier.");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/dashboard/agents";
+        return retourListe(role);
+    }
+
+    // Compte pour une personne absente du fichier du personnel (nouvelle recrue, renfort…), créé
+    // depuis la page d'import du personnel : gestionnaire RH (et super admin principal), limité
+    // aux rôles qu'il peut créer depuis la liste (comptes de terrain pour le RH). Mot de passe
+    // généré, consultable par l'administrateur dans « Gérer » — comme « Créer tous les comptes ».
+    @PostMapping("/hors-fichier")
+    public String createOutsideStaffFile(
+            @RequestParam(required = false) String username,
+            @RequestParam String fullName,
+            @RequestParam(required = false) AgentRole role,
+            Authentication authentication,
+            RedirectAttributes redirectAttributes) {
+        Agent actor = actor(authentication);
+        try {
+            if (!accountGuard.canCreateOutsideStaffFile(actor)) {
+                throw new IllegalArgumentException("Seuls le super admin principal et le gestionnaire RH peuvent créer un compte hors du fichier du personnel.");
+            }
+            if (fullName == null || fullName.isBlank()) {
+                throw new IllegalArgumentException("Saisissez le nom complet de la personne.");
+            }
+            if (role == null) {
+                throw new IllegalArgumentException("Choisissez le rôle du compte.");
+            }
+            if (!actor.getRole().rolesCreablesDepuisLaListe().contains(role)) {
+                throw new IllegalArgumentException("Le rôle « " + role.label() + " » est réservé à l'administrateur.");
+            }
+            Agent created = agentService.createAgent(username, PasswordGenerator.generate(), fullName.trim(), role);
+            redirectAttributes.addFlashAttribute("success",
+                    "Compte de " + created.getFullName() + " créé hors fichier — matricule " + created.getMatricule()
+                            + (created.getUsername().equals(created.getMatricule()) ? " (connexion par matricule)" : ", e-mail " + created.getUsername())
+                            + ". L'administrateur communique le mot de passe (« Gérer » dans le registre des agents).");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return retourListe(actor.getRole());
+    }
+
+    // Le Gestionnaire RH n'a pas accès au registre des agents : il importe depuis la page d'import du personnel.
+    private static String retourListe(AgentRole role) {
+        return role == AgentRole.GESTIONNAIRE_RH ? "redirect:/dashboard/personnel/import" : "redirect:/dashboard/agents";
     }
 
     // Crée en une seule fois un compte (rôle AGENT par défaut, ou celui suggéré par le fichier
@@ -248,13 +290,17 @@ public class AgentAdminController {
     // "Gérer" (cf. list ci-dessus, AgentDto.withGeneratedPassword) : pas la peine de tous les
     // afficher ici. Réservé à l'ADMIN/SUPER_ADMIN, comme l'import lui-même.
     @PostMapping("/create-all")
-    public String createAll(RedirectAttributes redirectAttributes) {
-        AgentService.BulkCreationResult result = agentService.createAllFromStaffList();
+    public String createAll(Authentication authentication, RedirectAttributes redirectAttributes) {
+        AgentRole role = actor(authentication).getRole();
+        AgentService.BulkCreationResult result = agentService.createAllFromStaffList(role.rolesCreablesDepuisLaListe());
         redirectAttributes.addFlashAttribute("success",
                 result.created() + " compte(s) créé(s)"
                         + (result.skipped() > 0 ? ", " + result.skipped() + " déjà existant(s) ignoré(s)" : "")
-                        + ". Mots de passe consultables dans \"Gérer\" pour chaque compte.");
-        return "redirect:/dashboard/agents";
+                        + (result.reserves() > 0 ? ", " + result.reserves() + " laissé(s) à l'administrateur (rôle réservé)" : "")
+                        + (role == AgentRole.GESTIONNAIRE_RH
+                        ? ". L'administrateur communique les mots de passe (« Gérer » dans le registre des agents)."
+                        : ". Mots de passe consultables dans \"Gérer\" pour chaque compte."));
+        return retourListe(role);
     }
 
     @PostMapping("/{id}/active")
@@ -313,11 +359,8 @@ public class AgentAdminController {
         try {
             Agent target = agentService.getAgent(id);
             if (actor(authentication).getRole().isReadOnly()) {
-                // SUPER_SUPERVISEUR : seulement superviseur, chef d'équipe et agent.
-                AgentRole actorRole = actor(authentication).getRole();
-                if (!target.getRole().roleCanBeChangedBy(actorRole) || !role.roleCanBeChangedBy(actorRole)) {
-                    throw new IllegalArgumentException("Vous ne pouvez changer que le rôle des superviseurs, chefs d'équipe et agents.");
-                }
+                // SUPER_SUPERVISEUR : registre en lecture seule (la route est aussi refusée par SecurityConfig).
+                throw new IllegalArgumentException("Compte en lecture seule : vous ne pouvez pas changer de rôle.");
             } else {
                 requireCanManage(authentication, target);
                 requireCanManage(authentication, role);
@@ -389,7 +432,7 @@ public class AgentAdminController {
             RedirectAttributes redirectAttributes) {
         Agent actor = actor(authentication);
         Agent target = agentService.getAgent(id);
-        if (!canEditTerritory(actor, target)) {
+        if (accountGuard.hiddenFrom(actor, target) || !canEditTerritory(actor, target)) {
             redirectAttributes.addFlashAttribute("error", "Vous ne pouvez pas affecter ce compte.");
             return "redirect:/dashboard/agents";
         }
@@ -480,7 +523,7 @@ public class AgentAdminController {
         }
     }
 
-    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR uniquement.
+    // Zones encadrées par un superviseur : ADMIN / SUPER_ADMIN uniquement.
     @GetMapping("/{id}/zones")
     public String supervisedZonesForm(@PathVariable UUID id, Authentication authentication, Model model,
                                       RedirectAttributes redirectAttributes) {
@@ -532,14 +575,14 @@ public class AgentAdminController {
         return "redirect:/dashboard/agents";
     }
 
-    // ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
+    // ADMIN / SUPER_ADMIN : tout chef d'équipe ou agent ; SUPERVISEUR : son équipe (ses chefs
     // d'équipe et leurs agents). Le CHEF_EQUIPE passe par l'app mobile.
     private static boolean canEditTerritory(Agent actor, Agent target) {
         if (target.getRole() != AgentRole.AGENT && target.getRole() != AgentRole.CHEF_EQUIPE) {
             return false;
         }
         return switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> true;
+            case ADMIN, SUPER_ADMIN -> true;
             case SUPERVISEUR -> AgentService.isInTeamOf(target, actor);
             default -> false;
         };

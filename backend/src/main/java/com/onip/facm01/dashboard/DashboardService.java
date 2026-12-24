@@ -19,6 +19,20 @@ import java.util.stream.Collectors;
 public class DashboardService {
 
     public static final ZoneId ZONE = ZoneId.of("Africa/Kinshasa");
+
+    /**
+     * Jour (heure de Kinshasa) d'une date lue par une requête SQL brute : selon la base et le
+     * pilote, la colonne arrive en Timestamp, OffsetDateTime, Instant ou LocalDateTime.
+     */
+    public static java.time.LocalDate jour(Object v) {
+        if (v instanceof java.sql.Timestamp t) return t.toInstant().atZone(ZONE).toLocalDate();
+        if (v instanceof java.time.OffsetDateTime o) return o.atZoneSameInstant(ZONE).toLocalDate();
+        if (v instanceof java.time.Instant i) return i.atZone(ZONE).toLocalDate();
+        if (v instanceof java.time.ZonedDateTime z) return z.withZoneSameInstant(ZONE).toLocalDate();
+        if (v instanceof java.time.LocalDateTime l) return l.toLocalDate();
+        if (v instanceof java.util.Date d) return d.toInstant().atZone(ZONE).toLocalDate();
+        throw new IllegalArgumentException("Date inattendue : " + v);
+    }
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MM/yyyy");
 
     private final HouseholdRepository householdRepository;

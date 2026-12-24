@@ -32,6 +32,7 @@ public class AgentService {
     private final SiteRepository siteRepository;
     private final AttendanceRepository attendanceRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccountGuard accountGuard;
 
     public AgentService(
             AgentRepository agentRepository,
@@ -39,13 +40,27 @@ public class AgentService {
             HouseholdRepository householdRepository,
             SiteRepository siteRepository,
             AttendanceRepository attendanceRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            AccountGuard accountGuard) {
         this.agentRepository = agentRepository;
         this.staffMemberRepository = staffMemberRepository;
         this.householdRepository = householdRepository;
         this.siteRepository = siteRepository;
         this.attendanceRepository = attendanceRepository;
         this.passwordEncoder = passwordEncoder;
+        this.accountGuard = accountGuard;
+    }
+
+    // Auteur du compte = utilisateur connecté qui fait la création (un par un, depuis le fichier
+    // du personnel, en masse ou hors fichier). Le super admin principal reste anonyme : « Super admin ».
+    private void markCreator(Agent agent) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth.getName() == null) {
+            return;
+        }
+        agentRepository.findByUsername(auth.getName()).ifPresent(c -> agent.setCreatedBy(c.getId(),
+                accountGuard.isPrincipal(c) ? AgentRole.SUPER_ADMIN.label()
+                        : c.getFullName() + " (" + c.getRole().label() + ")"));
     }
 
     // Identifiant = adresse e-mail (cf. Identifiers) ; sans e-mail (fréquent en province), le
@@ -63,6 +78,7 @@ public class AgentService {
                 passwordEncoder.encode(rawPassword), fullName, role);
         agent.setGeneratedPassword(rawPassword);
         agent.setMatricule(matricule);
+        markCreator(agent);
         return agentRepository.save(agent);
     }
 
@@ -74,12 +90,22 @@ public class AgentService {
     // sinon AGENT par défaut. Une ligne déjà pourvue d'un compte (même email) est simplement
     // ignorée, pas remontée en erreur — importer plusieurs fois ne doit jamais faire échouer le
     // reste du lot.
-    public record BulkCreationResult(int created, int skipped) {
+    public record BulkCreationResult(int created, int skipped, int reserves) {
+        public BulkCreationResult(int created, int skipped) {
+            this(created, skipped, 0);
+        }
+
     }
 
     public BulkCreationResult createAllFromStaffList() {
+        return createAllFromStaffList(java.util.EnumSet.allOf(AgentRole.class));
+    }
+
+    /** Variante limitée aux rôles que l'auteur peut créer (cf. AgentRole.rolesCreablesDepuisLaListe) ; les autres lignes sont comptées dans « reserves ». */
+    public BulkCreationResult createAllFromStaffList(java.util.Set<AgentRole> rolesPermis) {
         int created = 0;
         int skipped = 0;
+        int reserves = 0;
         for (StaffMember staff : staffMemberRepository.findAll()) {
             // Personne sans e-mail : déjà pourvue d'un compte si un compte porte son nom.
             boolean exists = staff.getEmail() == null || staff.getEmail().isBlank()
@@ -90,6 +116,10 @@ public class AgentService {
                 continue;
             }
             AgentRole role = staff.getRole() != null ? staff.getRole() : AgentRole.AGENT;
+            if (!rolesPermis.contains(role)) {
+                reserves++;
+                continue;
+            }
             try {
                 createAgent(staff.getEmail(), PasswordGenerator.generate(), staff.getFullName(), role);
                 created++;
@@ -99,7 +129,7 @@ public class AgentService {
                 skipped++;
             }
         }
-        return new BulkCreationResult(created, skipped);
+        return new BulkCreationResult(created, skipped, reserves);
     }
 
     // Variante utilisée par la création d'un compte depuis le tableau de bord/l'API (pas par le
@@ -134,8 +164,10 @@ public class AgentService {
 
     // search vide = pas de filtre (cf. AgentRepository.search) ; la zone de recherche de
     // agents.html passe toujours une chaîne non nulle (possiblement vide).
-    public Page<Agent> listAgents(String search, Pageable pageable) {
-        return agentRepository.search(search, pageable);
+    // hidden : e-mail d'un compte à ne pas montrer (le super admin principal, cf.
+    // AccountGuard.hiddenUsernameFor), "" pour tout montrer.
+    public Page<Agent> listAgents(String search, String hidden, Pageable pageable) {
+        return agentRepository.search(search, hidden == null ? "" : hidden, pageable);
     }
 
     // Comptes affectés directement à un superviseur ou un chef d'équipe donné (un seul niveau) —
@@ -303,7 +335,7 @@ public class AgentService {
     /**
      * Affecte une zone et, dans cette zone, des communes et quartiers (vides = toute la zone) à un
      * CHEF_EQUIPE ou un AGENT :
-     * - ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR : n'importe quelle zone ;
+     * - ADMIN / SUPER_ADMIN : n'importe quelle zone ;
      * - SUPERVISEUR : un membre de son équipe, dans une des zones qu'il encadre ;
      * - CHEF_EQUIPE (depuis l'app) : un de ses agents, dans sa propre zone et parmi les communes /
      *   quartiers qui lui sont confiés.
@@ -321,7 +353,7 @@ public class AgentService {
             throw new IllegalArgumentException("Seuls les chefs d'équipe et les agents reçoivent des quartiers.");
         }
         switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> { }
+            case ADMIN, SUPER_ADMIN -> { }
             case SUPERVISEUR -> {
                 if (!isInTeamOf(target, actor)) {
                     throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");
@@ -365,7 +397,7 @@ public class AgentService {
     /**
      * Zones d'un chef d'équipe (une ou plusieurs ; la première devient sa zone principale) et,
      * dans ces zones, communes / quartiers confiés (vides = toutes ses zones) :
-     * ADMIN / SUPER_ADMIN / SUPER_SUPERVISEUR, ou son superviseur dans les zones qu'il encadre.
+     * ADMIN / SUPER_ADMIN, ou son superviseur dans les zones qu'il encadre.
      */
     @Transactional
     public Agent assignChefZones(UUID targetId, List<Zone> zones, List<String> communes, List<String> quartiers, Agent actor) {
@@ -377,7 +409,7 @@ public class AgentService {
             throw new IllegalArgumentException("Seul un chef d'équipe peut avoir plusieurs zones.");
         }
         switch (actor.getRole()) {
-            case ADMIN, SUPER_ADMIN, SUPER_SUPERVISEUR -> { }
+            case ADMIN, SUPER_ADMIN -> { }
             case SUPERVISEUR -> {
                 if (!isInTeamOf(target, actor)) {
                     throw new IllegalArgumentException("Ce compte ne fait pas partie de votre équipe.");

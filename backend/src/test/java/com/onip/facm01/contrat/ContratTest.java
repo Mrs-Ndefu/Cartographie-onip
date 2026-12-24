@@ -1,0 +1,236 @@
+package com.onip.facm01.contrat;
+
+import com.onip.facm01.agent.Agent;
+import com.onip.facm01.agent.AgentRepository;
+import com.onip.facm01.agent.AgentRole;
+import com.onip.facm01.campagne.Campagne;
+import com.onip.facm01.campagne.CampagneMembreRepository;
+import com.onip.facm01.campagne.CampagneService;
+import com.onip.facm01.personnel.Dossier;
+import com.onip.facm01.personnel.PersonnelService;
+import com.onip.facm01.personnel.StatutPersonnel;
+import com.onip.facm01.personnel.TypePersonnel;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Contrats et affectations : règles (campagne, chevauchement, ordre de mission, rémunération),
+// résiliation et renouvellement, ajout à l'équipe, anomalies, droits d'accès par rôle.
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ContratTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ContratService service;
+    @Autowired
+    PersonnelService personnel;
+    @Autowired
+    CampagneService campagnes;
+    @Autowired
+    CampagneMembreRepository membres;
+    @Autowired
+    AgentRepository agentRepository;
+    @Autowired
+    GrilleService grille;
+
+    private static final LocalDate DEBUT = LocalDate.now().minusDays(5);
+
+    private static String u() {
+        return UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    }
+
+    private Campagne campagne() {
+        return campagnes.creer(new CampagneService.Formulaire("Contrats " + u(), null, DEBUT, DEBUT.plusDays(60),
+                BigDecimal.ZERO, List.of()), "t");
+    }
+
+    private Dossier dossier(TypePersonnel type, Agent compte) {
+        PersonnelService.Formulaire v = PersonnelService.Formulaire.vide();
+        Dossier d = personnel.creer(new PersonnelService.Formulaire(type == TypePersonnel.AGENT_ONIP ? "ONIP-X" + u() : null,
+                "CONTRAT" + u(), null, "Test", "M", null, null, null, null, v.nationalite(), null, null, null, null, null, null,
+                type, "Agent recenseur", null, null, StatutPersonnel.ACTIF, null, null, null, null, null), "t");
+        if (compte != null) {
+            personnel.lier(d.getId(), compte.getId(), "t");
+        }
+        return d;
+    }
+
+    private Agent compte(AgentRole role) {
+        return agentRepository.save(new Agent(UUID.randomUUID(), "ctr." + u().toLowerCase() + "@test.local", "x", "CTR " + u(), role));
+    }
+
+    private static ContratService.Formulaire f(Dossier d, TypeContrat type, Campagne c, LocalDate debut, LocalDate fin,
+                                               ModeRemuneration mode, String montant) {
+        return new ContratService.Formulaire(d.getId(), type, c == null ? null : c.getId(), "Agent recenseur", null, debut, fin,
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, null);
+    }
+
+    @Test
+    void rules() {
+        Campagne c = campagne();
+        Agent compte = compte(AgentRole.AGENT);
+        Dossier recrue = dossier(TypePersonnel.RECRUE_CAMPAGNE, compte);
+        Dossier onip = dossier(TypePersonnel.AGENT_ONIP, null);
+
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.ORDRE_MISSION, c, DEBUT, DEBUT.plusDays(10), null, null), "t"))
+                .hasMessageContaining("réservé aux agents de l'ONIP");
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT.minusDays(1), DEBUT.plusDays(10), ModeRemuneration.JOURNALIER, "10000"), "t"))
+                .hasMessageContaining("avant la campagne");
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(61), ModeRemuneration.JOURNALIER, "10000"), "t"))
+                .hasMessageContaining("après la campagne");
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(10), ModeRemuneration.JOURNALIER, null), "t"))
+                .hasMessageContaining("montant");
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, null, DEBUT, DEBUT.plusDays(10), ModeRemuneration.JOURNALIER, "10000"), "t"))
+                .hasMessageContaining("campagne");
+
+        // Contrat valide : le compte de la personne rejoint l'équipe de la campagne.
+        ContratService.Creation r = service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(30), ModeRemuneration.RENDEMENT, "500"), "t");
+        assertThat(r.contrat().getNumero()).matches("CTR-\\d{4}-\\d{4}");
+        assertThat(r.contrat().getRemuneration()).isEqualTo("500 CDF par foyer enregistré");
+        assertThat(r.contrat().statut(LocalDate.now())).isEqualTo(StatutContrat.EN_COURS);
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), compte.getId())).isPresent();
+
+        // Pas deux contrats sur la même période.
+        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT.plusDays(20), DEBUT.plusDays(40), ModeRemuneration.FORFAIT, "100"), "t"))
+                .hasMessageContaining("chevauche");
+
+        // Résiliation : la période libérée peut accueillir un nouveau contrat, proposé au lendemain.
+        LocalDate fin = LocalDate.now();
+        service.resilier(r.contrat().getId(), fin, "Démission", "t");
+        assertThat(service.get(r.contrat().getId()).statut(LocalDate.now())).isEqualTo(StatutContrat.RESILIE);
+        assertThatThrownBy(() -> service.modifier(r.contrat().getId(), ContratService.Formulaire.de(r.contrat()), "t"))
+                .hasMessageContaining("résilié");
+        ContratService.Formulaire suite = service.renouvellement(r.contrat().getId());
+        assertThat(suite.dateDebut()).isEqualTo(fin.plusDays(1));
+        assertThat(service.renouveler(r.contrat().getId(), suite, "t").contrat().getRenouvelleId()).isEqualTo(r.contrat().getId());
+
+        // L'ordre de mission d'un agent ONIP peut se passer de rémunération.
+        assertThat(service.creer(f(onip, TypeContrat.ORDRE_MISSION, c, DEBUT, DEBUT.plusDays(30), null, null), "t").message())
+                .contains("Pas de compte");
+    }
+
+    @Test
+    void anomaliesShowMembersWithoutContract() {
+        Campagne c = campagne();
+        campagnes.demarrer(c.getId());
+        Agent sansDossier = compte(AgentRole.AGENT);
+        Agent sansContrat = compte(AgentRole.AGENT);
+        dossier(TypePersonnel.RECRUE_CAMPAGNE, sansContrat);
+        campagnes.ajouterMembres(c.getId(), List.of(sansDossier.getId(), sansContrat.getId()), false, "t");
+
+        List<ContratService.Affectation> liste = service.affectations(c.getId());
+        assertThat(liste).filteredOn(a -> a.compte() != null && a.compte().getId().equals(sansDossier.getId()))
+                .singleElement().satisfies(a -> assertThat(a.anomalies()).anyMatch(x -> x.contains("Pas de dossier")));
+        assertThat(liste).filteredOn(a -> a.compte() != null && a.compte().getId().equals(sansContrat.getId()))
+                .singleElement().satisfies(a -> assertThat(a.anomalies()).anyMatch(x -> x.contains("sans contrat en cours")));
+        assertThat(service.situationParCompte(c.getId())).containsEntry(sansDossier.getId(), "Pas de dossier")
+                .containsEntry(sansContrat.getId(), "Sans contrat");
+    }
+
+    @Test
+    void accessByRole() throws Exception {
+        Campagne c = campagne();
+        Dossier d = dossier(TypePersonnel.RECRUE_CAMPAGNE, null);
+        Contrat contrat = service.creer(f(d, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(30), ModeRemuneration.JOURNALIER, "15000"), "t").contrat();
+        String fiche = "/dashboard/contrats/" + contrat.getId();
+        Agent rh = compte(AgentRole.GESTIONNAIRE_RH);
+
+        for (String p : List.of("/dashboard/contrats", "/dashboard/contrats/new", fiche, fiche + "/edit", fiche + "/renouveler",
+                fiche + "/imprimer", "/dashboard/affectations", "/dashboard/personnel/" + d.getId())) {
+            mvc.perform(get(p).with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isOk());
+        }
+        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.DGA_FINANCES)) {
+            Agent a = compte(role);
+            for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations")) {
+                String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+                assertThat(html).as(role + " " + p).doesNotContain("method=\"post\"");
+            }
+            mvc.perform(get("/dashboard/contrats/new").with(user(a.getUsername()).roles(role.name()))).andExpect(status().isForbidden());
+            mvc.perform(post(fiche + "/resilier").with(csrf()).with(user(a.getUsername()).roles(role.name()))
+                    .param("date", LocalDate.now().toString()).param("motif", "x")).andExpect(status().isForbidden());
+        }
+        for (AgentRole role : List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT)) {
+            mvc.perform(get("/dashboard/contrats").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
+            mvc.perform(get("/dashboard/affectations").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
+        }
+    }
+
+    private static ContratService.Formulaire g(Dossier d, Campagne c, LocalDate debut, String fonction,
+                                               ModeRemuneration mode, String montant, String motif) {
+        return new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), fonction, null, debut, debut.plusDays(4),
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, motif);
+    }
+
+    @Test
+    void campaignPayGridFixesTheAmount() throws Exception {
+        Campagne c = campagne();
+        grille.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", "t");
+        assertThatThrownBy(() -> grille.enregistrer(c.getId(), null, "  agent   RECENSEUR ", ModeRemuneration.JOURNALIER, new BigDecimal("1"), "CDF", "t"))
+                .hasMessageContaining("déjà dans la grille");
+
+        // Sans montant saisi : la grille s'applique (catégorie reconnue sans tenir compte de la casse).
+        Contrat a = service.creer(g(dossier(TypePersonnel.RECRUE_CAMPAGNE, null), c, DEBUT, "agent recenseur", null, null, null), "t").contrat();
+        assertThat(a.getFonction()).isEqualTo("Agent recenseur");
+        assertThat(a.getModeRemuneration()).isEqualTo(ModeRemuneration.RENDEMENT);
+        assertThat(a.getMontant()).isEqualByComparingTo("500");
+        assertThat(a.getDerogation()).isNull();
+
+        // Catégorie absente de la grille : refusé.
+        Dossier hors = dossier(TypePersonnel.RECRUE_CAMPAGNE, null);
+        assertThatThrownBy(() -> service.creer(g(hors, c, DEBUT, "Chauffeur", ModeRemuneration.JOURNALIER, "9000", null), "t"))
+                .hasMessageContaining("n'est pas dans la grille");
+
+        // Autre montant : motif obligatoire, puis dérogation gardée.
+        Dossier derog = dossier(TypePersonnel.RECRUE_CAMPAGNE, null);
+        assertThatThrownBy(() -> service.creer(g(derog, c, DEBUT, "Agent recenseur", ModeRemuneration.RENDEMENT, "700", null), "t"))
+                .hasMessageContaining("motif de la dérogation");
+        Contrat d = service.creer(g(derog, c, DEBUT, "Agent recenseur", ModeRemuneration.RENDEMENT, "700", "Mission spéciale"), "t").contrat();
+        assertThat(d.getMontant()).isEqualByComparingTo("700");
+        assertThat(d.getDerogation()).isEqualTo("Mission spéciale");
+
+        // La grille change : les contrats existants gardent leur montant, et se modifient sans motif.
+        Bareme b = grille.grille(c.getId()).get(0);
+        grille.enregistrer(c.getId(), b.getId(), "Agent recenseur", ModeRemuneration.RENDEMENT, new BigDecimal("600"), "CDF", "t");
+        assertThat(service.get(a.getId()).getMontant()).isEqualByComparingTo("500");
+        Contrat a2 = service.modifier(a.getId(), new ContratService.Formulaire(a.getDossier().getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(),
+                "Agent recenseur", "Kalamu", a.getDateDebut(), a.getDateFin(), ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", null, null), "t");
+        assertThat(a2.getMontant()).isEqualByComparingTo("500");
+        assertThat(a2.getLieuAffectation()).isEqualTo("Kalamu");
+
+        // Droits : le RH remplit la grille, la DGA Finances la consulte seulement.
+        Agent rh = compte(AgentRole.GESTIONNAIRE_RH);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "Chef d'équipe")
+                        .param("mode", "JOURNALIER").param("montant", "15000").param("devise", "CDF")
+                        .with(user(rh.getUsername()).roles("GESTIONNAIRE_RH")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(grille.trouver(c.getId(), "chef d'équipe")).isPresent();
+        Agent dga = compte(AgentRole.DGA_FINANCES);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "X")
+                        .param("mode", "JOURNALIER").param("montant", "1").with(user(dga.getUsername()).roles("DGA_FINANCES")).with(csrf()))
+                .andExpect(status().isForbidden());
+        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(dga.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("Grille de rémunération").contains("15 000 CDF par jour de présence").doesNotContain("/grille\" method");
+    }
+}

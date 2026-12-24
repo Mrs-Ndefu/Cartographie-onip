@@ -70,6 +70,13 @@ public class Agent {
     private Instant createdAt;
 
     @Lob
+    // Auteur du compte (cf. AgentService.createAgent) : identifiant et libellé affiché.
+    @Column(name = "created_by_id")
+    private UUID createdById;
+
+    @Column(name = "created_by_label", length = 200)
+    private String createdByLabel;
+
     @Column(name = "photo")
     private byte[] photo;
 
@@ -219,6 +226,20 @@ public class Agent {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public UUID getCreatedById() {
+        return createdById;
+    }
+
+    /** « NOM (Profil) » de l'auteur du compte, figé à la création ; null pour les anciens comptes. */
+    public String getCreatedByLabel() {
+        return createdByLabel;
+    }
+
+    public void setCreatedBy(UUID id, String label) {
+        this.createdById = id;
+        this.createdByLabel = label;
     }
 
     public byte[] getPhoto() {

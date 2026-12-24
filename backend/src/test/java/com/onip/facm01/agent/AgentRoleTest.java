@@ -69,8 +69,10 @@ class AgentRoleTest {
     }
 
     @Test
-    void chefEquipeHomePathIsAgentsPage() {
-        assertTrue(AgentRole.CHEF_EQUIPE.homePath().equals("/dashboard/agents"));
+    void everyRoleStartsOnTheDashboardHome() {
+        for (AgentRole r : AgentRole.values()) {
+            assertTrue(r.homePath().equals("/dashboard/accueil"));
+        }
     }
 
     @Test
@@ -79,7 +81,9 @@ class AgentRoleTest {
         assertTrue(r.isReadOnly() && r.canViewHouseholds() && r.canAccessAgents() && r.canViewPerformances());
         assertTrue(r.assignableRoles().isEmpty());
         assertFalse(r.canManageZones() || r.canManageSites() || r.canEditSites() || r.canRemoveHouseholds()
-                || r.canRestoreHouseholds() || r.canAssignSupervisors());
+                || r.canRestoreHouseholds() || r.canAssignSupervisors()
+                || r.canAssignAnyZone() || r.canAssignChefsToSupervisors());
+        assertTrue(r.changeableRoles().isEmpty());
         for (AgentRole target : AgentRole.values()) {
             assertFalse(target.canBeManagedBy(r));
         }

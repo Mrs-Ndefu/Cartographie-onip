@@ -105,15 +105,17 @@ public class SecurityConfig {
                 // - SUPER_ADMIN : tous les droits de l'ADMIN, plus la gestion des comptes
                 //   admin-tier (cf. AgentRole.canBeManagedBy).
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
-                // - SUPER_SUPERVISEUR : voit tout (toutes zones), en lecture seule : n'apparaît que sur
-                //   des règles GET, plus son propre profil, le rôle et les zones d'un superviseur,
-                //   chef d'équipe ou agent, et le superviseur d'un chef d'équipe (cf. AgentRole).
+                // - SUPER_SUPERVISEUR : voit les opérations (toutes zones), en lecture seule : n'apparaît
+                //   que sur des règles GET (registre des agents compris), plus son propre profil.
                 // - SUPERVISEUR : voit et restaure les ménages, modifie les incomplets de son équipe ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
                 //   agents" (crée/gère les AGENT qui lui sont affectés) et son profil.
                 // - DIRECTION_GENERALE : la page de statistiques, et les fiches des foyers (et leurs
                 //   photos) en lecture, ouvertes depuis la liste des foyers de cette page.
+                // - GESTIONNAIRE_RH : dossiers du personnel, contrats, congés, préparation de la paie ;
+                //   consulte l'accueil, les campagnes et les présences.
+                // - DGA_FINANCES : valide les états de paie et fixe les retenues ; consulte le reste du SIRH.
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login").permitAll()
@@ -125,11 +127,61 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        // Paie : validation, rejet et paiement par la DGA Finances seule ; préparation par
+                        // les RH et les administrateurs ; consultation en plus par la Direction générale.
+                        .requestMatchers(HttpMethod.POST, "/dashboard/paie/*/valider", "/dashboard/paie/*/rejeter", "/dashboard/paie/*/payer")
+                        .hasRole("DGA_FINANCES")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/paie/retenues", "/dashboard/paie/retenues/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_FINANCES")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/paie", "/dashboard/paie/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/paie", "/dashboard/paie/**", "/dashboard/rapports", "/dashboard/rapports/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE")
+                        // Congés et permissions : comme les dossiers du personnel.
+                        .requestMatchers("/dashboard/conges/new")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/conges", "/dashboard/conges/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/conges", "/dashboard/conges/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        // Dossiers du personnel (SIRH) : gestion par les RH et les administrateurs,
+                        // consultation en plus pour la Direction générale et la DGA Finances
+                        // (pas le super-superviseur : opérations seulement).
+                        .requestMatchers("/dashboard/personnel/new", "/dashboard/personnel/*/edit",
+                                "/dashboard/personnel/import", "/dashboard/personnel/modele.xlsx")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/personnel", "/dashboard/personnel/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/personnel", "/dashboard/personnel/*", "/dashboard/personnel/*/pieces/*")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        // Contrats et affectations : mêmes droits que les dossiers du personnel.
+                        .requestMatchers("/dashboard/contrats/new", "/dashboard/contrats/*/edit", "/dashboard/contrats/*/renouveler")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/contrats", "/dashboard/contrats/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/contrats", "/dashboard/contrats/*", "/dashboard/contrats/*/imprimer",
+                                "/dashboard/affectations")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        // Campagnes : création, modification, démarrage, clôture et équipe réservés à
+                        // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
+                        // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).
+                        .requestMatchers("/dashboard/campagnes/new", "/dashboard/campagnes/*/edit")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // Grille de rémunération d'une campagne : RH et administrateurs (cf. GrilleService).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/campagnes", "/dashboard/campagnes/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/campagnes", "/dashboard/campagnes/*")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        // Accueil du tableau de bord (SIRH) : tous les rôles du tableau de bord web.
+                        .requestMatchers(HttpMethod.GET, "/dashboard/accueil")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         // Présences des agents (lecture seule, périmètre filtré par AttendanceService).
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         // Suppression définitive : super admin principal seul (contrôlé dans PurgeController).
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/delete", "/dashboard/sites/*/delete")
                         .hasRole("SUPER_ADMIN")
@@ -140,6 +192,9 @@ public class SecurityConfig {
                         .requestMatchers("/dashboard/households/*/edit", "/dashboard/households/*/edit-form")
                         // SUPERVISEUR : ménages incomplets de son équipe seulement (cf. TeamScope).
                         .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR")
+                        // Rotation enregistrée des photos : SUPERVISEUR sur son équipe (cf. TeamScope).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/households/*/photo/*/rotation")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/validate", "/dashboard/households/*/reject")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
                         // Fiches de repérage : ADMIN et SUPERVISEUR ; ce dernier ne modifie que les
@@ -164,13 +219,19 @@ public class SecurityConfig {
                         // Import du personnel et suppression d'un compte : réservés à l'ADMIN/SUPER_ADMIN,
                         // donc listés avant la règle générale sur /dashboard/agents/** (ouverte en plus
                         // au SUPERVISEUR, qui ne doit pouvoir que désactiver ses agents, pas les supprimer).
-                        .requestMatchers(HttpMethod.POST,
-                                "/dashboard/agents/import-staff", "/dashboard/agents/create-all", "/dashboard/agents/*/delete")
+                        // Liste du personnel autorisé et création de tous ses comptes : aussi le
+                        // Gestionnaire RH, limité aux comptes de terrain (cf. AgentRole.rolesCreablesDepuisLaListe).
+                        // Compte hors fichier : super admin principal seul (cf. AccountGuard).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/hors-fichier")
+                        .hasRole("SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/import-staff", "/dashboard/agents/create-all")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/delete")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/agents/*/role", "/dashboard/agents/*/superviseur")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents/*/territoire", "/dashboard/agents/*/zones")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard/agents")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")
@@ -184,12 +245,8 @@ public class SecurityConfig {
                         // DIRECTION_GENERALE n'a accès qu'aux statistiques, le CHEF_EQUIPE qu'à la
                         // gestion des agents, les autres rôles arrivent sur le tableau de bord.
                         .successHandler((request, response, authentication) -> {
-                            boolean statsOnly = authentication.getAuthorities().stream()
-                                    .anyMatch(a -> a.getAuthority().equals("ROLE_DIRECTION_GENERALE"));
-                            boolean agentsOnly = authentication.getAuthorities().stream()
-                                    .anyMatch(a -> a.getAuthority().equals("ROLE_CHEF_EQUIPE"));
-                            String target = statsOnly ? "/dashboard/stats" : agentsOnly ? "/dashboard/agents" : "/dashboard";
-                            response.sendRedirect(target);
+                            // Tous les rôles arrivent sur l'accueil du tableau de bord (cf. AgentRole.homePath).
+                            response.sendRedirect("/dashboard/accueil");
                         })
                         .permitAll())
                 .logout(logout -> logout

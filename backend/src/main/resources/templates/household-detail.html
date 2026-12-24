@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
   <title>Foyer <span th:text="${household.codeMenage}"></span> — Adressage de Foyers</title>
   <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,13 +13,15 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
   <script async th:src="@{/js/progress.js}"></script>
+  <script defer th:src="@{/js/ui.js}"></script>
 </head>
 <body>
+  <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
     <h1>Foyer <span th:text="${household.codeMenage ?: '(sans code)'}"></span></h1>
     <nav class="topbar-nav">
-      <a th:if="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard}" class="link-btn">← Tableau de bord</a>
+      <a th:if="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard}" class="link-btn">← Foyers</a>
       <a th:unless="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn">← Statistiques</a>
       <a th:if="${canEdit}"
          th:href="@{/dashboard/households/{id}/edit(id=${household.id})}" class="link-btn">Modifier le foyer</a>
@@ -37,8 +41,6 @@
                     <input type="hidden" name="returnTo" value="/dashboard">
                     <button type="submit" class="btn btn-sm btn-danger">Supprimer définitivement</button>
                   </form>
-      <a th:if="${currentAgent != null and currentAgent.role.canViewHouseholds()}"
-         th:href="@{/dashboard/sites}" class="link-btn">Repérage</a>
       <a th:href="@{/dashboard/profile}" class="avatar-link" title="Mon profil">
         <img th:if="${currentAgent != null and currentAgent.photoDataUrl != null}"
              th:src="${currentAgent.photoDataUrl}" alt="" class="avatar-img-lg">
@@ -221,11 +223,13 @@
             <h2>Photos de la fiche <span th:text="'(' + ${household.photoCount} + ')'"></span></h2>
           </div>
           <div class="detail-card-body">
-            <div class="detail-photo-gallery">
+            <p class="text-muted small mb-2" th:if="${canRotatePhotos}">↺ ↻ dans la visionneuse : la rotation est enregistrée pour tous.</p>
+            <div class="detail-photo-gallery" th:attr="data-rotation-save=${canRotatePhotos} ? 'true' : null">
               <!-- Clic = photo en grand (visionneuse, cf. app.js : flèches, Échap pour fermer). -->
               <a th:each="i : ${#numbers.sequence(0, household.photoCount - 1)}"
                  class="detail-photo-link js-photo-viewer"
                  th:href="@{/dashboard/households/{id}/photo/{i}(id=${household.id}, i=${i})}"
+                 th:attr="data-rotation=${i < photoRotations.size()} ? ${photoRotations[i]} : 0"
                  th:title="'Photo ' + ${i + 1} + ' — cliquer pour agrandir'">
                 <img class="detail-photo-thumb"
                      th:src="@{/dashboard/households/{id}/photo/{i}(id=${household.id}, i=${i})}"
