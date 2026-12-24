@@ -5285,3 +5285,84 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
 .remu-statut.s-retard { background: #fef3e2; color: #92400e; }
 .remu-statut.s-absent { background: #fdecec; color: #b42318; }
 .grille-form [hidden] { display: none !important; }
+
+/* =====================================================================
+   Statistiques du super-superviseur : vue « supervision » (teinte bleu-vert, distincte de la DG)
+   ===================================================================== */
+.vue-supervision { --sup-1: #0f6170; --sup-2: #13788a; --sup-50: #e7f3f5; --kpi1: #0f6170; --kpi2: #13788a; }
+.vue-supervision > form.stats-filters, .vue-supervision .chart-card > h2, .vue-supervision .chart-card > .geo-card-head {
+  background: linear-gradient(90deg, var(--sup-1), var(--sup-2));
+}
+.vue-supervision .geo-crumbs { background: var(--sup-1); }
+.vue-supervision .households-table thead th { background: linear-gradient(180deg, var(--sup-2), var(--sup-1)); border-bottom-color: var(--sup-1); }
+.vue-supervision .stats-page .demo-header h2::before, .vue-supervision .demo-header h2::before { background: linear-gradient(var(--sup-2), var(--sup-1)); }
+
+.sup-cockpit { padding: 1.25rem 1.75rem 0.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.sup-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: 1.2rem 1.5rem; border-radius: 16px; color: #fff;
+  background: radial-gradient(120% 160% at 100% 0%, rgba(255,255,255,0.14), transparent 55%), linear-gradient(135deg, var(--sup-1), var(--sup-2));
+  box-shadow: 0 16px 30px -22px rgba(15, 97, 112, 0.8);
+}
+.sup-kicker { margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #d4eef2; }
+.sup-head h2 { margin: 0.2rem 0 0.25rem; font-size: 1.35rem; font-weight: 800; color: #fff; }
+.sup-head p { margin: 0; font-size: 0.82rem; color: rgba(255,255,255,0.9); }
+.sup-head-link { color: #fff; font-weight: 600; font-size: 0.84rem; text-decoration: none; padding: 0.4rem 0.8rem; border-radius: 8px; background: rgba(255,255,255,0.16); }
+.sup-head-link:hover { background: rgba(255,255,255,0.26); color: #fff; }
+
+.sup-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.8rem; }
+.sup-kpi {
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; border-radius: 12px; background: #fff;
+  border: 1px solid #d8e6ea; border-top: 3px solid var(--sup-2); box-shadow: 0 6px 16px -14px rgba(15, 97, 112, 0.6);
+}
+.sup-kpi-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+.sup-kpi-value { font-size: 1.7rem; font-weight: 800; color: var(--ink); line-height: 1.15; }
+.sup-kpi-value small { font-size: 0.9rem; font-weight: 600; color: var(--ink-muted); }
+.sup-kpi-value.is-ok, .sup-table td.is-ok { color: #15803d; }
+.sup-kpi-value.is-low, .sup-table td.is-low { color: #c2410c; }
+.sup-kpi-sub { font-size: 0.76rem; color: var(--ink-muted); }
+.sup-bar { height: 7px; border-radius: 999px; background: #e3eef1; overflow: hidden; margin: 0.3rem 0 0.1rem; }
+.sup-bar > div { height: 100%; border-radius: 999px; background: #c2410c; }
+.sup-bar > div.mid { background: #d4a017; }
+.sup-bar > div.ok { background: #15803d; }
+
+.sup-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+@media (max-width: 1100px) { .sup-grid { grid-template-columns: 1fr; } }
+.sup-card { background: #fff; border: 1px solid #d8e6ea; border-radius: 14px; padding: 1rem 1.2rem; box-shadow: 0 6px 18px -16px rgba(15, 97, 112, 0.6); min-width: 0; }
+.sup-card h3 { margin: 0 0 0.6rem; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sup-1); }
+.sup-sub { font-size: 0.76rem; color: var(--ink-muted); margin: -0.3rem 0 0.7rem; }
+
+.sup-chart { display: flex; gap: 8px; height: 200px; }
+.sup-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sup-col-area { position: relative; flex: 1; border-bottom: 1px solid #cfdde2; }
+.sup-col-bar {
+  position: absolute; left: 18%; right: 18%; bottom: 0; border-radius: 4px 4px 0 0; background: #7fb5c0;
+  display: flex; justify-content: center; min-height: 2px;
+}
+.sup-col-bar.ok { background: #15803d; }
+.sup-col-bar span { font-size: 0.68rem; font-weight: 700; color: var(--ink); transform: translateY(-1.15rem); }
+.sup-col-goal { position: absolute; left: 4%; right: 4%; border-top: 2px dashed #c2410c; z-index: 1; }
+.sup-col-label { font-size: 0.64rem; color: var(--ink-muted); text-align: center; margin-top: 0.3rem; white-space: nowrap; }
+.sup-legend { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.7rem 0 0; font-size: 0.7rem; color: var(--ink-muted); }
+.sup-legend .lg-bar { width: 12px; height: 10px; border-radius: 2px; background: #7fb5c0; margin-left: 0.5rem; }
+.sup-legend .lg-bar.ok { background: #15803d; }
+.sup-legend .lg-goal { width: 16px; border-top: 2px dashed #c2410c; margin-left: 0.5rem; }
+
+.sup-alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; max-height: 260px; overflow-y: auto; }
+.sup-alerts li { padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.82rem; border-left: 4px solid; background: #f7fafb; }
+.sup-alerts li.ok { border-color: #15803d; }
+.sup-alerts li.warn { border-color: #d4a017; }
+.sup-alerts li.bad { border-color: #c2410c; }
+
+.sup-note { font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+.sup-note.n-excellent { background: #e7f6ec; color: #166534; }
+.sup-note.n-bon { background: #e7f3f5; color: #0f6170; }
+.sup-note.n-moyen { background: #fef3e2; color: #92400e; }
+.sup-note.n-médiocre { background: #fdecec; color: #b42318; }
+
+.sup-camps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.7rem; }
+.sup-camp { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.85rem; border: 1px solid #d8e6ea; border-radius: 10px; color: inherit; text-decoration: none; }
+.sup-camp:hover { border-color: var(--sup-2); background: var(--sup-50); color: inherit; }
+.sup-camp-top { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.86rem; }
+.sup-camp-top b { color: var(--sup-1); }
+@media (max-width: 760px) { .sup-cockpit { padding: 1rem 0.9rem 0.5rem; } }

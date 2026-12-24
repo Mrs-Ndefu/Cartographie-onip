@@ -132,6 +132,27 @@ class DirectionGeneraleStatsTest {
     }
 
     @Test
+    void superSuperviseurSeesSupervisionView() throws Exception {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        String ss = "ss-stats-" + u + "@test.local";
+        String admin = "admin-stats-" + u + "@test.local";
+        agentRepository.save(new Agent(UUID.randomUUID(), ss, "x", "Super Superviseur Stats", AgentRole.SUPER_SUPERVISEUR));
+        agentRepository.save(new Agent(UUID.randomUUID(), admin, "x", "Admin Stats", AgentRole.ADMIN));
+        agentRepository.save(new Agent(UUID.randomUUID(), "sup-stats-" + u + "@test.local", "x", "Superviseur Classement " + u, AgentRole.SUPERVISEUR));
+        String html = mvc.perform(get("/dashboard/stats").with(user(ss).roles("SUPER_SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("vue-supervision", "id=\"supervision\"", "SUPERVISION DES OPÉRATIONS", "Rythme des 7 derniers jours",
+                "Classement des superviseurs", "Superviseur Classement " + u, "id=\"population\"");
+        assertThat(html.indexOf("id=\"supervision\"")).isLessThan(html.indexOf("id=\"geo\""));
+        // Vue propre au super-superviseur : ni la DG ni l'administrateur.
+        for (var who : List.of(user(LOGIN).roles("DIRECTION_GENERALE"), user(admin).roles("ADMIN"))) {
+            String autre = mvc.perform(get("/dashboard/stats").with(who))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(autre).doesNotContain("id=\"supervision\"").doesNotContain("vue-supervision");
+        }
+    }
+
+    @Test
     void searchesAndPagesByTwenty() throws Exception {
         for (int i = 0; i < 20; i++) {
             Household h = new Household(UUID.randomUUID());

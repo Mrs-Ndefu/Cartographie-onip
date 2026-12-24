@@ -14,13 +14,13 @@
   <script async th:src="@{/js/progress.js}"></script>
   <script defer th:src="@{/js/ui.js}"></script>
 </head>
-<body class="stats-page">
+<body class="stats-page" th:classappend="${supervision != null} ? 'vue-supervision'">
   <div th:replace="~{fragments/sidebar :: sidebar}"></div>
   <!-- Page de la Direction Générale (et des autres rôles du tableau de bord) : filtres communs,
        répartition géographique, classement des quartiers, carte et population. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
-    <h1>ADRESSAGE DE FOYERS — STATISTIQUES</h1>
+    <h1 th:text="${supervision != null} ? 'SUPERVISION DES OPÉRATIONS — STATISTIQUES' : 'ADRESSAGE DE FOYERS — STATISTIQUES'">ADRESSAGE DE FOYERS — STATISTIQUES</h1>
     <nav class="topbar-nav">
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>
@@ -102,6 +102,115 @@
           <span class="ph-chip" th:if="${resume.foyers > 0}" th:text="|≈ ${#numbers.formatDecimal(1.0 * resume.population / resume.foyers, 1, 'WHITESPACE', 1, 'COMMA')} personnes par foyer|">≈ 5,1 personnes par foyer</span>
           <span class="ph-chip" th:unless="${resume.foyers > 0}">Aucun foyer enregistré</span>
         </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Super-superviseur : suivi des opérations (toutes zones, lecture seule), en tête de page. -->
+  <section class="sup-cockpit" id="supervision" th:if="${supervision != null}" th:with="s=${supervision}, t=${supervision.total()}">
+    <div class="sup-head">
+      <div>
+        <p class="sup-kicker">Supervision des opérations · toutes zones</p>
+        <h2>Rythme, qualité et équipes</h2>
+        <p>Sept derniers jours, aujourd'hui compris. Objectif : 30 foyers par agent et par jour, du lundi au samedi.</p>
+      </div>
+      <a class="sup-head-link" th:href="@{/dashboard/historique/superviseurs}">Performances détaillées →</a>
+    </div>
+
+    <div class="sup-kpis">
+      <div class="sup-kpi" th:with="j=${t.aujourdHui()}">
+        <span class="sup-kpi-label">Aujourd'hui</span>
+        <span class="sup-kpi-value"><span th:text="${j.foyers()}">0</span><small th:if="${j.objectif() > 0}" th:text="' / ' + ${j.objectif()}"> / 0</small></span>
+        <div class="sup-bar"><div th:classappend="${j.pct() >= 100} ? 'ok' : (${j.pct() >= 70} ? 'mid' : 'low')" th:style="'width:' + ${j.pct()} + '%'"></div></div>
+        <span class="sup-kpi-sub" th:text="${j.objectif() > 0} ? ${j.pct()} + ' % de l\'objectif du jour' : 'aucun agent actif aujourd\'hui'">-</span>
+      </div>
+      <div class="sup-kpi">
+        <span class="sup-kpi-label">7 derniers jours</span>
+        <span class="sup-kpi-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(t.septJours())}">0</span>
+        <span class="sup-kpi-sub" th:text="${t.moyenneJour() != null} ? ${t.moyenneJour()} + ' foyers par jour travaillé · objectif atteint ' + ${t.joursAtteints()} + ' j / 7' : 'aucune activité'">-</span>
+      </div>
+      <div class="sup-kpi">
+        <span class="sup-kpi-label">Fiches complètes</span>
+        <span class="sup-kpi-value" th:classappend="${t.tauxComplet() >= 85} ? 'is-ok' : (${t.tauxComplet() < 50} ? 'is-low' : '')" th:text="${t.foyers() == 0} ? '—' : ${t.tauxComplet()} + ' %'">0 %</span>
+        <span class="sup-kpi-sub" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(t.aCompleter())} + ' fiche(s) à compléter'">-</span>
+      </div>
+      <div class="sup-kpi">
+        <span class="sup-kpi-label">Note de qualité</span>
+        <span class="sup-kpi-value" th:text="${t.score() != null} ? ${t.score()} : '—'">—</span>
+        <span class="sup-kpi-sub" th:text="${t.appreciation() != null} ? ${t.appreciation()} + ' · complètes moins hors zone' : 'aucun foyer'">-</span>
+      </div>
+      <div class="sup-kpi">
+        <span class="sup-kpi-label">Hors zone</span>
+        <span class="sup-kpi-value" th:classappend="${s.equipes().outOfZone() > 0} ? 'is-low' : 'is-ok'" th:text="${s.equipes().outOfZone()}">0</span>
+        <span class="sup-kpi-sub">foyers enregistrés hors de la zone de l'agent</span>
+      </div>
+      <div class="sup-kpi">
+        <span class="sup-kpi-label">Encadrement</span>
+        <span class="sup-kpi-value"><span th:text="${s.superviseursActifs()}">0</span><small th:text="' / ' + ${s.equipes().supervisors().size()}"> / 0</small></span>
+        <span class="sup-kpi-sub" th:text="'superviseurs actifs · ' + ${s.equipes().teamCount()} + ' équipe(s), ' + ${s.equipes().agentCount()} + ' agent(s)'">-</span>
+      </div>
+    </div>
+
+    <div class="sup-grid">
+      <div class="sup-card">
+        <h3>Rythme des 7 derniers jours</h3>
+        <div class="sup-chart" role="img" th:attr="aria-label='Foyers enregistrés par jour, sur les 7 derniers jours'">
+          <div class="sup-col" th:each="j : ${t.jours()}">
+            <div class="sup-col-area">
+              <div class="sup-col-goal" th:if="${j.objectif() > 0}" th:style="'bottom:' + ${j.objectif() * 100 / s.maxGraphique()} + '%'" th:title="'Objectif : ' + ${j.objectif()}"></div>
+              <div class="sup-col-bar" th:classappend="${j.atteint()} ? 'ok'" th:style="'height:' + ${j.foyers() * 100 / s.maxGraphique()} + '%'"
+                   th:title="${j.foyers()} + ' foyer(s)' + (${j.objectif() > 0} ? ' pour un objectif de ' + ${j.objectif()} : '')"><span th:text="${j.foyers()}">0</span></div>
+            </div>
+            <span class="sup-col-label" th:text="${j.label()}">lun. 01/01</span>
+          </div>
+        </div>
+        <p class="sup-legend"><span class="lg-bar"></span> foyers enregistrés <span class="lg-bar ok"></span> objectif atteint <span class="lg-goal"></span> objectif du jour</p>
+      </div>
+      <div class="sup-card">
+        <h3>Alertes</h3>
+        <ul class="sup-alerts">
+          <li th:if="${s.alertes().isEmpty()}" class="ok">Aucune alerte : les équipes avancent au rythme attendu.</li>
+          <li th:each="a : ${s.alertes()}" th:class="${a.niveau()}" th:text="${a.texte()}">alerte</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sup-card">
+      <h3>Classement des superviseurs</h3>
+      <p class="sup-sub">Classés par note de qualité (part de fiches complètes, moins les foyers hors zone), puis par nombre de foyers.</p>
+      <p th:if="${s.equipes().supervisors().isEmpty()}" class="text-muted">Aucun superviseur actif.</p>
+      <div class="table-scroll" th:unless="${s.equipes().supervisors().isEmpty()}">
+        <table class="households-table sup-table">
+          <thead><tr><th class="num">#</th><th>Superviseur</th><th class="num">Équipes</th><th class="num">Agents</th><th class="num">Aujourd'hui</th>
+            <th class="num">7 jours</th><th class="num">Moy. / jour</th><th class="num">Complètes</th><th class="num">Hors zone</th><th class="num">Total foyers</th><th>Note</th></tr></thead>
+          <tbody>
+            <tr th:each="b, it : ${s.equipes().supervisors()}" th:with="p=${b.total()}, j=${b.total().aujourdHui()}">
+              <td class="num" th:text="${it.count}">1</td>
+              <td><strong th:text="${b.superviseur().fullName}">Nom</strong><small class="d-block text-muted" th:text="${b.superviseur().matricule}">matricule</small></td>
+              <td class="num" th:text="${#lists.size(b.history().teams().?[chef() != null])}">0</td>
+              <td class="num" th:text="${#aggregates.sum(b.history().teams().![agentCount()])} ?: 0">0</td>
+              <td class="num"><span th:text="${j.foyers()}">0</span><small class="text-muted" th:if="${j.objectif() > 0}" th:text="' / ' + ${j.objectif()}"></small></td>
+              <td class="num" th:text="${p.septJours()}">0</td>
+              <td class="num" th:classappend="${p.moyenneJour() != null and p.moyenneJour() >= 30} ? 'is-ok' : (${p.moyenneJour() != null} ? 'is-low' : '')" th:text="${p.moyenneJour()} ?: '—'">—</td>
+              <td class="num" th:text="${p.foyers() == 0} ? '—' : ${p.tauxComplet()} + ' %'">—</td>
+              <td class="num" th:classappend="${p.horsZone() > 0} ? 'is-low'" th:text="${p.horsZone()}">0</td>
+              <td class="num" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(p.foyers())}">0</td>
+              <td><span th:if="${p.score() != null}" class="sup-note" th:classappend="'n-' + ${#strings.toLowerCase(p.appreciation())}"
+                        th:text="${p.score()} + ' · ' + ${p.appreciation()}">note</span><span th:if="${p.score() == null}" class="text-muted">—</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sup-card" th:unless="${s.campagnes().isEmpty()}">
+      <h3>Campagnes en cours</h3>
+      <div class="sup-camps">
+        <a class="sup-camp" th:each="r : ${s.campagnes()}" th:href="@{/dashboard/campagnes/{id}(id=${r.campagne().id})}">
+          <span class="sup-camp-top"><strong th:text="${r.campagne().nom}">Campagne</strong><b th:text="${r.progression()} + ' %'">0 %</b></span>
+          <div class="sup-bar"><div th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')" th:style="'width:' + ${r.progression()} + '%'"></div></div>
+          <span class="sup-kpi-sub" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(r.foyers())} + ' / ' + ${T(com.onip.facm01.dashboard.Nombres).exact(r.objectifTotal())} + ' foyers · jour ' + ${r.jourCourant()} + (${r.joursPrevus() != null} ? ' / ' + ${r.joursPrevus()} : '') + (${r.rendement() != null} ? ' · ' + ${r.rendement()} + ' foyers/jour' : '')">-</span>
+        </a>
       </div>
     </div>
   </section>

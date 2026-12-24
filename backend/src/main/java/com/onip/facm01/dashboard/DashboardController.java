@@ -52,6 +52,7 @@ public class DashboardController {
     private final SiteService siteService;
     private final GeoStatsService geoStatsService;
     private final TeamScope teamScope;
+    private final SupervisionService supervisionService;
 
     public DashboardController(
             HouseholdRepository householdRepository,
@@ -62,8 +63,10 @@ public class DashboardController {
             DemographicsService demographicsService,
             SiteService siteService,
             GeoStatsService geoStatsService,
-            TeamScope teamScope) {
+            TeamScope teamScope,
+            SupervisionService supervisionService) {
         this.teamScope = teamScope;
+        this.supervisionService = supervisionService;
         this.siteService = siteService;
         this.geoStatsService = geoStatsService;
         this.householdRepository = householdRepository;
@@ -203,6 +206,11 @@ public class DashboardController {
         boolean sansDoublons = authentication.getAuthorities().stream().map(Object::toString)
                 .anyMatch(r -> r.equals("ROLE_SUPER_ADMIN") || r.equals("ROLE_ADMIN") || r.equals("ROLE_SUPER_SUPERVISEUR"));
         model.addAttribute("sansDoublons", sansDoublons);
+        // Super-superviseur : vue « supervision » (suivi des opérations) en tête de page.
+        if (authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_SUPERVISEUR"))) {
+            agentRepository.findByUsername(authentication.getName())
+                    .ifPresent(v -> model.addAttribute("supervision", supervisionService.supervision(v)));
+        }
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
         String[] lieu = resolvePlace(province, ville, commune);
         GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, statut, zone, dateFrom, dateTo);
