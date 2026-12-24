@@ -93,6 +93,7 @@ public class ContratController {
             proposees.add(contrat.getCampagne());
         }
         model.addAttribute("grilles", grilles.pourFormulaire(proposees));
+        model.addAttribute("profils", GrilleService.PROFILS);
         return "contrat-form";
     }
 

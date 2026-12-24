@@ -118,6 +118,7 @@ public class CampagneController {
             model.addAttribute("peutGererGrille", com.onip.facm01.contrat.GrilleService.peutGerer(viewer.getRole())
                     && c.getStatut() != CampagneStatut.CLOTUREE);
             model.addAttribute("modes", com.onip.facm01.contrat.ModeRemuneration.values());
+            model.addAttribute("profils", com.onip.facm01.contrat.GrilleService.PROFILS);
             model.addAttribute("devises", com.onip.facm01.contrat.ContratService.DEVISES);
         }
         return "campagne-detail";

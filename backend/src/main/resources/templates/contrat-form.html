@@ -59,11 +59,15 @@
               <option th:each="cp : ${campagnes}" th:value="${cp.id}" th:selected="${f.campagneId == cp.id}"
                       th:text="${cp.nom} + ' (' + ${#temporals.format(cp.dateDebut, 'dd/MM/yyyy')} + (${cp.dateFin != null} ? ' → ' + ${#temporals.format(cp.dateFin, 'dd/MM/yyyy')} : '') + ')'">c</option>
             </select></label>
-          <label>Fonction *<input name="fonction" class="form-control form-control-sm" maxlength="120" th:value="${f.fonction}"
-                 placeholder="Agent recenseur, chef d'équipe, superviseur…" list="fonctions"></label>
+          <label>Fonction *<span class="choix-libre" id="fonction-choix">
+              <select class="form-select form-select-sm choix-liste" required aria-label="Fonction">
+                <option value="">Choisir…</option>
+                <option th:each="pf : ${profils}" th:value="${pf}" th:text="${pf}">Agent recenseur</option>
+                <option value="__autre">Autre (à saisir)…</option></select>
+              <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" th:value="${f.fonction}"
+                     placeholder="Fonction à saisir"></span></label>
           <label>Lieu d'affectation<input name="lieuAffectation" class="form-control form-control-sm" maxlength="200" th:value="${f.lieuAffectation}"
                  placeholder="Commune, quartier…"></label>
-          <datalist id="fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
         </div>
         <div class="camp-form-row">
           <label>Début *<input type="date" name="dateDebut" class="form-control form-control-sm" required th:value="${f.dateDebut}"></label>
@@ -100,23 +104,30 @@
     </form>
   </main>
   <script th:inline="javascript">
-    (function () {
+    // Après ui.js (chargé en différé) : la liste de la fonction en dépend.
+    document.addEventListener('DOMContentLoaded', function () {
       var grilles = /*[[${grilles}]]*/ {};
       var form = document.querySelector('form.pers-form');
       var camp = form.querySelector('[name=campagneId]'), fonc = form.querySelector('[name=fonction]');
       var mode = form.querySelector('[name=modeRemuneration]'), montant = form.querySelector('[name=montant]'), devise = form.querySelector('[name=devise]');
       var hint = document.getElementById('grille-hint'), derog = document.getElementById('grille-derog');
       var derogOn = document.getElementById('derog-on'), motif = document.getElementById('derog-motif');
-      var liste = document.getElementById('fonctions'), listeInit = liste.innerHTML;
+      var choix = document.getElementById('fonction-choix'), profils = /*[[${profils}]]*/ [];
+      var derniere = null;
+      // Liste de la fonction : profils, ou catégories de la grille de la campagne choisie.
+      function liste(valeurs) {
+        var cle = valeurs.join('|');
+        if (cle !== derniere) { derniere = cle; window.choixLibre.options(choix, valeurs); }
+      }
       function norm(s) { return (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
       function maj() {
         var g = grilles[camp.value] || [];
         if (!g.length) {
-          liste.innerHTML = listeInit; hint.hidden = true; derog.hidden = true;
+          liste(profils); hint.hidden = true; derog.hidden = true;
           [mode, montant, devise].forEach(function (el) { el.classList.remove('is-grille'); el.style.pointerEvents = ''; el.readOnly = false; });
           return;
         }
-        liste.innerHTML = g.map(function (b) { return '<option value="' + b.fonction.replace(/"/g, '&quot;') + '">'; }).join('');
+        liste(g.map(function (b) { return b.fonction; }));
         var b = g.filter(function (x) { return norm(x.fonction) === norm(fonc.value); })[0];
         hint.hidden = false;
         if (!b) {
@@ -137,7 +148,7 @@
       }
       camp.addEventListener('change', maj); fonc.addEventListener('input', maj); fonc.addEventListener('change', maj); derogOn.addEventListener('change', maj);
       maj();
-    })();
+    });
   </script>
 
 </body>

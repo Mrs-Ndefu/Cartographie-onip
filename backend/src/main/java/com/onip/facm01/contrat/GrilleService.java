@@ -28,6 +28,10 @@ public class GrilleService {
     public record Ligne(Bareme bareme, long contrats) {
     }
 
+    /** Profils proposés pour les catégories de la grille et la fonction des contrats (« Autre » reste possible). */
+    public static final List<String> PROFILS = List.of("Agent recenseur", "Chef d'équipe", "Superviseur", "Super-superviseur",
+            "Chauffeur", "Logisticien");
+
     private final BaremeRepository repository;
     private final CampagneRepository campagnes;
     private final ContratRepository contrats;

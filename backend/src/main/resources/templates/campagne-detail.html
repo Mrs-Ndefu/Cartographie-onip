@@ -242,7 +242,12 @@
                   <summary class="btn btn-sm btn-outline-primary btn-icon" title="Modifier le montant" aria-label="Modifier le montant">
                     <svg class="act-ico" aria-hidden="true"><use href="#si-pencil"/></svg></summary>
                   <form class="grille-form" method="post" th:action="@{/dashboard/campagnes/{id}/grille/{rid}(id=${c.id},rid=${b.id})}">
-                    <input name="fonction" class="form-control form-control-sm" maxlength="120" required th:value="${b.fonction}">
+                    <span class="choix-libre">
+                      <select class="form-select form-select-sm choix-liste" required aria-label="Catégorie">
+                        <option value="">Catégorie…</option>
+                        <option th:each="pf : ${profils}" th:value="${pf}" th:text="${pf}">Agent recenseur</option>
+                        <option value="__autre">Autre (à saisir)…</option></select>
+                      <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" placeholder="Catégorie à saisir" th:value="${b.fonction}"></span>
                     <select name="mode" class="form-select form-select-sm">
                       <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()}" th:selected="${b.mode == m}">m</option></select>
                     <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" th:value="${b.montant.stripTrailingZeros().toPlainString()}">
@@ -267,8 +272,12 @@
       </div>
       <form th:if="${peutGererGrille}" class="grille-form grille-add" method="post" th:action="@{/dashboard/campagnes/{id}/grille(id=${c.id})}">
         <span class="grille-add-title">Ajouter une catégorie</span>
-        <input name="fonction" class="form-control form-control-sm" maxlength="120" required placeholder="Catégorie (ex. Agent recenseur)" list="grille-fonctions">
-        <datalist id="grille-fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
+        <span class="choix-libre">
+                      <select class="form-select form-select-sm choix-liste" required aria-label="Catégorie">
+                        <option value="">Catégorie…</option>
+                        <option th:each="pf : ${profils}" th:value="${pf}" th:text="${pf}">Agent recenseur</option>
+                        <option value="__autre">Autre (à saisir)…</option></select>
+                      <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" placeholder="Catégorie à saisir"></span>
         <select name="mode" class="form-select form-select-sm">
           <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'">m</option></select>
         <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant">

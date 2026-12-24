@@ -5366,3 +5366,9 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
 .sup-camp-top { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.86rem; }
 .sup-camp-top b { color: var(--sup-1); }
 @media (max-width: 760px) { .sup-cockpit { padding: 1rem 0.9rem 0.5rem; } }
+
+/* Liste de profils avec saisie libre (« Autre ») */
+.choix-libre { display: inline-flex; gap: 0.35rem; align-items: center; min-width: 0; }
+.choix-libre .choix-saisie[hidden] { display: none !important; }
+label > .choix-libre { display: flex; }
+.choix-libre .choix-liste { min-width: 11rem; }

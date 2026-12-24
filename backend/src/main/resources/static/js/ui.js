@@ -168,3 +168,55 @@ window.addEventListener('load', function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Liste de profils avec « Autre (à saisir)… » : <span class="choix-libre"><select class="choix-liste">
+// …<option value="__autre">…</option></select><input class="choix-saisie" name="…"></span>.
+// Le champ texte porte la valeur envoyée ; il n'apparaît que pour « Autre ».
+window.choixLibre = (function () {
+  function norm(s) { return (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function annoncer(inp) {
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // Sélectionne l'option qui correspond au texte, sinon « Autre » (texte non vide).
+  function depuisSaisie(bloc) {
+    var sel = bloc.querySelector('.choix-liste'), inp = bloc.querySelector('.choix-saisie');
+    var o = Array.prototype.find.call(sel.options, function (x) { return x.value !== '__autre' && x.value && norm(x.value) === norm(inp.value); });
+    sel.value = o ? o.value : (inp.value.trim() ? '__autre' : '');
+    afficher(bloc, false);
+  }
+  function afficher(bloc, focus) {
+    var sel = bloc.querySelector('.choix-liste'), inp = bloc.querySelector('.choix-saisie');
+    var autre = sel.value === '__autre';
+    inp.hidden = !autre;
+    inp.required = autre;
+    if (autre && focus) inp.focus();
+  }
+  function brancher(bloc) {
+    if (bloc.dataset.branche) return;
+    bloc.dataset.branche = '1';
+    var sel = bloc.querySelector('.choix-liste'), inp = bloc.querySelector('.choix-saisie');
+    sel.addEventListener('change', function () {
+      if (sel.value === '__autre') inp.value = '';
+      else inp.value = sel.value;
+      afficher(bloc, true);
+      annoncer(inp);
+    });
+    depuisSaisie(bloc);
+  }
+  /** Remplace les options (ex. catégories de la grille d'une campagne), en gardant « Autre ». */
+  function options(bloc, valeurs) {
+    var sel = bloc.querySelector('.choix-liste');
+    var autre = sel.querySelector('option[value="__autre"]');
+    var vide = sel.querySelector('option[value=""]');
+    sel.innerHTML = '';
+    if (vide) sel.appendChild(vide);
+    valeurs.forEach(function (v) { var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+    if (autre) sel.appendChild(autre);
+    depuisSaisie(bloc);
+  }
+  function init() { document.querySelectorAll('.choix-libre').forEach(brancher); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+  return { options: options, brancher: brancher };
+})();
