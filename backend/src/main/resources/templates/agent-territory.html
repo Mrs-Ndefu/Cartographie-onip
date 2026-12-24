@@ -29,7 +29,7 @@
     </nav>
   </header>
 
-  <section class="agents-messages">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 alert-persistent" th:text="${error}">-</div>
   </section>
@@ -157,7 +157,7 @@
         </form>
 
         <form th:if="${target.zoneId != null}" th:action="@{/dashboard/agents/{id}/territoire(id=${target.id})}" method="post"
-              class="assign-remove" onsubmit="return confirm('Retirer cette personne de sa zone ? Elle ne pourra plus rien enregistrer.');">
+              class="assign-remove" data-confirm="Retirer cette personne de sa zone ?" data-confirm-texte="Elle ne pourra plus rien enregistrer tant qu’une zone ne lui est pas confiée." data-confirm-ok="Retirer" data-confirm-danger>
           <button type="submit" class="btn btn-link btn-sm text-danger">Retirer de sa zone</button>
         </form>
       </div>

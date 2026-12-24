@@ -15,7 +15,7 @@
     </details>
   </th:block>
   <form th:if="${c.statut.name() == 'DEMANDE' or c.statut.name() == 'APPROUVE'}" th:action="@{/dashboard/conges/{id}/annuler(id=${c.id})}" method="post"
-        class="d-inline" onsubmit="return confirm('Annuler ce congé ?')">
+        class="d-inline" data-confirm="Annuler ce congé ?" data-confirm-ok="Annuler le congé" data-confirm-danger>
     <input type="hidden" name="depuis" th:value="${depuis}">
     <button class="btn btn-sm btn-outline-secondary btn-icon" title="Annuler le congé" aria-label="Annuler le congé"><svg class="act-ico" aria-hidden="true"><use href="#si-ban"/></svg></button>
   </form>

@@ -27,7 +27,7 @@
       </a>
     </nav>
   </header>
-  <section class="agents-messages" style="padding:0 1.75rem">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
@@ -52,15 +52,15 @@
             <form th:action="@{/dashboard/paie/{id}/recalculer(id=${e.id})}" method="post" class="d-inline">
               <button class="btn btn-sm btn-outline-primary">Recalculer</button></form>
             <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="d-inline"
-                  onsubmit="return confirm('Soumettre cet état à la DGA Finances ? Il ne pourra plus être modifié, sauf rejet.')">
+                  data-confirm="Soumettre cet état à la DGA Finances ?" data-confirm-texte="Il ne pourra plus être modifié, sauf rejet." data-confirm-ok="Soumettre">
               <button class="btn btn-sm btn-primary">Soumettre à la DGA Finances</button></form>
             <form th:action="@{/dashboard/paie/{id}/supprimer(id=${e.id})}" method="post" class="d-inline"
-                  onsubmit="return confirm('Supprimer ce brouillon ?')">
+                  data-confirm="Supprimer ce brouillon ?" data-confirm-ok="Supprimer" data-confirm-danger>
               <button class="btn btn-sm btn-link text-danger">Supprimer le brouillon</button></form>
           </th:block>
           <th:block th:if="${peutValider and e.statut.name() == 'SOUMIS'}">
             <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="d-inline"
-                  onsubmit="return confirm('Valider cet état de paie ?')">
+                  data-confirm="Valider cet état de paie ?" data-confirm-ok="Valider">
               <button class="btn btn-sm btn-success">Valider</button></form>
             <details class="d-inline-block conge-refus">
               <summary class="btn btn-sm btn-outline-danger">Rejeter</summary>
@@ -71,7 +71,7 @@
             </details>
           </th:block>
           <form th:if="${peutValider and e.statut.name() == 'VALIDE'}" th:action="@{/dashboard/paie/{id}/payer(id=${e.id})}" method="post" class="d-inline"
-                onsubmit="return confirm('Confirmer que cet état a été payé ?')">
+                data-confirm="Confirmer que cet état a été payé ?" data-confirm-ok="Marquer comme payé">
             <button class="btn btn-sm btn-success">Marquer payé</button></form>
         </div>
       </div>

@@ -31,7 +31,7 @@
       </a>
     </nav>
   </header>
-  <section class="agents-messages" style="padding:0 1.75rem">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
@@ -87,7 +87,7 @@
       <h2>Résilier le contrat</h2>
       <p class="acc-card-sub">Fin anticipée : démission, abandon de poste, faute, fin de la campagne avant la date prévue…</p>
       <form th:action="@{/dashboard/contrats/{id}/resilier(id=${c.id})}" method="post" class="pers-inline"
-            onsubmit="return confirm('Résilier ce contrat ? Il ne pourra plus être modifié.')">
+            data-confirm="Résilier ce contrat ?" data-confirm-texte="Il ne pourra plus être modifié." data-confirm-ok="Résilier" data-confirm-danger>
         <label class="pers-check">Dernier jour <input type="date" name="date" class="form-control form-control-sm" th:value="${today}" required></label>
         <input name="motif" class="form-control form-control-sm" placeholder="Motif" maxlength="300" required style="max-width:420px">
         <button class="btn btn-sm btn-outline-danger">Résilier</button>

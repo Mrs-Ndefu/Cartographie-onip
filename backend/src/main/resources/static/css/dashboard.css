@@ -5164,7 +5164,7 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
 .agents-messages.toasts .alert {
   pointer-events: auto; margin: 0 !important; padding: 0.8rem 2.4rem 0.8rem 1rem !important; position: relative;
   font-size: 0.9rem; font-weight: 500; box-shadow: inset 4px 0 0 currentColor, 0 10px 28px rgba(16, 24, 40, 0.18);
-  animation: toast-in 0.35s ease-out both;
+  animation: toast-glisse 0.35s ease-out both;
 }
 .agents-messages.toasts .alert-success { box-shadow: inset 4px 0 0 #22a35a, 0 10px 28px rgba(16, 24, 40, 0.18); }
 .agents-messages.toasts .alert-danger { box-shadow: inset 4px 0 0 #dc4646, 0 10px 28px rgba(16, 24, 40, 0.18); }
@@ -5175,7 +5175,9 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
   line-height: 1; color: inherit; opacity: 0.55; cursor: pointer; padding: 0.2rem 0.35rem;
 }
 .toast-fermer:hover { opacity: 1; }
-@keyframes toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.agents-messages.toasts .alert.alert-fade-out { animation: none; }
+.agents-messages.toasts .alert.is-leaving { animation: sirh-fade-out 0.4s ease forwards; }
+@keyframes toast-glisse { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   dialog.ui-confirm[open], .agents-messages.toasts .alert { animation: none; }
 }

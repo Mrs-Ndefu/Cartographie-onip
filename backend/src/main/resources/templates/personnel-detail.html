@@ -29,7 +29,7 @@
       </a>
     </nav>
   </header>
-  <section class="agents-messages" style="padding:0 1.75rem">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
@@ -96,7 +96,7 @@
           <span th:text="${d.agent.username}">login</span> · <span th:text="${d.agent.role.label()}">rôle</span>
           <span th:unless="${d.agent.active}" class="camp-low"> · compte désactivé</span></p>
         <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/compte/delier(id=${d.id})}" method="post"
-              onsubmit="return confirm('Retirer le lien entre ce dossier et ce compte ? Le compte n\'est pas modifié.')">
+              data-confirm="Retirer le lien entre ce dossier et ce compte ?" data-confirm-texte="Le compte lui-même n’est pas modifié." data-confirm-ok="Retirer le lien" data-confirm-danger>
           <button class="btn btn-sm btn-outline-secondary">Délier</button>
         </form>
       </th:block>
@@ -229,7 +229,7 @@
             <td class="num" th:text="${p.tailleLisible()}">0</td>
             <td th:text="${#temporals.format(p.deposeAt(), 'dd/MM/yyyy HH:mm')} + (${p.deposePar() != null} ? ' · ' + ${p.deposePar()} : '')">date</td>
             <td><form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/pieces/{p}/supprimer(id=${d.id},p=${p.id()})}" method="post"
-                      onsubmit="return confirm('Supprimer cette pièce du dossier ?')">
+                      data-confirm="Supprimer cette pièce du dossier ?" data-confirm-texte="Le fichier sera définitivement retiré du dossier." data-confirm-ok="Supprimer" data-confirm-danger>
                 <button class="btn btn-sm btn-outline-danger btn-icon" title="Supprimer la pièce" aria-label="Supprimer la pièce"><svg class="act-ico" aria-hidden="true"><use href="#si-trash"/></svg></button></form></td>
           </tr>
         </tbody>

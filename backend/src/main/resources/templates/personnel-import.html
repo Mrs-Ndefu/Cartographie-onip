@@ -28,7 +28,7 @@
       </a>
     </nav>
   </header>
-  <section class="agents-messages" style="padding:0 1.75rem">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
@@ -69,7 +69,7 @@
         <button class="btn btn-sm btn-outline-primary">Importer la liste (remplace l'actuelle)</button>
       </form>
       <form th:if="${staffCount > 0}" th:action="@{/dashboard/agents/create-all}" method="post" class="mt-2"
-            onsubmit="return confirm('Créer un compte pour chaque personne de la liste qui n’en a pas encore ?')">
+            data-confirm="Créer les comptes ?" data-confirm-texte="Un compte sera créé pour chaque personne de la liste qui n’en a pas encore." data-confirm-ok="Créer les comptes">
         <button class="btn btn-sm btn-primary">Créer tous les comptes</button>
       </form>
     </section>
