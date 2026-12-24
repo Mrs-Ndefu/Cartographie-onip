@@ -53,7 +53,7 @@
           <thead><tr><th>Personne</th><th>Type</th><th>Période</th><th>Jours</th><th>Payé</th><th>Motif</th><th>Statut</th><th th:if="${peutGerer}"></th></tr></thead>
           <tbody>
             <tr th:each="c : ${conges}">
-              <td><a th:href="@{/dashboard/personnel/{id}(id=${c.dossier.id})}" th:text="${c.dossier.nomComplet}">Nom</a>
+              <td><a th:if="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:href="@{/dashboard/personnel/{id}(id=${c.dossier.id})}" th:text="${c.dossier.nomComplet}">Nom</a><span th:unless="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:text="${c.dossier.nomComplet}">Nom</span>
                 <small class="d-block text-muted" th:text="${c.dossier.matricule}">MAT</small></td>
               <td th:text="${c.type.label()}">t</td>
               <td th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">p</td>

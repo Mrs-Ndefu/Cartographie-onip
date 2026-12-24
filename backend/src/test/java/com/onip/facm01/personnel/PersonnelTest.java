@@ -161,8 +161,18 @@ class PersonnelTest {
         mvc.perform(get("/dashboard").with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isForbidden());
         mvc.perform(get("/dashboard/agents").with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isForbidden());
 
-        // Direction générale et super-superviseur : lecture seule.
-        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.DGA_FINANCES)) {
+        // Direction générale : pas de dossiers du personnel, ni dans le menu.
+        Agent dgRh = agent(AgentRole.DIRECTION_GENERALE);
+        for (String p : List.of("/dashboard/personnel", fiche)) {
+            mvc.perform(get(p).with(user(dgRh.getUsername()).roles("DIRECTION_GENERALE"))).andExpect(status().isForbidden());
+        }
+        String accueilDg = mvc.perform(get("/dashboard/stats").with(user(dgRh.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(accueilDg).doesNotContain("Dossiers du personnel", "/dashboard/contrats", "/dashboard/affectations")
+                .contains("/dashboard/conges");
+
+        // DGA Finances : lecture seule.
+        for (AgentRole role : List.of(AgentRole.DGA_FINANCES)) {
             Agent a = agent(role);
             for (String p : List.of("/dashboard/personnel", fiche)) {
                 String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))

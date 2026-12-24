@@ -112,7 +112,8 @@ public class SecurityConfig {
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
                 //   agents" (crée/gère les AGENT qui lui sont affectés) et son profil.
                 // - DIRECTION_GENERALE : la page de statistiques, et les fiches des foyers (et leurs
-                //   photos) en lecture, ouvertes depuis la liste des foyers de cette page.
+                //   photos) en lecture, ouvertes depuis la liste des foyers de cette page ; congés, paie
+                //   et rapports en lecture ; pas de dossiers du personnel, contrats ni affectations.
                 // - GESTIONNAIRE_RH : dossiers du personnel, contrats, congés, préparation de la paie ;
                 //   consulte l'accueil, les campagnes et les présences.
                 // - DGA_FINANCES : valide les états de paie et fixe les retenues ; consulte le reste du SIRH
@@ -146,15 +147,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/dashboard/conges", "/dashboard/conges/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
                         // Dossiers du personnel (SIRH) : gestion par les RH et les administrateurs,
-                        // consultation en plus pour la Direction générale et la DGA Finances
-                        // (pas le super-superviseur : opérations seulement).
+                        // consultation en plus pour la DGA Finances (ni la Direction générale, ni le
+                        // super-superviseur : pas de partie ressources humaines).
                         .requestMatchers("/dashboard/personnel/new", "/dashboard/personnel/*/edit",
                                 "/dashboard/personnel/import", "/dashboard/personnel/modele.xlsx")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/personnel", "/dashboard/personnel/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/personnel", "/dashboard/personnel/*", "/dashboard/personnel/*/pieces/*")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         // Contrats et affectations : mêmes droits que les dossiers du personnel.
                         .requestMatchers("/dashboard/contrats/new", "/dashboard/contrats/*/edit", "/dashboard/contrats/*/renouveler")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
@@ -162,7 +163,7 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/contrats", "/dashboard/contrats/*", "/dashboard/contrats/*/imprimer",
                                 "/dashboard/affectations")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         // Campagnes : création, modification, démarrage, clôture et équipe réservés à
                         // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).

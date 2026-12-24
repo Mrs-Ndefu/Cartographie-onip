@@ -38,7 +38,7 @@ public class CongeController {
 
     private Agent viewer(Authentication auth, Model model, boolean gerer) {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
-        if (!agent.getRole().canViewPersonnel() || (gerer && !agent.getRole().canManagePersonnel())) {
+        if (!agent.getRole().canViewConges() || (gerer && !agent.getRole().canManagePersonnel())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (model != null) {

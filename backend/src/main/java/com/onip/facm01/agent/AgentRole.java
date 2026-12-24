@@ -156,12 +156,19 @@ public enum AgentRole {
 
     // Page d'accueil après connexion au tableau de bord web (cf. SecurityConfig#dashboardFilterChain,
     // qui applique la même logique dans son successHandler — ce booléen y sert de référence).
-    // Dossiers du personnel (SIRH) : consultation (Direction générale et super-superviseur en lecture
-    // seule) et gestion (ressources humaines et administrateurs). Cf. PersonnelService, SecurityConfig.
+    // Dossiers du personnel, contrats et affectations (SIRH) : consultation par la DGA Finances
+    // (lecture seule) et gestion par les ressources humaines et les administrateurs. Cf.
+    // PersonnelService, SecurityConfig.
     public boolean canViewPersonnel() {
         // Le super-superviseur suit les opérations seulement (foyers, campagnes, présences,
-        // statistiques), en lecture seule : pas de données RH ni de paie.
-        return canManagePersonnel() || this == DIRECTION_GENERALE || this == DGA_FINANCES;
+        // statistiques), en lecture seule : pas de données RH ni de paie. La Direction générale
+        // ne voit pas la partie ressources humaines (dossiers, contrats, affectations).
+        return canManagePersonnel() || this == DGA_FINANCES;
+    }
+
+    // Congés et permissions : en plus des profils ci-dessus, la Direction générale (lecture).
+    public boolean canViewConges() {
+        return canViewPersonnel() || this == DIRECTION_GENERALE;
     }
 
     // Paie : consultation (sans le super-superviseur : montants individuels), préparation par les RH

@@ -159,7 +159,12 @@ class ContratTest {
                 fiche + "/imprimer", "/dashboard/affectations", "/dashboard/personnel/" + d.getId())) {
             mvc.perform(get(p).with(user(rh.getUsername()).roles("GESTIONNAIRE_RH"))).andExpect(status().isOk());
         }
-        for (AgentRole role : List.of(AgentRole.DIRECTION_GENERALE, AgentRole.DGA_FINANCES)) {
+        // Direction générale : pas de partie ressources humaines (contrats, affectations).
+        Agent dgRh = compte(AgentRole.DIRECTION_GENERALE);
+        for (String p : List.of("/dashboard/contrats", fiche, fiche + "/imprimer", "/dashboard/affectations")) {
+            mvc.perform(get(p).with(user(dgRh.getUsername()).roles("DIRECTION_GENERALE"))).andExpect(status().isForbidden());
+        }
+        for (AgentRole role : List.of(AgentRole.DGA_FINANCES)) {
             Agent a = compte(role);
             for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations")) {
                 String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))

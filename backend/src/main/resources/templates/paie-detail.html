@@ -117,7 +117,7 @@
           <thead><tr><th>Personne</th><th>Élément</th><th>Calcul</th><th>Base</th><th>Primes</th><th>Retenues</th><th>Net</th><th>Paiement</th></tr></thead>
           <tbody>
             <tr th:each="l : ${lignes}" th:id="'l-' + ${l.id}" th:classappend="${l.alerte != null} ? 'paie-alerte'">
-              <td><a th:href="@{/dashboard/personnel/{id}(id=${l.dossier.id})}" th:text="${l.dossier.nomComplet}">Nom</a>
+              <td><a th:if="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:href="@{/dashboard/personnel/{id}(id=${l.dossier.id})}" th:text="${l.dossier.nomComplet}">Nom</a><span th:unless="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:text="${l.dossier.nomComplet}">Nom</span>
                 <small class="d-block text-muted" th:text="${l.dossier.matricule}">MAT</small></td>
               <td><span th:text="${l.libelle}">e</span>
                 <small th:if="${l.campagne != null}" class="d-block text-muted" th:text="${l.campagne.nom}">c</small></td>

@@ -83,11 +83,12 @@ class CongeTest {
                 .andExpect(status().is3xxRedirection());
         assertThat(service.deDossier(d.getId())).anyMatch(x -> x.getType() == TypeConge.CONGE_ANNUEL && x.getStatut() == StatutConge.APPROUVE);
 
-        for (String p : List.of("/dashboard/conges", "/dashboard/personnel/" + d.getId())) {
-            String html = mvc.perform(get(p).with(user(dg.getUsername()).roles("DIRECTION_GENERALE"))).andExpect(status().isOk())
-                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).as(p).contains("Congé annuel").doesNotContain("method=\"post\"");
-        }
+        // Direction générale : voit les congés (sans lien vers les dossiers), pas le dossier lui-même.
+        String congesDg = mvc.perform(get("/dashboard/conges").with(user(dg.getUsername()).roles("DIRECTION_GENERALE"))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(congesDg).contains("Congé annuel").doesNotContain("method=\"post\"", "/dashboard/personnel/" + d.getId());
+        mvc.perform(get("/dashboard/personnel/" + d.getId()).with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isForbidden());
         assertThat(mvc.perform(get("/dashboard/personnel/" + d.getId()).with(user(rh.getUsername()).roles("GESTIONNAIRE_RH")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("/dashboard/conges/").contains("Enregistrer le profil de paie");
