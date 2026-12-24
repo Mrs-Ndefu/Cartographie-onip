@@ -193,6 +193,10 @@ public class DashboardController {
             Authentication authentication,
             Model model) {
         addCurrentAgent(authentication, model);
+        // Direction générale et DGA Finances : liste des foyers juste après la qualité des fiches,
+        // graphique « Foyers par province » en bas de la page (cf. stats.html).
+        model.addAttribute("vueDirection", authentication.getAuthorities().stream().map(Object::toString)
+                .anyMatch(r -> r.equals("ROLE_DIRECTION_GENERALE") || r.equals("ROLE_DGA_FINANCES")));
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
         String[] lieu = resolvePlace(province, ville, commune);
         GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, statut, zone, dateFrom, dateTo);

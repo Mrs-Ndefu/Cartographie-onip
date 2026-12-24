@@ -115,18 +115,19 @@ public class SecurityConfig {
                 //   photos) en lecture, ouvertes depuis la liste des foyers de cette page.
                 // - GESTIONNAIRE_RH : dossiers du personnel, contrats, congés, préparation de la paie ;
                 //   consulte l'accueil, les campagnes et les présences.
-                // - DGA_FINANCES : valide les états de paie et fixe les retenues ; consulte le reste du SIRH.
+                // - DGA_FINANCES : valide les états de paie et fixe les retenues ; consulte le reste du SIRH
+                //   et, comme la Direction générale, la page de statistiques (fiches des foyers en lecture).
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login").permitAll()
                         // Contours de la carte : chiffres agrégés par zone, aussi pour la carte de la
                         // page Statistiques de la Direction générale.
                         .requestMatchers(HttpMethod.GET, "/dashboard/boundaries/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
                         .requestMatchers(HttpMethod.GET, "/dashboard/stats", "/dashboard/stats/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES")
                         // Paie : validation, rejet et paiement par la DGA Finances seule ; préparation par
                         // les RH et les administrateurs ; consultation en plus par la Direction générale.
                         .requestMatchers(HttpMethod.POST, "/dashboard/paie/*/valider", "/dashboard/paie/*/rejeter", "/dashboard/paie/*/payer")

@@ -144,7 +144,12 @@
       <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
     </div>
 
-    <div class="geo-grid geo-grid-solo">
+    <!-- Direction générale et DGA Finances : la liste des foyers vient ici, juste après la qualité des fiches. -->
+    <th:block th:if="${vueDirection}"><div th:replace="~{:: listeFoyers}"></div></th:block>
+
+    <!-- Graphique par lieu : ici pour les autres profils, en bas de la page pour la Direction. -->
+    <th:block th:unless="${vueDirection}">
+    <div class="geo-grid geo-grid-solo" th:fragment="graphiqueLieux">
       <div class="chart-card">
         <h2 th:text="'Foyers par ' + ${#strings.toLowerCase(geo.childLevel.label)} + (${geo.rows.size() > 15} ? ' — les 15 premiers' : '')">Foyers par commune</h2>
         <div class="geo-chart-wrap" th:style="'height:' + ${T(java.lang.Math).max(140, T(java.lang.Math).min(15, geo.rows.size()) * 30 + 40)} + 'px'">
@@ -153,6 +158,8 @@
         <p th:if="${geo.rows.isEmpty()}" class="geo-empty">Aucun enregistrement pour ces filtres.</p>
       </div>
     </div>
+
+    </th:block>
 
     <div class="chart-card geo-table-card">
       <div class="geo-card-head">
@@ -259,7 +266,8 @@
 
     <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; recherche au fil de la
          saisie (form.js-live-search, cf. app.js) et pagination ; chaque code ouvre la fiche. -->
-    <div class="chart-card geo-table-card js-live-card" id="foyers">
+    <th:block th:unless="${vueDirection}">
+    <div class="chart-card geo-table-card js-live-card" id="foyers" th:fragment="listeFoyers">
       <div class="geo-card-head">
         <div>
           <h2 th:text="'Liste des foyers — ' + ${placeLabel}">Liste des foyers</h2>
@@ -269,10 +277,12 @@
         </div>
         <a class="link-btn" th:href="${links.foyersExport(geo.province, geo.ville, geo.commune, criteria.quartier, liste)}">Exporter la liste (CSV)</a>
       </div>
-      <!-- Tous les filtres au-dessus de la liste. Zone, lieu, statut et période sont ceux de toute la
-           page (un changement recharge la page, ouverte sur la liste) ; agent et GPS ne portent que
-           sur la liste ; la recherche suit la saisie (js-live-search). -->
-      <form th:action="@{/dashboard/stats} + '#foyers'" method="get" class="stats-filters foyers-filters js-stats-filters js-live-search" role="search">
+      <!-- Zone, province, ville et recherche au-dessus de la liste ; commune, quartier, statut, GPS,
+           agent et période dans les en-têtes des colonnes, comme la liste des foyers des autres pages
+           (champs rattachés au formulaire par form="foyers-form"). Zone, lieu, statut et période
+           valent pour toute la page (un changement la recharge, ouverte sur la liste) ; agent et GPS
+           ne portent que sur la liste ; la recherche suit la saisie (js-live-search). -->
+      <form th:action="@{/dashboard/stats} + '#foyers'" method="get" id="foyers-form" class="stats-filters foyers-filters js-stats-filters js-live-search" role="search">
     <div class="stats-filters-inner">
       <label><span>Zone</span>
         <select name="zoneId" class="filter-select" data-reset="province ville commune quartier">
@@ -289,37 +299,6 @@
           <option value="">Toutes</option>
           <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${geo.ville != null and #strings.equalsIgnoreCase(v, geo.ville)}">Ville</option>
         </select></label>
-      <label><span>Commune</span>
-        <select name="commune" class="filter-select" data-reset="zoneId quartier" th:disabled="${zoneId != null}">
-          <option value="">Toutes</option>
-          <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
-        </select></label>
-      <label><span>Quartier</span>
-        <select name="quartier" class="filter-select" th:disabled="${geo.commune == null}">
-          <option value="">Tous</option>
-          <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${criteria.quartier != null and #strings.equalsIgnoreCase(q, criteria.quartier)}">Quartier</option>
-        </select></label>
-      <label><span>Statut</span>
-        <select name="statut" class="filter-select">
-          <option value="">Tous</option>
-          <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
-          <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
-          <option value="a_verifier" th:selected="${statut == 'a_verifier'}">À vérifier</option>
-        </select></label>
-      <label><span>Agent</span>
-        <select name="agent" class="filter-select">
-          <option value="">Tous</option>
-          <option th:each="a : ${agentsFoyers}" th:value="${a.id}" th:text="${a.label}" th:selected="${a.id == liste.agent}">Agent</option>
-        </select></label>
-      <label><span>Précision GPS</span>
-        <select name="gps" class="filter-select">
-          <option value="">Toutes</option>
-          <option value="imprecis" th:selected="${liste.gps == 'imprecis'}">Plus de 3 m (à contrôler)</option>
-        </select></label>
-      <label><span>Enregistré du</span>
-        <input type="date" name="dateFrom" class="filter-date" th:value="${dateFrom}"></label>
-      <label><span>au</span>
-        <input type="date" name="dateTo" class="filter-date" th:value="${dateTo}"></label>
       
       <a th:if="${filtered or liste.actifs()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn stats-filters-reset">Effacer les filtres</a>
         </div>
@@ -339,13 +318,59 @@
             <tr>
               <th data-sort="text">Code</th>
               <th data-sort="text">Chef de foyer</th>
-              <th data-sort="text">Commune</th>
-              <th data-sort="text">Quartier</th>
+              <th data-sort="text">
+                <div class="th-with-filter">
+                  <span>Commune</span>
+                  <select name="commune" form="foyers-form" class="filter-select filter-select-column js-col-filter" data-reset="zoneId quartier" th:disabled="${zoneId != null}" aria-label="Filtrer par commune">
+                    <option value="">Toutes</option>
+                    <option th:each="c : ${communes}" th:value="${c}" th:text="${c}" th:selected="${geo.commune != null and #strings.equalsIgnoreCase(c, geo.commune)}">Commune</option>
+                  </select>
+                </div>
+              </th>
+              <th data-sort="text">
+                <div class="th-with-filter">
+                  <span>Quartier</span>
+                  <select name="quartier" form="foyers-form" class="filter-select filter-select-column js-col-filter" th:disabled="${geo.commune == null}" aria-label="Filtrer par quartier">
+                    <option value="">Tous</option>
+                    <option th:each="q : ${quartiers}" th:value="${q}" th:text="${q}" th:selected="${criteria.quartier != null and #strings.equalsIgnoreCase(q, criteria.quartier)}">Quartier</option>
+                  </select>
+                </div>
+              </th>
               <th data-sort="text">Adresse</th>
               <th data-sort="num" class="num">Personnes</th>
-              <th data-sort="text">Statut</th>
-              <th data-sort="text">Agent</th>
-              <th data-sort="num" class="num">Enregistré le</th>
+              <th data-sort="text">
+                <div class="th-with-filter">
+                  <span>Statut</span>
+                  <select name="statut" form="foyers-form" class="filter-select filter-select-column js-col-filter" aria-label="Filtrer par statut">
+                    <option value="">Tous</option>
+                    <option value="complet" th:selected="${statut == 'complet'}">Complet</option>
+                    <option value="incomplet" th:selected="${statut == 'incomplet'}">Incomplet</option>
+                    <option value="a_verifier" th:selected="${statut == 'a_verifier'}">À vérifier</option>
+                  </select>
+                  <select name="gps" form="foyers-form" class="filter-select filter-select-column js-col-filter" title="Précision du relevé GPS" aria-label="Filtrer par précision GPS">
+                    <option value="">GPS : tous</option>
+                    <option value="imprecis" th:selected="${liste.gps == 'imprecis'}">GPS &gt; 3 m</option>
+                  </select>
+                </div>
+              </th>
+              <th data-sort="text">
+                <div class="th-with-filter">
+                  <span>Agent</span>
+                  <select name="agent" form="foyers-form" class="filter-select filter-select-column js-col-filter" aria-label="Filtrer par agent">
+                    <option value="">Tous</option>
+                    <option th:each="a : ${agentsFoyers}" th:value="${a.id}" th:text="${a.label}" th:selected="${a.id == liste.agent}">Agent</option>
+                  </select>
+                </div>
+              </th>
+              <th data-sort="num" class="num">
+                <div class="th-with-filter th-with-filter-stacked">
+                  <span>Enregistré le</span>
+                  <div class="filter-date-group">
+                    <input type="date" name="dateFrom" form="foyers-form" class="filter-date filter-date-column js-col-filter" th:value="${dateFrom}" title="Du" aria-label="Enregistré du">
+                    <input type="date" name="dateTo" form="foyers-form" class="filter-date filter-date-column js-col-filter" th:value="${dateTo}" title="Au" aria-label="Enregistré au">
+                  </div>
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -389,6 +414,8 @@
         </ul>
       </nav>
     </div>
+
+    </th:block>
 
     <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres. -->
     <div class="chart-card geo-map-card" id="carte">
@@ -488,6 +515,11 @@
     </div>
   </section>
 
+  <!-- Direction générale et DGA Finances : le graphique par lieu en bas de la page. -->
+  <section th:if="${vueDirection}" class="demo-section" id="graphique-lieux">
+    <div th:replace="~{:: graphiqueLieux}"></div>
+  </section>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/chart.js@4/dist/chart.umd.js"></script>
   <script th:inline="javascript">
@@ -559,7 +591,7 @@
 
     // Filtres du haut de la page : rechargement dès qu'un filtre change ; changer un lieu efface
     // ce qui en dépend (ville, commune, quartier), et une zone remplace le lieu.
-    document.querySelectorAll('.js-stats-filters select, .js-stats-filters input').forEach(function (el) {
+    document.querySelectorAll('.js-stats-filters select, .js-stats-filters input, .js-col-filter').forEach(function (el) {
       el.addEventListener('change', function () {
         var form = el.form;
         (el.dataset.reset || '').split(' ').filter(Boolean).forEach(function (name) {
@@ -571,8 +603,10 @@
     });
 
     // Tableau : tri en cliquant sur un titre de colonne (nombres : du plus grand au plus petit).
-    document.querySelectorAll('.geo-table th[data-sort]').forEach(function (th, col) {
-      th.addEventListener('click', function () {
+    document.querySelectorAll('.geo-table th[data-sort]').forEach(function (th) {
+      var col = th.cellIndex;
+      th.addEventListener('click', function (e) {
+        if (e.target.closest('select, input, option')) return; // clic dans un filtre de colonne
         var tbody = th.closest('table').querySelector('tbody');
         var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr')).filter(function (r) { return r.cells.length > 1; });
         var num = th.dataset.sort === 'num';

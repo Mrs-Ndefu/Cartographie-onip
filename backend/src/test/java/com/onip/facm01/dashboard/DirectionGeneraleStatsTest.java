@@ -92,6 +92,34 @@ class DirectionGeneraleStatsTest {
     }
 
     @Test
+    void directionAndDgaFinancesSeeListAfterQualityAndChartAtBottom() throws Exception {
+        String dga = "dga-stats-" + UUID.randomUUID().toString().substring(0, 6) + "@test.local";
+        agentRepository.save(new Agent(UUID.randomUUID(), dga, "x", "DGA Stats Test", AgentRole.DGA_FINANCES));
+        for (var who : List.of(user(LOGIN).roles("DIRECTION_GENERALE"), user(dga).roles("DGA_FINANCES"))) {
+            String html = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                            .param("commune", commune).with(who))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            int qualite = html.indexOf("Qualité des fiches");
+            int liste = html.indexOf("id=\"foyers\"");
+            int population = html.indexOf("id=\"population\"");
+            int graphique = html.indexOf("id=\"geo-chart\"");
+            assertThat(qualite).isPositive();
+            assertThat(liste).isGreaterThan(qualite).isLessThan(html.indexOf("id=\"quartiers\""));
+            assertThat(graphique).isGreaterThan(population);
+            // Filtres de la liste dans les en-têtes des colonnes, rattachés au formulaire.
+            assertThat(html).contains("form=\"foyers-form\"", "th-with-filter");
+            // Fiche d'un foyer ouverte depuis la liste.
+            mvc.perform(get("/dashboard/households/" + household.getId()).with(who)).andExpect(status().isOk());
+        }
+        // Les autres profils gardent l'ordre habituel (graphique avant la liste).
+        String admin = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                        .param("commune", commune).with(user("admin@test.local").roles("SUPER_ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(admin.indexOf("id=\"geo-chart\"")).isLessThan(admin.indexOf("id=\"foyers\""));
+        assertThat(admin).contains("form=\"foyers-form\"");
+    }
+
+    @Test
     void searchesAndPagesByTwenty() throws Exception {
         for (int i = 0; i < 20; i++) {
             Household h = new Household(UUID.randomUUID());
@@ -123,7 +151,7 @@ class DirectionGeneraleStatsTest {
         assertThat(none).contains("Aucun foyer ne correspond à « zzzz ».");
 
         // Tous les filtres au-dessus de la liste, dont l'agent et la précision GPS (liste seulement).
-        assertThat(page1).contains("foyers-filters", "name=\"agent\"", "name=\"gps\"", "Plus de 3 m (à contrôler)",
+        assertThat(page1).contains("foyers-filters", "name=\"agent\"", "name=\"gps\"", "GPS &gt; 3 m",
                 "value=\"a_verifier\"");
         String gps = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("gps", "imprecis").param("statut", "complet").with(dg))
