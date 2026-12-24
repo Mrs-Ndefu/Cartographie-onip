@@ -373,7 +373,17 @@ public class GeoStatsService {
 
     /** Un foyer de la liste de la page Statistiques. */
     public record Foyer(UUID id, String code, String chef, String commune, String quartier, String adresse,
-                        long personnes, String statut, String agent, Instant cree, String agentEmail) {
+                        long personnes, String statut, String agent, Instant cree, String agentEmail,
+                        String province, String ville, Double gpsPrecision, String agentMatricule) {
+        /** Relevé GPS au-delà de la cible (ou inconnu) : signalé dans la colonne Statut, comme au tableau de bord. */
+        public boolean gpsImprecis() {
+            return gpsPrecision == null || gpsPrecision > com.onip.facm01.household.HouseholdFilter.GPS_PRECISION_CIBLE;
+        }
+
+        public String gpsTexte() {
+            return gpsPrecision == null ? "GPS ?" : "GPS ±" + (int) Math.ceil(gpsPrecision) + " m";
+        }
+
         public String statutTexte() {
             return switch (statut == null ? "" : statut) {
                 case "COMPLET" -> "Complet";
@@ -506,7 +516,7 @@ public class GeoStatsService {
             + "'App. ' || NULLIF(TRIM(h.appartement), '')), "
             + "(SELECT COUNT(*) FROM household_members m WHERE m.household_id = h.id), h.status, "
             + "COALESCE(NULLIF(TRIM(a.full_name), ''), a.username), h.created_at, h.province, h.ville, "
-            + "CASE WHEN a.username LIKE '%@%' THEN a.username END "
+            + "CASE WHEN a.username LIKE '%@%' THEN a.username END, h.gps_precision, a.matricule "
             + "FROM households h LEFT JOIN agents a ON a.id = h.agent_id WHERE h.archived = false";
 
     private List<Foyer> foyerRows(String whereAndOrder, List<Object> args) {
@@ -516,7 +526,8 @@ public class GeoStatsService {
     private static Foyer foyer(java.sql.ResultSet rs) throws java.sql.SQLException {
         Timestamp cree = rs.getTimestamp(10);
         return new Foyer(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9), cree == null ? null : cree.toInstant(), rs.getString(13));
+                rs.getString(6), rs.getLong(7), rs.getString(8), rs.getString(9), cree == null ? null : cree.toInstant(), rs.getString(13),
+                rs.getString(11), rs.getString(12), rs.getObject(14) == null ? null : rs.getDouble(14), rs.getString(15));
     }
 
     /** Tableau des subdivisions au format CSV (séparateur « ; », lisible directement par Excel en français). */

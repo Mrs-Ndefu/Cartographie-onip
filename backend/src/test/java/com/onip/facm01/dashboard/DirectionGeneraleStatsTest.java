@@ -72,14 +72,14 @@ class DirectionGeneraleStatsTest {
         String html = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).with(user(LOGIN).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("Liste des foyers", household.getCodeMenage(), "MULUMBA KAZADI JEAN", "AVENUE TEST 12",
-                "/dashboard/households/" + household.getId(), "Foyers 1 à 1 sur 1", "Incomplet");
+        assertThat(html).contains("Foyers enregistrés", household.getCodeMenage(), "MULUMBA KAZADI JEAN", "status-badge status-incomplet", "AVENUE TEST 12",
+                "/dashboard/households/" + household.getId(), "1 à 1 sur 1 au total", "Incomplet");
         // Colonne Agent : nom et e-mail de l'agent (plus le matricule seul).
         assertThat(html).contains("Kabila Agent Liste", "@test.local");
         String parNom = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("search", "kabila agent").with(user(LOGIN).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(parNom).contains("Foyers 1 à 1 sur 1");
+        assertThat(parNom).contains("1 à 1 sur 1 au total");
         // Cloche : les foyers renvoient à la liste des incomplets de la page Statistiques.
         assertThat(html).contains("pending-notif-bell", "/dashboard/stats?statut=incomplet#foyers")
                 .doesNotContain("/dashboard/sites?incompletes=true");
@@ -139,30 +139,30 @@ class DirectionGeneraleStatsTest {
         var dg = user(LOGIN).roles("DIRECTION_GENERALE");
         String page1 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                 .param("commune", commune).with(dg)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page1).contains("Foyers 1 à 20 sur 21", "js-live-search", "foyersPage=1#foyers")
+        assertThat(page1).contains("1 à 20 sur 21 au total", "js-live-search", "foyersPage=1#foyers")
                 .contains(household.getCodeMenage());
         String page2 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("foyersPage", "1").with(dg))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page2).contains("Foyers 21 à 21 sur 21");
+        assertThat(page2).contains("21 à 21 sur 21 au total");
 
         // Recherche : nom d'un membre (pas seulement le chef), sans tenir compte des majuscules.
         String found = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("search", "marie").with(dg))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(found).contains("Foyers 1 à 1 sur 1", household.getCodeMenage(), "value=\"marie\"");
+        assertThat(found).contains("1 à 1 sur 1 au total", household.getCodeMenage(), "value=\"marie\"");
         String none = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("search", "zzzz").with(dg))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(none).contains("Aucun foyer ne correspond à « zzzz ».");
+        assertThat(none).contains("Aucun foyer ne correspond à « zzzz »");
 
         // Tous les filtres au-dessus de la liste, dont l'agent et la précision GPS (liste seulement).
-        assertThat(page1).contains("foyers-filters", "name=\"agent\"", "name=\"gps\"", "GPS &gt; 3 m",
+        assertThat(page1).contains("id=\"foyers-form\"", "name=\"agent\"", "name=\"gps\"", "GPS &gt; 3 m",
                 "value=\"a_verifier\"");
         String gps = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("gps", "imprecis").param("statut", "complet").with(dg))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(gps).contains("Foyers 1 à 20 sur 20").doesNotContain(household.getCodeMenage() + "</a>");
+        assertThat(gps).contains("1 à 20 sur 20 au total").doesNotContain(">" + household.getCodeMenage() + "</td>");
     }
 
     @Test

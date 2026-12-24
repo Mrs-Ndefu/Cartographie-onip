@@ -5130,3 +5130,6 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
 a.ph-chip-link { text-decoration: none; color: inherit; cursor: pointer; transition: filter 0.15s, transform 0.15s; }
 a.ph-chip-link:hover { filter: brightness(1.15); transform: translateY(-1px); text-decoration: underline; }
 a.ph-chip-link:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+
+/* Liste des foyers de la page Statistiques : même carte que le tableau des foyers. */
+.geo-list-card { margin-top: 1.25rem; }
