@@ -70,7 +70,8 @@
         <svg class="sirh-ico" aria-hidden="true"><use href="#si-map"/></svg>Zones et territoires</a>
     </th:block>
 
-    <div class="sirh-group">Ressources humaines</div>
+    <!-- Titre caché quand le profil n'a aucune page RH (Direction générale, par exemple). -->
+    <div th:if="${dossiers or registre}" class="sirh-group">Ressources humaines</div>
     <a th:if="${dossiers}" th:href="@{/dashboard/personnel}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/personnel')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-folder"/></svg>Dossiers du personnel</a>
     <a th:if="${registre}" th:href="@{/dashboard/agents}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/agents')} ? 'active'">

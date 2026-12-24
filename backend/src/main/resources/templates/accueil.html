@@ -116,7 +116,7 @@
         <span class="acc-kpi-value"><span th:text="${effectifs.onipActifs()}">0</span> / <span th:text="${effectifs.recruesActives()}">0</span></span>
         <span class="acc-kpi-sub" th:text="${effectifs.dossiers()} + ' dossier(s) · ' + ${effectifs.sansCompte()} + ' sans compte'">-</span>
       </a>
-      <div th:unless="${effectifs != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
+      <div th:unless="${effectifs != null or !currentAgent.role.canViewPersonnel()}" class="acc-kpi is-soon"><span class="acc-kpi-label">Effectif ONIP / recrutés</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">dossiers du personnel</span></div>
       <a th:if="${paieAValider != null}" class="acc-kpi acc-kpi-link acc-light c-green" th:href="@{/dashboard/rapports/masse-salariale}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-coins"/></svg></span>
         <span class="acc-kpi-label">Masse salariale (dernière paie)</span>
         <th:block th:if="${dernierePaie != null}">
@@ -139,7 +139,7 @@
         <span class="acc-kpi-value" th:text="${contratsFinProche}">0</span>
         <span class="acc-kpi-sub">dans les 15 prochains jours</span>
       </a>
-      <div th:unless="${contratsFinProche != null}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
+      <div th:unless="${contratsFinProche != null or !currentAgent.role.canViewPersonnel()}" class="acc-kpi is-soon"><span class="acc-kpi-label">Contrats qui se terminent</span><span class="acc-kpi-value">—</span><span class="acc-kpi-sub">service RH</span></div>
       <a th:if="${enConge != null}" class="acc-kpi acc-kpi-link acc-light c-teal" th:href="@{/dashboard/conges(enCours=true)}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span>
         <span class="acc-kpi-label">En congé aujourd'hui</span>
         <span class="acc-kpi-value" th:text="${enConge}">0</span>

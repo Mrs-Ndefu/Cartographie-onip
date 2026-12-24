@@ -170,6 +170,9 @@ class PersonnelTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(accueilDg).doesNotContain("Dossiers du personnel", "/dashboard/contrats", "/dashboard/affectations")
                 .contains("/dashboard/conges");
+        String accueilDgPage = mvc.perform(get("/dashboard/accueil").with(user(dgRh.getUsername()).roles("DIRECTION_GENERALE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(accueilDgPage).doesNotContain(">Ressources humaines<", "Effectif ONIP / recrutés", "Contrats qui se terminent");
 
         // DGA Finances : lecture seule.
         for (AgentRole role : List.of(AgentRole.DGA_FINANCES)) {
