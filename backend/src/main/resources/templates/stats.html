@@ -164,7 +164,6 @@
     <div class="chart-card geo-table-card">
       <div class="geo-card-head">
         <h2 th:text="${geo.childLevel.plural} + ' — ' + ${placeLabel}">Communes</h2>
-        <a class="link-btn" th:href="${links.export('/dashboard/stats/export.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter (CSV)</a>
       </div>
       <div class="table-scroll">
         <table class="households-table geo-table">
@@ -215,6 +214,9 @@
           </tfoot>
         </table>
       </div>
+      <div class="card-export">
+          <a class="link-btn" th:href="${links.export('/dashboard/stats/export.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter (CSV)</a>
+      </div>
     </div>
 
     <!-- Classement des quartiers du lieu, toutes communes confondues : ceux qui ont le plus de foyers. -->
@@ -227,7 +229,6 @@
           <p class="geo-card-note" th:unless="${geo.quartiersTotal > geo.quartiers.size()}"
              th:text="|${geo.quartiersTotal} quartier(s), du plus grand nombre de foyers au plus petit.|">Classement</p>
         </div>
-        <a th:unless="${geo.quartiers.isEmpty()}" class="link-btn" th:href="${links.export('/dashboard/stats/quartiers.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter le classement (CSV)</a>
       </div>
       <div class="table-scroll">
         <table class="households-table geo-table">
@@ -262,6 +263,9 @@
           </tbody>
         </table>
       </div>
+      <div class="card-export" th:unless="${geo.quartiers.isEmpty()}">
+          <a th:unless="${geo.quartiers.isEmpty()}" class="link-btn" th:href="${links.export('/dashboard/stats/quartiers.csv', geo.province, geo.ville, geo.commune, criteria.quartier)}">Exporter le classement (CSV)</a>
+      </div>
     </div>
 
     <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; recherche au fil de la
@@ -294,7 +298,6 @@
             <option value="">Toutes les zones</option>
             <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.label}" th:selected="${zoneId != null and z.id == zoneId}">Zone</option>
           </select>
-          <a class="link-btn" th:href="${links.foyersExport(geo.province, geo.ville, geo.commune, criteria.quartier, liste)}">Exporter (CSV)</a>
           <a th:if="${filtered or liste.actifs()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn">Effacer les filtres</a>
           <button type="submit" class="visually-hidden">Rechercher</button>
         </form>
@@ -435,6 +438,9 @@
           </li>
         </ul>
       </nav>
+      <div class="card-export">
+        <a class="link-btn" th:href="${links.foyersExport(geo.province, geo.ville, geo.commune, criteria.quartier, liste)}">Exporter (CSV)</a>
+      </div>
     </div>
 
     </th:block>

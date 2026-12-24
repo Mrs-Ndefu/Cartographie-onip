@@ -5133,3 +5133,6 @@ a.ph-chip-link:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; 
 
 /* Liste des foyers de la page Statistiques : même carte que le tableau des foyers. */
 .geo-list-card { margin-top: 1.25rem; }
+
+/* Boutons d'export : toujours en bas du tableau, à droite. */
+.card-export { display: flex; justify-content: flex-end; padding: 0.75rem 1rem 0.25rem; }
