@@ -197,6 +197,12 @@ public class DashboardController {
         // graphique « Foyers par province » en bas de la page (cf. stats.html).
         model.addAttribute("vueDirection", authentication.getAuthorities().stream().map(Object::toString)
                 .anyMatch(r -> r.equals("ROLE_DIRECTION_GENERALE") || r.equals("ROLE_DGA_FINANCES")));
+        // Super admins, administrateur et super-superviseur : ils ont déjà le tableau de bord (cadres
+        // Total foyers / Population, liste des foyers, carte) ; la page Statistiques ne reprend pas
+        // ces blocs et les cadres complets / incomplets mènent au tableau du tableau de bord.
+        boolean sansDoublons = authentication.getAuthorities().stream().map(Object::toString)
+                .anyMatch(r -> r.equals("ROLE_SUPER_ADMIN") || r.equals("ROLE_ADMIN") || r.equals("ROLE_SUPER_SUPERVISEUR"));
+        model.addAttribute("sansDoublons", sansDoublons);
         Zone zone = zoneId == null ? null : zoneService.find(zoneId).orElse(null);
         String[] lieu = resolvePlace(province, ville, commune);
         GeoStatsService.Criteria criteria = statsCriteria(lieu[0], lieu[1], lieu[2], quartier, statut, zone, dateFrom, dateTo);
@@ -205,9 +211,11 @@ public class DashboardController {
         model.addAttribute("criteria", criteria);
         // Liste des foyers du lieu (mêmes filtres), 50 par page, avec lien vers chaque fiche.
         GeoStatsService.ListeFiltres liste = GeoStatsService.ListeFiltres.of(search, agent, gps);
-        model.addAttribute("foyers", geoStatsService.foyers(criteria, liste, foyersPage));
-        model.addAttribute("liste", liste);
-        model.addAttribute("agentsFoyers", geoStatsService.agentsAvecFoyers());
+        if (!sansDoublons) {
+            model.addAttribute("foyers", geoStatsService.foyers(criteria, liste, foyersPage));
+            model.addAttribute("liste", liste);
+            model.addAttribute("agentsFoyers", geoStatsService.agentsAvecFoyers());
+        }
         // Cloche de notification (fragments/notif-bell.html), aussi pour la Direction générale.
         List<UUID> scope = teamScope.incompleteScope(authentication.getName());
         model.addAttribute("countIncomplet", teamScope.countIncompleteHouseholds(scope));
@@ -230,7 +238,7 @@ public class DashboardController {
         boolean anonymous = false;
         HouseholdFilter mapFilter = filter("", criteria.province(), criteria.ville(), criteria.commune(),
                 criteria.quartier(), criteria.statut(), zone == null ? null : zone.getId(), dateFrom, dateTo);
-        List<HouseholdService.MapPoint> points = householdService.mapPoints(mapFilter);
+        List<HouseholdService.MapPoint> points = sansDoublons ? List.of() : householdService.mapPoints(mapFilter);
         if (anonymous) {
             points = points.stream()
                     .map(p -> new HouseholdService.MapPoint(p.latitude(), p.longitude(), null, p.province(), "", p.complet(),
@@ -238,7 +246,8 @@ public class DashboardController {
                     .toList();
         }
         model.addAttribute("mapPoints", points);
-        model.addAttribute("sitePoints", siteService.mapPoints(criteria.province(), criteria.ville(), criteria.commune()));
+        model.addAttribute("sitePoints", sansDoublons ? List.of()
+                : siteService.mapPoints(criteria.province(), criteria.ville(), criteria.commune()));
         model.addAttribute("zoomToPoints", criteria.province() != null);
         model.addAttribute("mapAnonymous", anonymous);
 

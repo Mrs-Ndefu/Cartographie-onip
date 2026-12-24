@@ -81,15 +81,15 @@
     </div>
   </form>
 
-  <section class="hero-row hero-pro">
+  <section class="hero-row hero-pro" th:unless="${sansDoublons}">
     <div class="population-hero ph-foyers">
       <span class="ph-ico" aria-hidden="true"><svg><use href="#si-home"/></svg></span>
       <div class="ph-body">
         <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
         <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
         <span class="ph-sub">
-          <a class="ph-chip ok ph-chip-link" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste" th:text="|${resume.complets} complets|">0 complets</a>
-          <a class="ph-chip warn ph-chip-link" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" title="Voir les foyers incomplets dans la liste" th:text="|${resume.incomplets} incomplets|">0 incomplets</a>
+          <a class="ph-chip ok ph-chip-link" th:href="${sansDoublons} ? ${links.tableauDeBord(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')} : ${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" th:title="${sansDoublons} ? 'Voir les foyers complets dans le tableau de bord' : 'Voir les foyers complets dans la liste'" th:text="|${resume.complets} complets|">0 complets</a>
+          <a class="ph-chip warn ph-chip-link" th:href="${sansDoublons} ? ${links.tableauDeBord(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')} : ${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" th:title="${sansDoublons} ? 'Voir les foyers incomplets dans le tableau de bord' : 'Voir les foyers incomplets dans la liste'" th:text="|${resume.incomplets} incomplets|">0 incomplets</a>
         </span>
       </div>
     </div>
@@ -136,9 +136,9 @@
     </div>
     <h3 class="kpi-group-title">Qualité des fiches et rythme d'enregistrement</h3>
     <div class="demo-tiles geo-tiles">
-      <a class="stat-card stat-link t-ardoise" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></a>
-      <a class="stat-card stat-link complet t-vert" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></a>
-      <a class="stat-card stat-link incomplet t-brun" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" title="Voir les foyers incomplets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></a>
+      <a class="stat-card stat-link t-ardoise" th:href="${sansDoublons} ? ${links.tableauDeBord(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')} : ${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" th:title="${sansDoublons} ? 'Voir les foyers complets dans le tableau de bord' : 'Voir les foyers complets dans la liste'"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></a>
+      <a class="stat-card stat-link complet t-vert" th:href="${sansDoublons} ? ${links.tableauDeBord(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')} : ${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" th:title="${sansDoublons} ? 'Voir les foyers complets dans le tableau de bord' : 'Voir les foyers complets dans la liste'"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></a>
+      <a class="stat-card stat-link incomplet t-brun" th:href="${sansDoublons} ? ${links.tableauDeBord(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')} : ${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" th:title="${sansDoublons} ? 'Voir les foyers incomplets dans le tableau de bord' : 'Voir les foyers incomplets dans la liste'"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></a>
       <div class="stat-card t-sarcelle"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.aujourdHui)}">0</span><span class="stat-label">Enregistrés aujourd'hui</span></div>
       <div class="stat-card t-violet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-history"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.ceMois)}">0</span><span class="stat-label">Enregistrés ce mois-ci</span></div>
       <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
@@ -270,7 +270,7 @@
 
     <!-- Liste des foyers du lieu, mêmes filtres que le reste de la page ; recherche au fil de la
          saisie (form.js-live-search, cf. app.js) et pagination ; chaque code ouvre la fiche. -->
-    <th:block th:unless="${vueDirection}">
+    <th:block th:unless="${vueDirection or sansDoublons}">
     <div class="table-card geo-list-card js-live-card" id="foyers" th:fragment="listeFoyers">
       <!-- Même présentation que le tableau « Foyers enregistrés » des autres profils (cf.
            dashboard.html) : en-tête avec recherche et zone, filtres dans les colonnes, statut en
@@ -447,7 +447,7 @@
 
     <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres.
          Ici pour les autres profils ; juste sous la liste des foyers pour la Direction. -->
-    <th:block th:unless="${vueDirection}">
+    <th:block th:unless="${vueDirection or sansDoublons}">
     <div class="chart-card geo-map-card" id="carte" th:fragment="carteFoyers">
       <h2 th:text="'Carte — ' + ${placeLabel}">Carte</h2>
       <div th:replace="~{fragments/map :: map}"></div>

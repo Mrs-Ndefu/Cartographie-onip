@@ -52,6 +52,15 @@ public record StatsLinks(String zoneId, String statut, String dateFrom, String d
         return url + "#foyers";
     }
 
+    /** Même lien, mais vers le tableau des foyers du tableau de bord (rôles qui l'ont déjà). */
+    public String tableauDeBord(String province, String ville, String commune, String quartier, String statut) {
+        StatsLinks avecStatut = new StatsLinks(zoneId, statut, dateFrom, dateTo);
+        String url = zoneId != null && !zoneId.isBlank()
+                ? avecStatut.url("/dashboard", null, null, null, quartier, true)
+                : avecStatut.url("/dashboard", province, ville, commune, quartier, true);
+        return url + "#menages";
+    }
+
     public String export(String path, String province, String ville, String commune, String quartier) {
         return url(path, province, ville, commune, quartier, true);
     }

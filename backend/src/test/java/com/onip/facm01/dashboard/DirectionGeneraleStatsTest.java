@@ -117,12 +117,18 @@ class DirectionGeneraleStatsTest {
             // Fiche d'un foyer ouverte depuis la liste.
             mvc.perform(get("/dashboard/households/" + household.getId()).with(who)).andExpect(status().isOk());
         }
-        // Les autres profils gardent l'ordre habituel (graphique avant la liste).
-        String admin = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
-                        .param("commune", commune).with(user("admin@test.local").roles("SUPER_ADMIN")))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(admin.indexOf("id=\"geo-chart\"")).isLessThan(admin.indexOf("id=\"foyers\""));
-        assertThat(admin).contains("form=\"foyers-form\"");
+        // Super admins, administrateur, super-superviseur : pas de doublon avec le tableau de bord
+        // (cadres Total foyers / Population, liste des foyers, carte) ; les cadres complets /
+        // incomplets mènent au tableau des foyers du tableau de bord, lieu gardé.
+        for (String role : List.of("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR")) {
+            String html = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
+                            .param("commune", commune).with(user("stats." + role.toLowerCase() + "@test.local").roles(role)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("Qualité des fiches", "id=\"geo-chart\"", "id=\"population\"")
+                    .doesNotContain("id=\"foyers\"").doesNotContain("id=\"carte\"").doesNotContain("hero-row hero-pro")
+                    .doesNotContain("#foyers\"")
+                    .contains("/dashboard?province=KINSHASA&amp;ville=KINSHASA&amp;commune=" + commune + "&amp;statut=incomplet#menages");
+        }
     }
 
     @Test
