@@ -30,6 +30,33 @@ public class AccountGuard {
                 && principalUsername.equals(Identifiers.normalize(actor.getUsername()));
     }
 
+    /** Ce nom de connexion est-il celui du super admin principal ? (sans lecture en base) */
+    public boolean isPrincipalUsername(String username) {
+        return !principalUsername.isEmpty() && principalUsername.equals(Identifiers.normalize(username));
+    }
+
+    /**
+     * Super admin autre que le principal : n'a ni la partie RH (dossiers du personnel, contrats,
+     * affectations), ni la paie (états, retenues, grille de rémunération des campagnes), ni les
+     * rapports, ni l'historique des superviseurs. Seul le super admin principal voit tout.
+     * Sans PRINCIPAL_SUPER_ADMIN sur le serveur, tous les super admins sont dans ce cas.
+     */
+    public boolean isSuperAdminRestreint(Agent agent) {
+        return agent != null && agent.getRole() == AgentRole.SUPER_ADMIN && !isPrincipal(agent);
+    }
+
+    public boolean voitPersonnel(Agent agent) {
+        return agent != null && agent.getRole().canViewPersonnel() && !isSuperAdminRestreint(agent);
+    }
+
+    public boolean voitPaie(Agent agent) {
+        return agent != null && agent.getRole().canViewPaie() && !isSuperAdminRestreint(agent);
+    }
+
+    public boolean voitRapports(Agent agent) {
+        return agent != null && agent.getRole().canViewRapports() && !isSuperAdminRestreint(agent);
+    }
+
     /**
      * Créer un compte pour une personne absente du fichier du personnel importé (case « hors du
      * fichier ») : super admin principal seul (nouvelle recrue, renfort pas encore dans le fichier).

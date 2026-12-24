@@ -43,6 +43,10 @@ services:
       BOOTSTRAP_AGENT_PASSWORD: ${BOOTSTRAP_AGENT_PASSWORD:?BOOTSTRAP_AGENT_PASSWORD manquant dans .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # E-mail du compte super admin principal : seul à tout voir (RH, paie, rapports, historique),
+      # à gérer les super admins et à créer des comptes hors fichier. Sans lui, aucun super admin
+      # n'a ces droits.
+      PRINCIPAL_SUPER_ADMIN: ${PRINCIPAL_SUPER_ADMIN:-}
       SPRING_THYMELEAF_CACHE: "true"
     ports:
       - "${BACKEND_PORT:-8080}:8080"

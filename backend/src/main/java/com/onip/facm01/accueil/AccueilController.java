@@ -23,13 +23,16 @@ public class AccueilController {
     private final ContratService contratService;
     private final com.onip.facm01.paie.PaieService paieService;
     private final com.onip.facm01.conge.CongeService congeService;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
     public AccueilController(AccueilService accueilService, AgentRepository agentRepository, CampagneService campagneService,
                              PersonnelService personnelService, ContratService contratService,
-                             com.onip.facm01.paie.PaieService paieService, com.onip.facm01.conge.CongeService congeService) {
+                             com.onip.facm01.paie.PaieService paieService, com.onip.facm01.conge.CongeService congeService,
+                             com.onip.facm01.agent.AccountGuard accountGuard) {
         this.contratService = contratService;
         this.paieService = paieService;
         this.congeService = congeService;
+        this.accountGuard = accountGuard;
         this.accueilService = accueilService;
         this.agentRepository = agentRepository;
         this.campagneService = campagneService;
@@ -42,11 +45,11 @@ public class AccueilController {
         model.addAttribute("currentAgent", AgentDto.from(agent));
         model.addAttribute("a", accueilService.accueil(agent));
         model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
-        model.addAttribute("effectifs", agent.getRole().canViewPersonnel() ? personnelService.effectifs() : null);
-        model.addAttribute("contratsFinProche", agent.getRole().canViewPersonnel() ? contratService.nombreFinProche() : null);
+        model.addAttribute("effectifs", accountGuard.voitPersonnel(agent) ? personnelService.effectifs() : null);
+        model.addAttribute("contratsFinProche", accountGuard.voitPersonnel(agent) ? contratService.nombreFinProche() : null);
         model.addAttribute("enConge", agent.getRole().canViewConges() ? congeService.enCongeAujourdhui() : null);
         model.addAttribute("congesEnAttente", agent.getRole().canViewConges() ? congeService.enAttente() : null);
-        boolean paie = agent.getRole().canViewPaie();
+        boolean paie = accountGuard.voitPaie(agent);
         model.addAttribute("paieAValider", paie ? paieService.aValider() : null);
         model.addAttribute("dernierePaie", paie ? paieService.dernierePaie() : null);
         // Campagnes en cours que ce compte peut voir (le superviseur et le chef d'équipe : les leurs).

@@ -32,14 +32,17 @@ public class CampagneController {
     private final AgentRepository agentRepository;
     private final com.onip.facm01.contrat.ContratService contrats;
     private final com.onip.facm01.contrat.GrilleService grilles;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
     public CampagneController(CampagneService service, AgentRepository agentRepository,
                               com.onip.facm01.contrat.GrilleService grilles,
-                              com.onip.facm01.contrat.ContratService contrats) {
+                              com.onip.facm01.contrat.ContratService contrats,
+                              com.onip.facm01.agent.AccountGuard accountGuard) {
         this.service = service;
         this.agentRepository = agentRepository;
         this.contrats = contrats;
         this.grilles = grilles;
+        this.accountGuard = accountGuard;
     }
 
     private Agent viewer(Authentication auth, Model model) {
@@ -92,14 +95,14 @@ public class CampagneController {
         model.addAttribute("t", service.tableau(c));
         model.addAttribute("c", c);
         // Situation contractuelle de chaque membre : seulement pour qui voit les dossiers du personnel.
-        model.addAttribute("contrats", viewer.getRole().canViewPersonnel() ? contrats.situationParCompte(c.getId()) : null);
+        model.addAttribute("contrats", accountGuard.voitPersonnel(viewer) ? contrats.situationParCompte(c.getId()) : null);
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidats(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
         // Grille de rémunération : montants visibles par qui voit la paie, modifiables par le RH et
         // les administrateurs tant que la campagne n'est pas clôturée.
-        if (viewer.getRole().canViewPaie()) {
+        if (accountGuard.voitPaie(viewer)) {
             model.addAttribute("grille", grilles.lignes(c.getId()));
             model.addAttribute("peutGererGrille", com.onip.facm01.contrat.GrilleService.peutGerer(viewer.getRole())
                     && c.getStatut() != CampagneStatut.CLOTUREE);
