@@ -43,8 +43,8 @@
         <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
         <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
         <span class="ph-sub">
-          <span class="ph-chip ok" th:text="|${resume.complets} complets|">0 complets</span>
-          <span class="ph-chip warn" th:text="|${resume.incomplets} incomplets|">0 incomplets</span>
+          <a class="ph-chip ok ph-chip-link" th:href="@{/dashboard(statut='complet',zoneId=${zoneId})}+'#menages'" title="Voir les foyers complets dans le tableau" th:text="|${resume.complets} complets|">0 complets</a>
+          <a class="ph-chip warn ph-chip-link" th:href="@{/dashboard(statut='incomplet',zoneId=${zoneId})}+'#menages'" title="Voir les foyers incomplets dans le tableau" th:text="|${resume.incomplets} incomplets|">0 incomplets</a>
         </span>
       </div>
     </div>

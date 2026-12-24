@@ -109,6 +109,9 @@ class DirectionGeneraleStatsTest {
             // Carte juste sous la liste des foyers, avant le tableau des lieux.
             int carte = html.indexOf("id=\"carte\"");
             assertThat(carte).isGreaterThan(liste).isLessThan(html.indexOf("geo-table-card\">"));
+            // Cadres complets / incomplets : ouvrent la liste filtrée, lieu gardé.
+            assertThat(html).contains("statut=complet#foyers", "statut=incomplet#foyers", "class=\"stat-card stat-link incomplet")
+                    .contains("commune=" + commune + "&amp;statut=incomplet#foyers");
             // Filtres de la liste dans les en-têtes des colonnes, rattachés au formulaire.
             assertThat(html).contains("form=\"foyers-form\"", "th-with-filter");
             // Fiche d'un foyer ouverte depuis la liste.

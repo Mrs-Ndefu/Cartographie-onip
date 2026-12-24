@@ -42,6 +42,16 @@ public record StatsLinks(String zoneId, String statut, String dateFrom, String d
         return extra.isEmpty() ? url : url + (url.contains("?") ? "&" : "?") + String.join("&", extra);
     }
 
+    /** Liste des foyers du lieu limitée à un statut (cadres complets / incomplets), ouverte sur la liste. */
+    public String foyersStatut(String province, String ville, String commune, String quartier, String statut) {
+        StatsLinks avecStatut = new StatsLinks(zoneId, statut, dateFrom, dateTo);
+        // Une zone choisie définit le lieu : on la garde telle quelle.
+        String url = zoneId != null && !zoneId.isBlank()
+                ? avecStatut.url("/dashboard/stats", null, null, null, quartier, true)
+                : avecStatut.url("/dashboard/stats", province, ville, commune, quartier, true);
+        return url + "#foyers";
+    }
+
     public String export(String path, String province, String ville, String commune, String quartier) {
         return url(path, province, ville, commune, quartier, true);
     }

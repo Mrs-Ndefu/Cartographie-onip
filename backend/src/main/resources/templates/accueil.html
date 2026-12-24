@@ -160,9 +160,13 @@
             <span th:text="${a.absentsNonJustifies().size()} + ' absence(s) non justifiée(s) aujourd’hui : '">-</span>
             <span th:text="${#strings.listJoin(a.absentsNonJustifies(), ', ')}">noms</span></li>
           <li th:if="${a.foyersIncomplets() > 0}" class="acc-alert warn">
-            <a th:if="${currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard(statut='incomplet')}"
+            <a th:if="${currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard(statut='incomplet')} + '#menages'"
                th:text="${a.foyersIncomplets()} + ' foyer(s) incomplet(s) à compléter ou valider'">-</a>
-            <span th:unless="${currentAgent.role.canViewHouseholds()}"
+            <!-- Direction générale et DGA Finances : la liste des incomplets de la page Statistiques. -->
+            <a th:if="${!currentAgent.role.canViewHouseholds() and (currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES')}"
+               th:href="@{/dashboard/stats(statut='incomplet')} + '#foyers'"
+               th:text="${a.foyersIncomplets()} + ' foyer(s) incomplet(s) à compléter ou valider'">-</a>
+            <span th:unless="${currentAgent.role.canViewHouseholds() or currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES'}"
                   th:text="${a.foyersIncomplets()} + ' foyer(s) incomplet(s) à compléter ou valider'">-</span></li>
           <li th:if="${!a.sousObjectif().isEmpty()}" class="acc-alert bad">
             <span th:text="${a.sousObjectif().size()} + ' agent(s) sous l’objectif de ' + ${objectifJour} + ' foyers sur leur dernier jour de travail :'">-</span>

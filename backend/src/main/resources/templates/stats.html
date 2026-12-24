@@ -88,8 +88,8 @@
         <span class="population-hero-label" th:text="${filtered} ? 'Total foyers (selon les filtres)' : 'Total foyers'">Total foyers</span>
         <span class="population-hero-value" th:text="${T(com.onip.facm01.dashboard.Nombres).compact(resume.foyers)}" th:data-target="${resume.foyers}" th:title="${T(com.onip.facm01.dashboard.Nombres).exact(resume.foyers)} + ' foyers'">0</span>
         <span class="ph-sub">
-          <span class="ph-chip ok" th:text="|${resume.complets} complets|">0 complets</span>
-          <span class="ph-chip warn" th:text="|${resume.incomplets} incomplets|">0 incomplets</span>
+          <a class="ph-chip ok ph-chip-link" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste" th:text="|${resume.complets} complets|">0 complets</a>
+          <a class="ph-chip warn ph-chip-link" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" title="Voir les foyers incomplets dans la liste" th:text="|${resume.incomplets} incomplets|">0 incomplets</a>
         </span>
       </div>
     </div>
@@ -136,9 +136,9 @@
     </div>
     <h3 class="kpi-group-title">Qualité des fiches et rythme d'enregistrement</h3>
     <div class="demo-tiles geo-tiles">
-      <div class="stat-card t-ardoise"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></div>
-      <div class="stat-card complet t-vert"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></div>
-      <div class="stat-card incomplet t-brun"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></div>
+      <a class="stat-card stat-link t-ardoise" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-percent"/></svg></span><span class="stat-value" th:text="${geo.total.foyers == 0} ? '—' : ${geo.total.pctComplets()} + ' %'">0</span><span class="stat-label">Fiches foyers complètes</span></a>
+      <a class="stat-card stat-link complet t-vert" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'complet')}" title="Voir les foyers complets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.complets)}">0</span><span class="stat-label">Foyers complets</span></a>
+      <a class="stat-card stat-link incomplet t-brun" th:href="${links.foyersStatut(geo.province, geo.ville, geo.commune, criteria.quartier, 'incomplet')}" title="Voir les foyers incomplets dans la liste"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-pencil"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.incomplets)}">0</span><span class="stat-label" th:text="${currentAgent != null and currentAgent.role.name() == 'SUPERVISEUR'} ? 'Foyers incomplets (mon équipe)' : 'Foyers incomplets'">Foyers incomplets</span></a>
       <div class="stat-card t-sarcelle"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-sun"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.aujourdHui)}">0</span><span class="stat-label">Enregistrés aujourd'hui</span></div>
       <div class="stat-card t-violet"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-history"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.ceMois)}">0</span><span class="stat-label">Enregistrés ce mois-ci</span></div>
       <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
