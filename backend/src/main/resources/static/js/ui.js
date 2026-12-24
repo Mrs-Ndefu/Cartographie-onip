@@ -53,3 +53,94 @@ window.addEventListener('load', function () {
   var cible = document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (cible) setTimeout(function () { cible.scrollIntoView({ block: 'start' }); }, 150);
 });
+
+// Boîte de confirmation de l'application, à la place de la fenêtre confirm() du navigateur.
+// <form data-confirm="Question ?" data-confirm-texte="Précision" data-confirm-ok="Affecter" data-confirm-danger>
+// Dans les textes, {nom} est remplacé par la valeur choisie dans le champ « nom » du formulaire
+// (libellé de l'option pour une liste). L'événement submit n'arrive qu'après la validation du
+// formulaire (champs requis) : la boîte ne s'ouvre que si l'envoi est possible.
+(function () {
+  var dlg, formEnCours, boutonEnCours;
+
+  function remplir(texte, form) {
+    return (texte || '').replace(/\{(\w+)\}/g, function (m, nom) {
+      var champ = form.elements[nom];
+      if (!champ) return m;
+      if (champ.tagName === 'SELECT') return champ.selectedIndex >= 0 ? champ.options[champ.selectedIndex].text.trim() : '';
+      return champ.value;
+    });
+  }
+
+  function boite() {
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.className = 'ui-confirm';
+    dlg.setAttribute('aria-labelledby', 'ui-confirm-titre');
+    dlg.innerHTML =
+      '<div class="ui-confirm-ico" aria-hidden="true">?</div>' +
+      '<h2 class="ui-confirm-titre" id="ui-confirm-titre"></h2>' +
+      '<p class="ui-confirm-texte"></p>' +
+      '<div class="ui-confirm-actions">' +
+      '<button type="button" class="btn btn-light" data-non>Annuler</button>' +
+      '<button type="button" class="btn btn-primary" data-oui>Confirmer</button></div>';
+    document.body.appendChild(dlg);
+    dlg.querySelector('[data-non]').addEventListener('click', function () { dlg.close(); });
+    dlg.querySelector('[data-oui]').addEventListener('click', function () {
+      var f = formEnCours, b = boutonEnCours;
+      dlg.close();
+      if (!f) return;
+      f.dataset.confirme = '1';
+      if (f.requestSubmit) { if (b) f.requestSubmit(b); else f.requestSubmit(); } else f.submit();
+    });
+    // Clic à côté de la boîte = annuler.
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', function () { formEnCours = null; boutonEnCours = null; });
+    return dlg;
+  }
+
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.matches || !f.matches('form[data-confirm]')) return;
+    if (f.dataset.confirme === '1') { delete f.dataset.confirme; return; }
+    var d = boite();
+    if (!d.showModal) return; // très vieux navigateur : envoi direct
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    formEnCours = f;
+    boutonEnCours = e.submitter || null;
+    var danger = f.hasAttribute('data-confirm-danger');
+    d.classList.toggle('is-danger', danger);
+    d.querySelector('.ui-confirm-ico').textContent = danger ? '!' : '?';
+    d.querySelector('.ui-confirm-titre').textContent = remplir(f.dataset.confirm, f);
+    var p = d.querySelector('.ui-confirm-texte');
+    p.textContent = remplir(f.dataset.confirmTexte, f);
+    p.hidden = !f.dataset.confirmTexte;
+    var oui = d.querySelector('[data-oui]');
+    oui.textContent = f.dataset.confirmOk || 'Confirmer';
+    oui.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+    d.showModal();
+    oui.focus();
+  }, true);
+})();
+
+// Messages en toasts (<section class="agents-messages toasts">) : fixés en haut à droite, visibles
+// même quand la page revient sur une ancre plus bas ; bouton pour les fermer.
+(function () {
+  function init() {
+    document.querySelectorAll('.agents-messages.toasts .alert').forEach(function (a) {
+      a.setAttribute('role', a.classList.contains('alert-danger') ? 'alert' : 'status');
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'toast-fermer';
+      x.setAttribute('aria-label', 'Fermer le message');
+      x.textContent = '×';
+      x.addEventListener('click', function () {
+        a.classList.add('is-leaving');
+        setTimeout(function () { a.remove(); }, 400);
+      });
+      a.appendChild(x);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

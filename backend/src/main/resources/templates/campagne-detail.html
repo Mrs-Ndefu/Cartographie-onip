@@ -25,12 +25,12 @@
         <button type="submit" class="btn btn-sm btn-success">Démarrer la campagne</button>
       </form>
       <form th:if="${peutGerer and c.statut.name() == 'EN_COURS'}" th:action="@{/dashboard/campagnes/{id}/cloturer(id=${c.id})}" method="post" style="display:inline"
-            onsubmit="return confirm('Clôturer cette campagne ? Ses chiffres seront figés et son équipe ne pourra plus changer.');">
+            data-confirm="Clôturer cette campagne ?" data-confirm-texte="Ses chiffres seront figés et son équipe ne pourra plus changer." data-confirm-ok="Clôturer" data-confirm-danger>
         <button type="submit" class="btn btn-sm btn-outline-danger">Clôturer</button>
       </form>
     </nav>
   </header>
-  <section class="agents-messages" style="padding:0 1.75rem">
+  <section class="agents-messages toasts">
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
@@ -126,7 +126,8 @@
                 <!-- Même zone pour toute l'équipe (superviseur, chefs d'équipe et agents), parmi les zones de la campagne. -->
                 <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-equipe"
                       th:action="@{/dashboard/campagnes/{id}/equipes/zone(id=${c.id})}" method="post"
-                      onsubmit="return confirm('Affecter toute cette équipe à cette zone ? Les communes et quartiers confiés aux chefs d’équipe et aux agents repartent sur toute la zone.');">
+                      th:data-confirm="'Affecter toute l’équipe ' + (${g.superviseurNom() != null} ? 'de ' + ${g.superviseurNom()} : 'sans superviseur') + ' à la zone « {zoneId} » ?'"
+                      data-confirm-texte="Les communes et quartiers confiés aux chefs d’équipe et aux agents repartent sur toute la zone." data-confirm-ok="Affecter l’équipe">
                   <input type="hidden" name="superviseurId" th:if="${g.superviseurId() != null}" th:value="${g.superviseurId()}">
                   <select name="zoneId" class="form-select form-select-sm" required aria-label="Zone pour toute l'équipe">
                     <option value="" selected disabled>Zone pour toute l’équipe…</option>
@@ -165,7 +166,7 @@
                 <span th:if="${sc != null and !#strings.startsWith(sc, 'OK ')}" class="camp-low" th:text="${sc}">Sans contrat</span></td>
               <td th:if="${peutGerer and c.ouverte}">
                 <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
-                      onsubmit="return confirm('Retirer cette personne de l’équipe de la campagne ?');">
+                      th:data-confirm="'Retirer ' + ${l.agent().fullName} + ' de l’équipe de la campagne ?'" data-confirm-ok="Retirer" data-confirm-danger>
                   <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de l’équipe" aria-label="Retirer de l’équipe"><svg class="act-ico" aria-hidden="true"><use href="#si-user-minus"/></svg></button>
                 </form>
               </td>
@@ -210,7 +211,7 @@
                   </form>
                 </details>
                 <form method="post" class="d-inline" th:action="@{/dashboard/campagnes/{id}/grille/{rid}/supprimer(id=${c.id},rid=${b.id})}"
-                      onsubmit="return confirm('Retirer cette catégorie de la grille ? Les contrats déjà enregistrés gardent leur montant.')">
+                      data-confirm="Retirer cette catégorie de la grille ?" data-confirm-texte="Les contrats déjà enregistrés gardent leur montant." data-confirm-ok="Retirer" data-confirm-danger>
                   <button class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de la grille" aria-label="Retirer de la grille">
                     <svg class="act-ico" aria-hidden="true"><use href="#si-trash"/></svg></button>
                 </form>
