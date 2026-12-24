@@ -144,8 +144,8 @@
       <div class="stat-card t-bordeaux"><span class="kpi-ico" aria-hidden="true"><svg><use href="#si-trend"/></svg></span><span class="stat-value" th:text="${T(com.onip.facm01.dashboard.Nombres).exact(resume.cetteAnnee)}">0</span><span class="stat-label">Enregistrés cette année</span></div>
     </div>
 
-    <!-- Direction générale et DGA Finances : la liste des foyers vient ici, juste après la qualité des fiches. -->
-    <th:block th:if="${vueDirection}"><div th:replace="~{:: listeFoyers}"></div></th:block>
+    <!-- Direction générale et DGA Finances : la liste des foyers vient ici, juste après la qualité des fiches, puis la carte. -->
+    <th:block th:if="${vueDirection}"><div th:replace="~{:: listeFoyers}"></div><div th:replace="~{:: carteFoyers}"></div></th:block>
 
     <!-- Graphique par lieu : ici pour les autres profils, en bas de la page pour la Direction. -->
     <th:block th:unless="${vueDirection}">
@@ -417,11 +417,14 @@
 
     </th:block>
 
-    <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres. -->
-    <div class="chart-card geo-map-card" id="carte">
+    <!-- Carte : foyers (adressage) et sites (repérage), contours administratifs ; mêmes filtres.
+         Ici pour les autres profils ; juste sous la liste des foyers pour la Direction. -->
+    <th:block th:unless="${vueDirection}">
+    <div class="chart-card geo-map-card" id="carte" th:fragment="carteFoyers">
       <h2 th:text="'Carte — ' + ${placeLabel}">Carte</h2>
       <div th:replace="~{fragments/map :: map}"></div>
     </div>
+    </th:block>
   </section>
 
   <!-- Population : sexe, mineurs / majeurs, tranches d'âge (personnes des foyers non retirés). -->

@@ -106,6 +106,9 @@ class DirectionGeneraleStatsTest {
             assertThat(qualite).isPositive();
             assertThat(liste).isGreaterThan(qualite).isLessThan(html.indexOf("id=\"quartiers\""));
             assertThat(graphique).isGreaterThan(population);
+            // Carte juste sous la liste des foyers, avant le tableau des lieux.
+            int carte = html.indexOf("id=\"carte\"");
+            assertThat(carte).isGreaterThan(liste).isLessThan(html.indexOf("geo-table-card\">"));
             // Filtres de la liste dans les en-têtes des colonnes, rattachés au formulaire.
             assertThat(html).contains("form=\"foyers-form\"", "th-with-filter");
             // Fiche d'un foyer ouverte depuis la liste.
