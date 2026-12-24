@@ -52,6 +52,25 @@ cd deploy && ./backup.sh && docker compose -f docker-compose.prod.yml up -d --bu
 Le schéma de la base est mis à jour automatiquement au démarrage (`ddl-auto: update`) : d'où la
 sauvegarde avant chaque mise à jour.
 
+### Migrations SQL (dossier `migrations/`)
+
+Pour ceux qui préfèrent mettre la base à jour à l'avance (ou vérifier ce qui change), chaque
+évolution du schéma est aussi livrée sous forme de script SQL **idempotent** (on peut le relancer
+sans risque) :
+
+| Script | Contenu |
+|---|---|
+| `migrations/2026-12-24-rh-paie-campagnes.sql` | Module RH / paie / campagnes : 15 nouvelles tables, colonnes « créé par » sur `agents`, rotation des photos de foyers, conversion de `agents.photo` (oid → bytea) |
+
+```bash
+cd deploy && ./backup.sh
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-24-rh-paie-campagnes.sql
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Le script tourne dans une transaction : en cas d'erreur, rien n'est modifié.
+
 ## Restaurer une sauvegarde
 
 ```bash
