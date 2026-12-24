@@ -5181,3 +5181,107 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
 @media (prefers-reduced-motion: reduce) {
   dialog.ui-confirm[open], .agents-messages.toasts .alert { animation: none; }
 }
+
+/* =====================================================================
+   Présentation adoucie (réunion avec le DGA) : le bleu nuit devient le bleu ONIP moyen,
+   les tuiles de l'accueil deviennent claires. Texte blanc sur bleu : contraste ≥ 4,5:1.
+   ===================================================================== */
+:root { --navy-1: #1a5698; --navy-2: #1f63ad; --doux-1: #1d5ea6; --doux-2: #2a72c0; }
+
+/* Menu latéral */
+.sirh-sidebar {
+  background: linear-gradient(180deg, #1f63ad 0%, #1a5698 100%);
+  border-right: 0; color: #f1f6fc; scrollbar-color: rgba(255,255,255,0.3) transparent;
+}
+.sirh-brand { border-bottom-color: rgba(255,255,255,0.2); }
+.sirh-brand-text small { color: #d6e6f8; }
+.sirh-group { color: #d3e4f7; }
+.sirh-link { color: #f4f8fd; }
+.sirh-link:hover { background: rgba(255,255,255,0.13); color: #fff; }
+.sirh-link.active { background: rgba(255,255,255,0.22); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28); }
+.sirh-link.active::before { background: #fff; box-shadow: none; }
+.sirh-link.active svg.sirh-ico { color: #fff; }
+.sirh-link.disabled { color: #b9d0ea; }
+.sirh-link em { background: rgba(255,255,255,0.18); color: #fff; }
+@media (max-width: 900px) { .sirh-menu-button { background: #1f63ad; } }
+
+/* Bandeaux de page */
+.acc-hero { background: linear-gradient(120deg, #1d5ea6 0%, #2a72c0 100%); box-shadow: 0 14px 30px -18px rgba(29, 94, 166, 0.6); }
+.acc-hero-date { color: #e3effb; }
+.acc-hero p { color: rgba(255,255,255,0.9); }
+.camp-card-head, .camp-hero { --c1: #1d5ea6; --c2: #2a72c0; }
+.form-head, .det-hero {
+  background: radial-gradient(120% 160% at 100% 0%, rgba(255,255,255,0.14), transparent 55%), linear-gradient(135deg, #1d5ea6, #2a72c0);
+  box-shadow: 0 16px 30px -22px rgba(29, 94, 166, 0.7);
+}
+.det-hero-contrat { background: linear-gradient(135deg, #4c3bb0, #5b45c4); }
+.form-head p { color: rgba(255,255,255,0.88); }
+.form-page fieldset legend, .grille-add-title, .table-card-header h2 { color: #1d5ea6; }
+.form-page .pers-form fieldset legend::before, .form-actions .btn-primary { background: linear-gradient(135deg, #1d5ea6, #2a72c0); }
+.detail-card-header { background: linear-gradient(90deg, #1d5ea6, #2a72c0); }
+
+/* En-têtes des tableaux */
+.households-table thead th, .hist-perf-table thead th, .detail-members-table thead th {
+  background: linear-gradient(180deg, #2a72c0, #2466ae); color: #fff; border-bottom-color: #1d5ea6;
+}
+
+/* Tuiles de chiffres */
+.overview-solo .stat-card { --c1: #1d5ea6; --c2: #2a72c0; box-shadow: 0 10px 22px -16px rgba(29, 94, 166, 0.6); }
+.overview-solo .stat-card.complet   { --c1: #166534; --c2: #15803d; }
+.overview-solo .stat-card.incomplet { --c1: #a16207; --c2: #b45309; }
+.overview-solo .stat-card.archive   { --c1: #475569; --c2: #64748b; }
+.overview-solo .stat-card.st-today  { --c1: #1d5ea6; --c2: #2a72c0; }
+.overview-solo .stat-card.st-month  { --c1: #4338ca; --c2: #4f46e5; }
+.overview-solo .stat-card.st-year   { --c1: #6d28d9; --c2: #7c3aed; }
+.hero-pro .population-hero { --c1: #1d5ea6; --c2: #2a72c0; --glow: rgba(255, 255, 255, 0.16); }
+.stats-page, .stats-page .t-marine { --kpi1: #1d5ea6; --kpi2: #2a72c0; }
+.stats-page > form.stats-filters, .stats-page .chart-card > h2, .stats-page .chart-card > .geo-card-head {
+  background: linear-gradient(90deg, #1d5ea6, #2a72c0);
+}
+.stats-page > form.stats-filters label { color: #e8f1fb; }
+.stats-page .geo-crumbs { background: #1d5ea6; }
+
+/* Accueil : tuiles claires, icône colorée */
+.acc-kpi.acc-dark {
+  --t1: #1d5ea6; --t2: #e8f1fb;
+  color: var(--ink); border: 1px solid #dbe6f3;
+  background: linear-gradient(135deg, #ffffff 0%, var(--t2) 100%);
+  box-shadow: 0 8px 20px -16px var(--t1);
+}
+.acc-kpi.acc-dark.tone-2 { --t1: #4f46e5; --t2: #eef0fd; }
+.acc-kpi.acc-dark.tone-3 { --t1: #0f766e; --t2: #e6f6f4; }
+.acc-kpi.acc-dark.tone-4 { --t1: #2563eb; --t2: #eaf1fe; }
+.acc-kpi.acc-dark.tone-5 { --t1: #7c3aed; --t2: #f3eefe; }
+.acc-kpi.acc-dark:hover { box-shadow: 0 16px 28px -16px var(--t1); }
+.acc-kpi.acc-dark::before { background: radial-gradient(circle, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%); }
+.acc-kpi.acc-dark::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent); }
+.acc-dark .acc-kpi-label, .acc-dark .acc-kpi-sub { color: var(--ink-muted); }
+.acc-dark .acc-kpi-value { color: var(--ink); }
+.acc-dark .acc-kpi-value small { color: var(--ink-muted); }
+.acc-dark .acc-kpi-value.is-ok { color: #15803d; }
+.acc-dark .acc-kpi-value.is-low { color: #c2410c; }
+.acc-dark .acc-kpi-value.is-none { color: var(--ink-muted); }
+.acc-dark .acc-bar { background: #dfe8f3; }
+.acc-dark .acc-bar-fill.low { background: #c2410c; }
+.acc-dark .acc-kpi-ico { background: var(--t1); color: #fff; box-shadow: none; }
+
+/* Connexion */
+.login-body { background: linear-gradient(160deg, #2a72c0 0%, #3d86d1 55%, #1f63ad 100%); }
+
+/* ---- Campagne : prévisions et rémunération des agents ---- */
+.prev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
+.prev-item { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: 10px; background: #f8fbfe; }
+.prev-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+.prev-item strong { font-size: 1.25rem; color: var(--ink); }
+.prev-item small { font-size: 0.74rem; color: var(--ink-muted); }
+.remu-jour { display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+.remu-jour label { display: flex; flex-direction: column; font-size: 0.7rem; font-weight: 600; color: var(--ink-muted); }
+.remu-kpis { margin-top: 0.6rem; }
+.remu-extra { display: inline-flex; gap: 0.3rem; align-items: center; justify-content: flex-end; }
+.remu-extra input { width: 7rem; text-align: right; }
+.remu-table tr.is-muted td { color: #6b7785; }
+.remu-statut { font-size: 0.66rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px; background: #eef2f6; color: #4a5563; white-space: nowrap; }
+.remu-statut.s-present { background: #e7f6ec; color: #166534; }
+.remu-statut.s-retard { background: #fef3e2; color: #92400e; }
+.remu-statut.s-absent { background: #fdecec; color: #b42318; }
+.grille-form [hidden] { display: none !important; }

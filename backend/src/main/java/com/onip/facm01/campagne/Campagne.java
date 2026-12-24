@@ -56,6 +56,17 @@ public class Campagne {
     @Column(name = "objectif_jour", nullable = false)
     private int objectifJour = 30;
 
+    /** Nombre estimatif de ménages à couvrir (prévision de l'ONIP). */
+    @Column(name = "menages_estimes")
+    private Integer menagesEstimes;
+
+    /** Estimation communiquée par une autre structure (INS…), pour comparaison. */
+    @Column(name = "estimation_externe")
+    private Integer estimationExterne;
+
+    @Column(name = "source_estimation", length = 120)
+    private String sourceEstimation;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "campagne_zones", joinColumns = @JoinColumn(name = "campagne_id"),
             inverseJoinColumns = @JoinColumn(name = "zone_id"))
@@ -107,6 +118,12 @@ public class Campagne {
     public void setStatut(CampagneStatut statut) { this.statut = statut; }
     public BigDecimal getBudget() { return budget; }
     public void setBudget(BigDecimal budget) { this.budget = budget; }
+    public Integer getMenagesEstimes() { return menagesEstimes; }
+    public void setMenagesEstimes(Integer menagesEstimes) { this.menagesEstimes = menagesEstimes; }
+    public Integer getEstimationExterne() { return estimationExterne; }
+    public void setEstimationExterne(Integer estimationExterne) { this.estimationExterne = estimationExterne; }
+    public String getSourceEstimation() { return sourceEstimation; }
+    public void setSourceEstimation(String sourceEstimation) { this.sourceEstimation = sourceEstimation; }
     public int getObjectifJour() { return objectifJour; }
     public void setObjectifJour(int objectifJour) { this.objectifJour = objectifJour; }
     public Set<Zone> getZones() { return zones; }

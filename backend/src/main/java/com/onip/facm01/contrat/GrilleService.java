@@ -72,13 +72,24 @@ public class GrilleService {
                 .forEach(b -> out.computeIfAbsent(b.getCampagne().getId().toString(), k -> new java.util.ArrayList<>())
                         .add(Map.of("fonction", b.getFonction(), "mode", b.getMode().name(),
                                 "montant", b.getMontant().stripTrailingZeros().toPlainString(),
-                                "devise", b.getDevise(), "lisible", b.getLisible())));
+                                "devise", b.getDevise(), "lisible", b.getLisible()
+                                + (b.getDecomposition() == null ? "" : " (" + b.getDecomposition() + ")"))));
         return out;
     }
 
     @Transactional
     public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
                               String devise, String par) {
+        return enregistrer(campagneId, baremeId, fonction, mode, montant, null, null, devise, par);
+    }
+
+    /**
+     * Mode journalier : transport et prime journaliers, le montant par jour étant leur somme (l'extra,
+     * propre à chaque agent, s'ajoute sur son contrat). Autres modes : le montant seul.
+     */
+    @Transactional
+    public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
+                              BigDecimal transport, BigDecimal prime, String devise, String par) {
         Campagne camp = campagnes.findById(campagneId).orElseThrow(() -> new IllegalArgumentException("Campagne introuvable."));
         if (camp.getStatut() == CampagneStatut.CLOTUREE) {
             throw new IllegalArgumentException("La campagne est clôturée : sa grille ne change plus.");
@@ -93,8 +104,20 @@ public class GrilleService {
         if (mode == null) {
             throw new IllegalArgumentException("Choisissez le mode de rémunération.");
         }
+        boolean decompose = mode == ModeRemuneration.JOURNALIER && (transport != null || prime != null);
+        if (decompose) {
+            for (BigDecimal v : new BigDecimal[]{transport, prime}) {
+                if (v != null && (v.signum() < 0 || v.scale() > 2 || v.compareTo(new BigDecimal("1000000000")) > 0)) {
+                    throw new IllegalArgumentException("Transport ou prime invalide.");
+                }
+            }
+            montant = (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime);
+        } else {
+            transport = null;
+            prime = null;
+        }
         if (montant == null || montant.signum() <= 0) {
-            throw new IllegalArgumentException("Le montant doit être positif.");
+            throw new IllegalArgumentException(decompose ? "Transport + prime doit être positif." : "Le montant doit être positif.");
         }
         if (montant.compareTo(new BigDecimal("1000000000")) > 0 || montant.scale() > 2) {
             throw new IllegalArgumentException("Montant invalide.");
@@ -113,6 +136,8 @@ public class GrilleService {
         b.setFonction(f);
         b.setMode(mode);
         b.setMontant(montant);
+        b.setTransport(transport);
+        b.setPrime(prime);
         b.setDevise(dv);
         b.setMajLe(Instant.now());
         b.setMajPar(par);

@@ -72,6 +72,47 @@ public class Contrat {
     @Column(length = 2000)
     private String conditions;
 
+    // Par jour de présence : décomposition du montant reprise de la grille (transport + prime), et
+    // extra journalier propre à l'agent (0 par défaut, fixé selon son rendement par le RH ou la DGA
+    // Finances). Montant payé par jour = montant + extra.
+    @Column(precision = 14, scale = 2)
+    private BigDecimal transport;
+
+    @Column(precision = 14, scale = 2)
+    private BigDecimal prime;
+
+    @Column(nullable = false, precision = 14, scale = 2, columnDefinition = "numeric(14,2) default 0 not null")
+    private BigDecimal extra = BigDecimal.ZERO;
+
+    @Column(name = "extra_maj_le")
+    private Instant extraMajLe;
+
+    @Column(name = "extra_maj_par", length = 160)
+    private String extraMajPar;
+
+    public BigDecimal getTransport() { return transport; }
+    public void setTransport(BigDecimal transport) { this.transport = transport; }
+    public BigDecimal getPrime() { return prime; }
+    public void setPrime(BigDecimal prime) { this.prime = prime; }
+    public BigDecimal getExtra() { return extra == null ? BigDecimal.ZERO : extra; }
+    public Instant getExtraMajLe() { return extraMajLe; }
+    public String getExtraMajPar() { return extraMajPar; }
+
+    public void fixerExtra(BigDecimal extra, String par) {
+        this.extra = extra;
+        this.extraMajLe = Instant.now();
+        this.extraMajPar = par;
+        touch(par);
+    }
+
+    /** Par jour de présence : montant + extra ; sinon le montant. */
+    public BigDecimal getTauxJournalier() {
+        if (montant == null) {
+            return null;
+        }
+        return modeRemuneration == ModeRemuneration.JOURNALIER ? montant.add(getExtra()) : montant;
+    }
+
     /** Motif quand le montant s'écarte de la grille de rémunération de la campagne (null sinon). */
     @Column(length = 500)
     private String derogation;

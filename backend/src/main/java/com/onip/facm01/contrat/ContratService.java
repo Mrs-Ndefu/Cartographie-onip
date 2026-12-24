@@ -297,6 +297,8 @@ public class ContratService {
         BigDecimal montant = f.montant();
         String devisePrevue = f.devise();
         String derogation = null;
+        BigDecimal transport = null;
+        BigDecimal prime = null;
         // Grille de rémunération de la campagne : la catégorie fixe le mode et le montant. Un autre
         // montant est une dérogation (motif obligatoire). Un contrat déjà enregistré garde ses
         // conditions même si la grille a changé depuis.
@@ -317,8 +319,16 @@ public class ContratService {
                 mode = b.getMode();
                 montant = b.getMontant();
                 devisePrevue = b.getDevise();
+                transport = b.getTransport();
+                prime = b.getPrime();
+                if (inchange && transport == null && prime == null) {
+                    transport = c.getTransport();
+                    prime = c.getPrime();
+                }
             } else if (inchange) {
                 derogation = c.getDerogation();
+                transport = c.getTransport();
+                prime = c.getPrime();
             } else {
                 String motif = f.motifDerogation() == null ? "" : f.motifDerogation().trim();
                 if (motif.isEmpty()) {
@@ -374,6 +384,9 @@ public class ContratService {
         c.setMontant(montant);
         c.setDevise(devise);
         c.setDerogation(montant == null ? null : derogation);
+        boolean journalier = montant != null && mode == ModeRemuneration.JOURNALIER;
+        c.setTransport(journalier ? transport : null);
+        c.setPrime(journalier ? prime : null);
         String cond = f.conditions() == null || f.conditions().isBlank() ? null : f.conditions().trim();
         if (cond != null && cond.length() > 2000) {
             throw new IllegalArgumentException("Les conditions sont trop longues (2000 caractères au plus).");

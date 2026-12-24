@@ -101,6 +101,44 @@
       </div>
     </section>
 
+    <section class="acc-card mt-3 prev-card" id="previsions"
+             th:if="${c.menagesEstimes != null or c.estimationExterne != null or cout != null}">
+      <div class="camp-head">
+        <h2 class="mb-0">Prévisions et estimations</h2>
+        <a th:if="${cout != null}" class="btn btn-sm btn-outline-primary" th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>
+      </div>
+      <div class="prev-grid">
+        <div class="prev-item">
+          <span class="prev-label">Ménages estimés (ONIP)</span>
+          <strong th:text="${c.menagesEstimes != null} ? ${#numbers.formatInteger(c.menagesEstimes, 1, 'WHITESPACE')} : '—'">—</strong>
+        </div>
+        <div class="prev-item">
+          <span class="prev-label" th:text="'Estimation ' + (${c.sourceEstimation} ?: 'externe')">Estimation INS</span>
+          <strong th:text="${c.estimationExterne != null} ? ${#numbers.formatInteger(c.estimationExterne, 1, 'WHITESPACE')} : '—'">—</strong>
+          <small th:if="${c.menagesEstimes != null and c.estimationExterne != null and c.estimationExterne > 0}"
+                 th:with="d=${c.menagesEstimes - c.estimationExterne}"
+                 th:text="'ONIP ' + (${d >= 0} ? '+' : '') + ${#numbers.formatInteger(d, 1, 'WHITESPACE')} + ' (' + (${d >= 0} ? '+' : '') + ${#numbers.formatDecimal(d * 100.0 / c.estimationExterne, 1, 1, 'COMMA')} + ' %)'">écart</small>
+        </div>
+        <div class="prev-item">
+          <span class="prev-label">Ménages enregistrés</span>
+          <strong th:text="${#numbers.formatInteger(r.foyers(), 1, 'WHITESPACE')}">0</strong>
+          <small th:if="${c.menagesEstimes != null and c.menagesEstimes > 0}"
+                 th:text="${#numbers.formatDecimal(r.foyers() * 100.0 / c.menagesEstimes, 1, 1, 'COMMA')} + ' % de l\'estimation ONIP'">-</small>
+        </div>
+        <div class="prev-item" th:if="${cout != null}">
+          <span class="prev-label">Budget prévisionnel</span>
+          <strong th:text="${c.budget != null} ? ${#numbers.formatDecimal(c.budget, 1, 'WHITESPACE', 0, 'POINT')} + ' FC' : '—'">—</strong>
+          <small th:text="'Présences payées à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'
+                          + (${cout.pourcentBudget(c.budget) != null} ? ' (' + ${cout.pourcentBudget(c.budget)} + ' %)' : '')">coût</small>
+        </div>
+        <div class="prev-item" th:if="${cout != null and c.budget != null and c.menagesEstimes != null and c.menagesEstimes > 0}">
+          <span class="prev-label">Coût prévu par ménage</span>
+          <strong th:text="${#numbers.formatDecimal(c.budget.doubleValue() / c.menagesEstimes, 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">0</strong>
+          <small th:if="${r.foyers() > 0}" th:text="'Réel à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf().doubleValue() / r.foyers(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">réel</small>
+        </div>
+      </div>
+    </section>
+
     <section class="acc-card mt-3" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
@@ -183,7 +221,9 @@
         <span class="camp-badge camp-prep" th:text="${grille.size()} + ' catégorie(s)'">0</span>
       </div>
       <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
-        Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.</p>
+        Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.
+        Par jour de présence : transport + prime journaliers ; l'extra journalier (0 par défaut) se fixe agent par agent
+        dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</p>
       <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>
       <div class="table-responsive" th:unless="${grille.isEmpty()}">
         <table class="households-table grille-table">
@@ -193,7 +233,8 @@
             <tr th:each="l : ${grille}" th:with="b=${l.bareme()}">
               <td><strong th:text="${b.fonction}">Agent recenseur</strong></td>
               <td><span class="grille-mode" th:classappend="'m-' + ${b.mode.name().toLowerCase()}" th:text="${b.mode.label()}">mode</span></td>
-              <td class="num"><strong th:text="${b.lisible}">500 CDF</strong></td>
+              <td class="num"><strong th:text="${b.lisible}">500 CDF</strong>
+                <small class="d-block text-muted" th:if="${b.decomposition != null}" th:text="${b.decomposition}">transport + prime</small></td>
               <td class="num" th:text="${l.contrats()}">0</td>
               <td><small th:text="${#temporals.format(b.majLe, 'dd/MM/yyyy HH:mm')} + (${b.majPar != null} ? ' · ' + ${b.majPar} : '')">date</small></td>
               <td th:if="${peutGererGrille}" class="col-actions">
@@ -204,7 +245,11 @@
                     <input name="fonction" class="form-control form-control-sm" maxlength="120" required th:value="${b.fonction}">
                     <select name="mode" class="form-select form-select-sm">
                       <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()}" th:selected="${b.mode == m}">m</option></select>
-                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required th:value="${b.montant.stripTrailingZeros().toPlainString()}">
+                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" th:value="${b.montant.stripTrailingZeros().toPlainString()}">
+                    <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport journalier"
+                           th:value="${b.transport != null} ? ${b.transport.stripTrailingZeros().toPlainString()} : ''">
+                    <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime journalière"
+                           th:value="${b.prime != null} ? ${b.prime.stripTrailingZeros().toPlainString()} : ''">
                     <select name="devise" class="form-select form-select-sm">
                       <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${b.devise == dv}">CDF</option></select>
                     <button class="btn btn-sm btn-primary">Enregistrer</button>
@@ -226,7 +271,9 @@
         <datalist id="grille-fonctions"><option value="Agent recenseur"><option value="Chef d'équipe"><option value="Superviseur"><option value="Chauffeur"><option value="Logisticien"></datalist>
         <select name="mode" class="form-select form-select-sm">
           <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'">m</option></select>
-        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm" required placeholder="Montant">
+        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant">
+        <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport journalier">
+        <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime journalière">
         <select name="devise" class="form-select form-select-sm">
           <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}">CDF</option></select>
         <button class="btn btn-sm btn-primary">Ajouter</button>

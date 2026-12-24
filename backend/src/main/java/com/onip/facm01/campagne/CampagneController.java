@@ -33,11 +33,14 @@ public class CampagneController {
     private final com.onip.facm01.contrat.ContratService contrats;
     private final com.onip.facm01.contrat.GrilleService grilles;
     private final com.onip.facm01.agent.AccountGuard accountGuard;
+    private final com.onip.facm01.paie.RemunerationCampagneService remunerations;
 
     public CampagneController(CampagneService service, AgentRepository agentRepository,
                               com.onip.facm01.contrat.GrilleService grilles,
                               com.onip.facm01.contrat.ContratService contrats,
-                              com.onip.facm01.agent.AccountGuard accountGuard) {
+                              com.onip.facm01.agent.AccountGuard accountGuard,
+                              com.onip.facm01.paie.RemunerationCampagneService remunerations) {
+        this.remunerations = remunerations;
         this.service = service;
         this.agentRepository = agentRepository;
         this.contrats = contrats;
@@ -74,9 +77,13 @@ public class CampagneController {
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
                         @RequestParam(required = false) BigDecimal budget,
                         @RequestParam(required = false) List<UUID> zones,
+                        @RequestParam(required = false) Integer menagesEstimes,
+                        @RequestParam(required = false) Integer estimationExterne,
+                        @RequestParam(required = false) String sourceEstimation,
                         Authentication auth, RedirectAttributes ra) {
         try {
-            Campagne c = service.creer(new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones), auth.getName());
+            Campagne c = service.creer(new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
+                    menagesEstimes, estimationExterne, sourceEstimation), auth.getName());
             ra.addFlashAttribute("success", "Campagne créée : " + c.getNom() + ". Ajoutez maintenant son équipe.");
             return "redirect:/dashboard/campagnes/" + c.getId();
         } catch (IllegalArgumentException e) {
@@ -100,6 +107,10 @@ public class CampagneController {
             model.addAttribute("candidats", service.candidats(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
+        // Coût des présences à ce jour face au budget prévisionnel : pour qui voit la paie.
+        if (accountGuard.voitPaie(viewer)) {
+            model.addAttribute("cout", remunerations.etat(c, LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE)));
+        }
         // Grille de rémunération : montants visibles par qui voit la paie, modifiables par le RH et
         // les administrateurs tant que la campagne n'est pas clôturée.
         if (accountGuard.voitPaie(viewer)) {
@@ -117,22 +128,116 @@ public class CampagneController {
                                     @RequestParam(required = false) String fonction,
                                     @RequestParam(required = false) com.onip.facm01.contrat.ModeRemuneration mode,
                                     @RequestParam(required = false) String montant, @RequestParam(required = false) String devise,
+                                    @RequestParam(required = false) String transport, @RequestParam(required = false) String prime,
                                     Authentication auth, RedirectAttributes ra) {
         exigerGrille(auth);
         try {
-            BigDecimal m;
-            try {
-                m = montant == null || montant.isBlank() ? null : new BigDecimal(montant.trim().replace(" ", "").replace(',', '.'));
-            } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Montant invalide.");
-            }
-            com.onip.facm01.contrat.Bareme b = grilles.enregistrer(id, rid, fonction, mode, m, devise, auth.getName());
+            com.onip.facm01.contrat.Bareme b = grilles.enregistrer(id, rid, fonction, mode, nombre(montant, "Montant"),
+                    nombre(transport, "Transport"), nombre(prime, "Prime"), devise, auth.getName());
             ra.addFlashAttribute("success", "Grille : « " + b.getFonction() + " » à " + b.getLisible()
                     + ". Les nouveaux contrats de cette catégorie prennent ce montant ; les contrats déjà enregistrés gardent le leur.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/dashboard/campagnes/" + id + "#grille";
+    }
+
+    // ---------------------------------------------------------------- rémunération des agents
+
+    private Campagne pourRemuneration(UUID id, Agent viewer) {
+        Campagne c = service.visible(viewer, id);
+        if (c == null || !accountGuard.voitPaie(viewer)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return c;
+    }
+
+    private static LocalDate jourOuAujourdhui(LocalDate jour) {
+        return jour != null ? jour : LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE);
+    }
+
+    @GetMapping("/{id}/remuneration")
+    public String remuneration(@PathVariable UUID id,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour,
+                               Authentication auth, Model model) {
+        Agent viewer = viewer(auth, model);
+        Campagne c = pourRemuneration(id, viewer);
+        model.addAttribute("c", c);
+        model.addAttribute("e", remunerations.etat(c, jourOuAujourdhui(jour)));
+        model.addAttribute("peutFixerExtra", accountGuard.peutFixerExtra(viewer) && c.isOuverte());
+        return "campagne-remuneration";
+    }
+
+    @GetMapping("/{id}/remuneration/jour.csv")
+    public org.springframework.http.ResponseEntity<byte[]> remunerationCsv(@PathVariable UUID id,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate jour,
+                               Authentication auth, Model model) {
+        Agent viewer = viewer(auth, model);
+        Campagne c = pourRemuneration(id, viewer);
+        com.onip.facm01.paie.RemunerationCampagneService.Etat e = remunerations.etat(c, jourOuAujourdhui(jour));
+        StringBuilder out = new StringBuilder("\uFEFF");
+        out.append("Matricule;Nom;Fonction;Contrat;Transport;Prime;Extra;Par jour;Devise;Présence du jour;Dû le ")
+                .append(e.jour()).append(";Présences cumulées;Cumul dû\n");
+        for (var l : e.lignes()) {
+            var k = l.contrat();
+            out.append(csv(l.matricule())).append(';').append(csv(l.nom())).append(';').append(csv(k.getFonction())).append(';')
+                    .append(csv(k.getNumero())).append(';').append(n(k.getTransport())).append(';').append(n(k.getPrime())).append(';')
+                    .append(n(k.getExtra())).append(';').append(n(l.parJour())).append(';').append(k.getDevise()).append(';')
+                    .append(csv(l.statutJour())).append(';').append(n(l.duJour())).append(';').append(l.presences()).append(';')
+                    .append(n(l.cumul())).append('\n');
+        }
+        String nom = ("paiement-" + c.getNom() + "-" + e.jour()).toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "") + ".csv";
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"" + nom + "\"")
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static String n(BigDecimal v) {
+        return v == null ? "" : v.stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+
+    private static String csv(String v) {
+        if (v == null) {
+            return "";
+        }
+        String t = v.replace("\"", "\"\"");
+        // Pas de formule dans le tableur.
+        if (!t.isEmpty() && "=+-@".indexOf(t.charAt(0)) >= 0) {
+            t = "'" + t;
+        }
+        return "\"" + t + "\"";
+    }
+
+    @PostMapping("/{id}/remuneration/{contratId}/extra")
+    public String fixerExtra(@PathVariable UUID id, @PathVariable UUID contratId,
+                             @RequestParam(required = false) String extra,
+                             @RequestParam(required = false) String jour,
+                             Authentication auth, Model model, RedirectAttributes ra) {
+        Agent viewer = viewer(auth, model);
+        pourRemuneration(id, viewer);
+        if (!accountGuard.peutFixerExtra(viewer)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        try {
+            var k = remunerations.fixerExtra(id, contratId, nombre(extra, "Extra"), auth.getName());
+            ra.addFlashAttribute("success", "Extra journalier de " + k.getDossier().getNomComplet() + " : "
+                    + com.onip.facm01.paie.PaieService.montant(k.getExtra()) + " " + k.getDevise()
+                    + ". Les états de paie déjà validés ne changent pas.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        String q = jour != null && jour.matches("\\d{4}-\\d{2}-\\d{2}") ? "?jour=" + jour : "";
+        return "redirect:/dashboard/campagnes/" + id + "/remuneration" + q + "#agents";
+    }
+
+    static BigDecimal nombre(String v, String champ) {
+        try {
+            return v == null || v.isBlank() ? null : new BigDecimal(v.trim().replace(" ", "").replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(champ + " invalide.");
+        }
     }
 
     @PostMapping("/{id}/grille/{rid}/supprimer")
@@ -168,9 +273,13 @@ public class CampagneController {
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
                            @RequestParam(required = false) BigDecimal budget,
-                           @RequestParam(required = false) List<UUID> zones, RedirectAttributes ra) {
+                           @RequestParam(required = false) List<UUID> zones,
+                           @RequestParam(required = false) Integer menagesEstimes,
+                           @RequestParam(required = false) Integer estimationExterne,
+                           @RequestParam(required = false) String sourceEstimation, RedirectAttributes ra) {
         try {
-            service.modifier(id, new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones));
+            service.modifier(id, new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
+                    menagesEstimes, estimationExterne, sourceEstimation));
             ra.addFlashAttribute("success", "Campagne modifiée.");
             return "redirect:/dashboard/campagnes/" + id;
         } catch (IllegalArgumentException e) {

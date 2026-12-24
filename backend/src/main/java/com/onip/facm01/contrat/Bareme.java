@@ -44,6 +44,14 @@ public class Bareme {
     @Column(nullable = false, length = 3)
     private String devise;
 
+    // Mode journalier : le montant par jour est la somme du transport et de la prime journaliers
+    // (null pour les autres modes et les lignes saisies avant cette décomposition).
+    @Column(precision = 14, scale = 2)
+    private BigDecimal transport;
+
+    @Column(precision = 14, scale = 2)
+    private BigDecimal prime;
+
     @Column(name = "maj_le", nullable = false)
     private Instant majLe;
 
@@ -62,6 +70,24 @@ public class Bareme {
     public String getLisible() {
         return PaieService.montant(montant) + " " + devise + " " + mode.unite();
     }
+
+    /** « transport 5 000 + prime 10 000 » ; null sans décomposition. */
+    public String getDecomposition() {
+        return decomposition(transport, prime);
+    }
+
+    public static String decomposition(BigDecimal transport, BigDecimal prime) {
+        if (transport == null && prime == null) {
+            return null;
+        }
+        return "transport " + PaieService.montant(transport == null ? BigDecimal.ZERO : transport)
+                + " + prime " + PaieService.montant(prime == null ? BigDecimal.ZERO : prime);
+    }
+
+    public BigDecimal getTransport() { return transport; }
+    public void setTransport(BigDecimal transport) { this.transport = transport; }
+    public BigDecimal getPrime() { return prime; }
+    public void setPrime(BigDecimal prime) { this.prime = prime; }
 
     public UUID getId() { return id; }
     public Campagne getCampagne() { return campagne; }

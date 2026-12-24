@@ -172,6 +172,13 @@ public class SecurityConfig {
                         // Grille de rémunération d'une campagne : RH et administrateurs (cf. GrilleService).
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH")
+                        // Rémunération des agents d'une campagne (paiement journalier) : comme la paie ;
+                        // extra journalier fixé par le RH, la DGA Finances et le super admin principal
+                        // (contrôlé dans CampagneController).
+                        .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/remuneration/*/extra")
+                        .hasAnyRole("SUPER_ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        .requestMatchers(HttpMethod.GET, "/dashboard/campagnes/*/remuneration", "/dashboard/campagnes/*/remuneration/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE")
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes", "/dashboard/campagnes/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes", "/dashboard/campagnes/*")

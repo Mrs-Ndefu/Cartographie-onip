@@ -130,7 +130,12 @@ public class CampagneService {
 
     /** Formulaire de création / modification. */
     public record Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
-                             BigDecimal budget, List<UUID> zoneIds) {
+                             BigDecimal budget, List<UUID> zoneIds,
+                             Integer menagesEstimes, Integer estimationExterne, String sourceEstimation) {
+        public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
+                          BigDecimal budget, List<UUID> zoneIds) {
+            this(nom, description, dateDebut, dateFin, budget, zoneIds, null, null, null);
+        }
     }
 
     private final CampagneRepository repository;
@@ -220,6 +225,10 @@ public class CampagneService {
         c.setDescription(f.description() == null || f.description().isBlank() ? null : f.description().strip());
         c.setDateFin(f.dateFin());
         c.setBudget(f.budget());
+        c.setMenagesEstimes(f.menagesEstimes());
+        c.setEstimationExterne(f.estimationExterne());
+        c.setSourceEstimation(f.estimationExterne() == null || f.sourceEstimation() == null || f.sourceEstimation().isBlank()
+                ? null : f.sourceEstimation().strip());
         c.getZones().clear();
         if (f.zoneIds() != null && !f.zoneIds().isEmpty()) {
             c.getZones().addAll(zoneRepository.findAllById(f.zoneIds()));
@@ -241,6 +250,15 @@ public class CampagneService {
         }
         if (f.budget() != null && f.budget().signum() < 0) {
             throw new IllegalArgumentException("Le budget ne peut pas être négatif.");
+        }
+        if (f.menagesEstimes() != null && f.menagesEstimes() < 0) {
+            throw new IllegalArgumentException("Le nombre estimatif de ménages ne peut pas être négatif.");
+        }
+        if (f.estimationExterne() != null && f.estimationExterne() < 0) {
+            throw new IllegalArgumentException("L'estimation externe ne peut pas être négative.");
+        }
+        if (f.sourceEstimation() != null && f.sourceEstimation().strip().length() > 120) {
+            throw new IllegalArgumentException("La source de l'estimation est trop longue (120 caractères au plus).");
         }
     }
 

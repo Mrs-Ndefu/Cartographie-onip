@@ -312,10 +312,13 @@ public class PaieService {
                             }
                         }
                         int congesPayes = jours.size() - presents;
+                        // (Transport + Prime + Extra) × jours de présence.
+                        BigDecimal parJour = c.getTauxJournalier();
+                        l.setTaux(parJour);
                         l.setQuantite(BigDecimal.valueOf(jours.size()));
-                        l.setMontantBase(arrondi(c.getMontant().multiply(BigDecimal.valueOf(jours.size()))));
+                        l.setMontantBase(arrondi(parJour.multiply(BigDecimal.valueOf(jours.size()))));
                         l.setDetailCalcul(presents + " jour(s) de présence" + (congesPayes > 0 ? " + " + congesPayes + " jour(s) de congé payé" : "")
-                                + " × " + montant(c.getMontant()) + " " + c.getDevise());
+                                + " × " + montant(parJour) + " " + c.getDevise() + detailJour(c));
                         if (compte == null) {
                             l.setAlerte("Pas de compte dans l'application : présences inconnues (à saisir en prime)");
                         }
@@ -584,6 +587,16 @@ public class PaieService {
 
     static BigDecimal arrondi(BigDecimal v) {
         return v.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** « (transport 5 000 + prime 10 000 + extra 2 000) » ; vide sans décomposition ni extra. */
+    public static String detailJour(Contrat c) {
+        boolean extra = c.getExtra().signum() > 0;
+        String base = com.onip.facm01.contrat.Bareme.decomposition(c.getTransport(), c.getPrime());
+        if (base == null && !extra) {
+            return "";
+        }
+        return " (" + (base == null ? montant(c.getMontant()) : base) + (extra ? " + extra " + montant(c.getExtra()) : "") + ")";
     }
 
     public static String montant(BigDecimal v) {

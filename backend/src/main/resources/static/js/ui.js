@@ -144,3 +144,27 @@ window.addEventListener('load', function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Grille de rémunération : par jour de présence, transport + prime journaliers à la place du
+// montant ; pour les autres modes, le montant seul.
+(function () {
+  function regler(form) {
+    var mode = form.querySelector('select[name="mode"]');
+    if (!mode) return;
+    var jour = mode.value === 'JOURNALIER';
+    form.querySelectorAll('.grille-jour').forEach(function (i) { i.hidden = !jour; });
+    form.querySelectorAll('.grille-autre').forEach(function (i) {
+      i.hidden = jour;
+      i.required = !jour;
+    });
+  }
+  function init() {
+    document.querySelectorAll('form.grille-form').forEach(function (f) {
+      regler(f);
+      var m = f.querySelector('select[name="mode"]');
+      if (m) m.addEventListener('change', function () { regler(f); });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

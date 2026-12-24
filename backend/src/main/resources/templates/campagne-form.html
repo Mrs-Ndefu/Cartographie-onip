@@ -28,7 +28,7 @@
   <main class="acc-main form-page">
     <div class="form-head">
       <span class="form-head-ico" aria-hidden="true"><svg><use href="#si-target"/></svg></span>
-      <div><h2 th:text="${campagne == null} ? 'Nouvelle campagne' : 'Modifier : ' + ${campagne.nom}">Campagne</h2><p>Définissez la période, le budget et les zones couvertes par l'opération.</p></div>
+      <div><h2 th:text="${campagne == null} ? 'Nouvelle campagne' : 'Modifier : ' + ${campagne.nom}">Campagne</h2><p>Définissez la période, les prévisions et les zones couvertes par l'opération.</p></div>
     </div>
     <form class="acc-card camp-form" method="post"
           th:action="${campagne == null} ? @{/dashboard/campagnes} : @{/dashboard/campagnes/{id}/edit(id=${campagne.id})}">
@@ -41,9 +41,25 @@
                  th:value="${campagne != null} ? ${campagne.dateDebut} : ${today}"></label>
         <label>Date de fin prévue
           <input type="date" name="dateFin" class="form-control" th:value="${campagne?.dateFin}"></label>
-        <label>Budget prévu (FC)
-          <input type="number" name="budget" class="form-control" min="0" step="1" th:value="${campagne?.budget}"></label>
       </div>
+      <fieldset>
+        <legend>Prévisions</legend>
+        <p class="acc-card-sub">Elles servent à suivre les coûts et à comparer les prévisions de l'ONIP avec celles d'autres structures (INS…).</p>
+        <div class="camp-form-row">
+          <label>Budget prévisionnel (FC)
+            <input type="number" name="budget" class="form-control" min="0" step="1" th:value="${campagne?.budget}"></label>
+          <label>Nombre estimatif de ménages
+            <input type="number" name="menagesEstimes" class="form-control" min="0" step="1" th:value="${campagne?.menagesEstimes}"></label>
+        </div>
+        <div class="camp-form-row">
+          <label>Estimation d'une autre structure (ménages)
+            <input type="number" name="estimationExterne" class="form-control" min="0" step="1" th:value="${campagne?.estimationExterne}"></label>
+          <label>Source de cette estimation
+            <input type="text" name="sourceEstimation" class="form-control" maxlength="120" list="sources-estimation"
+                   th:value="${campagne?.sourceEstimation}" placeholder="ex. INS 2026">
+            <datalist id="sources-estimation"><option value="INS"></datalist></label>
+        </div>
+      </fieldset>
       <label>Description
         <textarea name="description" class="form-control" rows="3" maxlength="2000" th:text="${campagne?.description}"></textarea></label>
       <fieldset>

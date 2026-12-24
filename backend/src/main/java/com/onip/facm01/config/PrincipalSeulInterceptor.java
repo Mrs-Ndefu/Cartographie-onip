@@ -26,6 +26,7 @@ public class PrincipalSeulInterceptor implements HandlerInterceptor {
             "/dashboard/rapports", "/dashboard/rapports/**",
             "/dashboard/historique/superviseurs", "/dashboard/historique/superviseurs/**",
             "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**",
+            "/dashboard/campagnes/*/remuneration", "/dashboard/campagnes/*/remuneration/**",
     };
 
     private final AccountGuard accountGuard;
