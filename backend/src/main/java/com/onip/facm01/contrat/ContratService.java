@@ -48,7 +48,7 @@ public class ContratService {
                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
                              ModeRemuneration modeRemuneration, BigDecimal montant, String devise, String conditions,
-                             String motifDerogation) {
+                             String motifDerogation, String grade) {
 
         public static Formulaire pour(Dossier d, Campagne campagneProposee) {
             LocalDate today = PersonnelService.today();
@@ -58,13 +58,14 @@ public class ContratService {
                     ? campagneProposee.getDateFin() : debut.plusMonths(1).minusDays(1);
             return new Formulaire(d.getId(), d.getType() == TypePersonnel.AGENT_ONIP ? TypeContrat.ORDRE_MISSION : TypeContrat.CONTRAT_CAMPAGNE,
                     campagneProposee == null ? null : campagneProposee.getId(), d.getFonction(), null, debut, fin,
-                    ModeRemuneration.JOURNALIER, null, "CDF", null, null);
+                    ModeRemuneration.JOURNALIER, null, "CDF", null, null,
+                    d.getType() == TypePersonnel.AGENT_ONIP ? d.getGrade() : null);
         }
 
         public static Formulaire de(Contrat c) {
             return new Formulaire(c.getDossier().getId(), c.getType(), c.getCampagne() == null ? null : c.getCampagne().getId(),
                     c.getFonction(), c.getLieuAffectation(), c.getDateDebut(), c.getDateFin(), c.getModeRemuneration(),
-                    c.getMontant(), c.getDevise(), c.getConditions(), c.getDerogation());
+                    c.getMontant(), c.getDevise(), c.getConditions(), c.getDerogation(), c.getGrade());
         }
     }
 
@@ -241,14 +242,14 @@ public class ContratService {
         }
         return new Formulaire(c.getDossier().getId(), c.getType(), camp == null || !camp.isOuverte() ? null : camp.getId(),
                 c.getFonction(), c.getLieuAffectation(), debut, fin, c.getModeRemuneration(), c.getMontant(), c.getDevise(),
-                c.getConditions(), c.getDerogation());
+                c.getConditions(), c.getDerogation(), c.getGrade());
     }
 
     @Transactional
     public Creation renouveler(UUID ancienId, Formulaire f, String par) {
         Contrat ancien = get(ancienId);
         Creation r = creer(new Formulaire(ancien.getDossier().getId(), f.type(), f.campagneId(), f.fonction(), f.lieuAffectation(),
-                f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation()), par);
+                f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation(), f.grade()), par);
         r.contrat().setRenouvelleId(ancienId);
         return r;
     }
@@ -378,6 +379,12 @@ public class ContratService {
         c.setFonction(fonction);
         c.setLieuAffectation(f.lieuAffectation() == null || f.lieuAffectation().isBlank() ? null
                 : f.lieuAffectation().trim().substring(0, Math.min(200, f.lieuAffectation().trim().length())));
+        String grade = f.grade() == null || f.grade().isBlank() ? null : f.grade().trim().replaceAll("\\s+", " ");
+        if (grade != null && grade.length() > 80) {
+            throw new IllegalArgumentException("Le grade est trop long (80 caractères au plus).");
+        }
+        // Le grade ne concerne que l'agent ONIP envoyé en mission.
+        c.setGrade(type == TypeContrat.ORDRE_MISSION ? grade : null);
         c.setDateDebut(f.dateDebut());
         c.setDateFin(f.dateFin());
         c.setModeRemuneration(mode);

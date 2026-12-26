@@ -124,7 +124,7 @@ class RemunerationJournaliereTest {
                 StatutPersonnel.ACTIF, null, null, null, null, null), "t");
         personnel.lier(d.getId(), agent.getId(), "t");
         Contrat k = contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Agent recenseur", null,
-                m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, new BigDecimal("15000"), "CDF", null, null), "t").contrat();
+                m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, new BigDecimal("15000"), "CDF", null, null, null), "t").contrat();
         assertThat(k.getTransport()).isEqualByComparingTo("5000");
         assertThat(k.getPrime()).isEqualByComparingTo("10000");
         assertThat(k.getExtra()).isEqualByComparingTo("0");

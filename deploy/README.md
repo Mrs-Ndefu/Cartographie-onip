@@ -63,6 +63,7 @@ sans risque) :
 | `migrations/2026-12-24-rh-paie-campagnes.sql` | Module RH / paie / campagnes : 15 nouvelles tables, colonnes « créé par » sur `agents`, rotation des photos de foyers, conversion de `agents.photo` (oid → bytea) |
 | `migrations/2026-12-24b-previsions-remuneration-journaliere.sql` | Prévisions des campagnes (ménages estimés, estimation INS), transport / prime / extra journaliers sur la grille et les contrats |
 | `migrations/2026-12-26-objectifs-campagne.sql` | Objectif total de foyers saisi pour la campagne, objectif journalier propre à chaque membre de l'équipe |
+| `migrations/2026-12-26b-grade-contrat.sql` | Grade de l'agent ONIP sur son ordre de mission |
 
 ```bash
 cd deploy && ./backup.sh
@@ -72,6 +73,8 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-24b-previsions-remuneration-journaliere.sql
 docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-26-objectifs-campagne.sql
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-26b-grade-contrat.sql
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 

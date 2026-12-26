@@ -6,6 +6,9 @@ import com.onip.facm01.agent.dto.AgentDto;
 import com.onip.facm01.campagne.Campagne;
 import com.onip.facm01.personnel.Dossier;
 import com.onip.facm01.personnel.DossierRepository;
+import com.onip.facm01.personnel.PersonnelService;
+import com.onip.facm01.zone.Zone;
+import com.onip.facm01.zone.ZoneRepository;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -33,10 +36,12 @@ public class ContratController {
     private final AgentRepository agentRepository;
     private final DossierRepository dossiers;
     private final GrilleService grilles;
+    private final ZoneRepository zones;
 
     public ContratController(ContratService service, AgentRepository agentRepository, DossierRepository dossiers,
-                             GrilleService grilles) {
+                             GrilleService grilles, ZoneRepository zones) {
         this.grilles = grilles;
+        this.zones = zones;
         this.service = service;
         this.agentRepository = agentRepository;
         this.dossiers = dossiers;
@@ -94,6 +99,14 @@ public class ContratController {
         }
         model.addAttribute("grilles", grilles.pourFormulaire(proposees));
         model.addAttribute("profils", GrilleService.PROFILS);
+        model.addAttribute("grades", PersonnelService.GRADES_ONIP);
+        // Lieu d'affectation : zones définies avec leurs quartiers, limitées à celles de la campagne choisie.
+        model.addAttribute("zones", zones.findAll().stream()
+                .sorted(java.util.Comparator.comparing((Zone z) -> z.getCode() == null ? "~" : z.getCode()).thenComparing(Zone::getPlace))
+                .toList());
+        java.util.Map<String, List<String>> zonesCampagne = new java.util.HashMap<>();
+        proposees.forEach(cp -> zonesCampagne.put(cp.getId().toString(), cp.getZones().stream().map(z -> z.getId().toString()).toList()));
+        model.addAttribute("zonesCampagne", zonesCampagne);
         return "contrat-form";
     }
 
@@ -108,7 +121,7 @@ public class ContratController {
         ContratService.Formulaire f = d == null
                 ? new ContratService.Formulaire(null, TypeContrat.CONTRAT_CAMPAGNE, proposee == null ? null : proposee.getId(), null, null,
                 ContratService.today(), proposee != null && proposee.getDateFin() != null ? proposee.getDateFin() : ContratService.today().plusMonths(1).minusDays(1),
-                ModeRemuneration.JOURNALIER, null, "CDF", null, null)
+                ModeRemuneration.JOURNALIER, null, "CDF", null, null, null)
                 : ContratService.Formulaire.pour(d, proposee);
         return formulaire(model, f, null, null);
     }
@@ -164,7 +177,7 @@ public class ContratController {
         viewer(auth, model);
         Contrat c = contrat(id);
         ContratService.Formulaire fixe = new ContratService.Formulaire(c.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
-                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation());
+                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation(), f.grade());
         if (binding.hasErrors()) {
             model.addAttribute("error", "Vérifiez les dates et le montant.");
             return formulaire(model, fixe, c, null);
@@ -205,7 +218,7 @@ public class ContratController {
         viewer(auth, model);
         Contrat ancien = contrat(id);
         ContratService.Formulaire fixe = new ContratService.Formulaire(ancien.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
-                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation());
+                f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation(), f.grade());
         if (binding.hasErrors()) {
             model.addAttribute("error", "Vérifiez les dates et le montant.");
             return formulaire(model, fixe, null, id);

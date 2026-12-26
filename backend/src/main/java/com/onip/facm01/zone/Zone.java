@@ -137,6 +137,11 @@ public class Zone {
     }
 
     // "Zone A1 — KINSHASA / KINSHASA / GOMBE, LINGWALA" (listes, messages, historique).
+    /** Lieu d'affectation d'un contrat : « Zone 01-0001 — Ngiri-Ngiri » (sans province ni ville). */
+    public String getLieu() {
+        return (code == null ? ville : "Zone " + code) + " — " + String.join(", ", communes);
+    }
+
     public String getLabel() {
         return code == null ? getPlace() : "Zone " + code + " — " + getPlace();
     }

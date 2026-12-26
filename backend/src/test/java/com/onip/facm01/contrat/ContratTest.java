@@ -82,7 +82,7 @@ class ContratTest {
     private static ContratService.Formulaire f(Dossier d, TypeContrat type, Campagne c, LocalDate debut, LocalDate fin,
                                                ModeRemuneration mode, String montant) {
         return new ContratService.Formulaire(d.getId(), type, c == null ? null : c.getId(), "Agent recenseur", null, debut, fin,
-                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, null);
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, null, null);
     }
 
     @Test
@@ -125,8 +125,17 @@ class ContratTest {
         assertThat(service.renouveler(r.contrat().getId(), suite, "t").contrat().getRenouvelleId()).isEqualTo(r.contrat().getId());
 
         // L'ordre de mission d'un agent ONIP peut se passer de rémunération.
-        assertThat(service.creer(f(onip, TypeContrat.ORDRE_MISSION, c, DEBUT, DEBUT.plusDays(30), null, null), "t").message())
-                .contains("Pas de compte");
+        // Son grade (liste ONIP ou saisi) est gardé, espaces normalisés.
+        ContratService.Formulaire om = f(onip, TypeContrat.ORDRE_MISSION, c, DEBUT, DEBUT.plusDays(30), null, null);
+        om = new ContratService.Formulaire(om.dossierId(), om.type(), om.campagneId(), om.fonction(), om.lieuAffectation(),
+                om.dateDebut(), om.dateFin(), om.modeRemuneration(), om.montant(), om.devise(), om.conditions(), om.motifDerogation(),
+                "  Chef  de service ");
+        ContratService.Creation mission = service.creer(om, "t");
+        assertThat(mission.message()).contains("Pas de compte");
+        assertThat(mission.contrat().getGrade()).isEqualTo("Chef de service");
+        assertThat(ContratService.Formulaire.de(mission.contrat()).grade()).isEqualTo("Chef de service");
+        // Un contrat de campagne ne garde pas de grade.
+        assertThat(r.contrat().getGrade()).isNull();
     }
 
     @Test
@@ -184,7 +193,7 @@ class ContratTest {
     private static ContratService.Formulaire g(Dossier d, Campagne c, LocalDate debut, String fonction,
                                                ModeRemuneration mode, String montant, String motif) {
         return new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), fonction, null, debut, debut.plusDays(4),
-                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, motif);
+                mode, montant == null ? null : new BigDecimal(montant), "CDF", null, motif, null);
     }
 
     @Test
@@ -219,7 +228,7 @@ class ContratTest {
         grille.enregistrer(c.getId(), b.getId(), "Agent recenseur", ModeRemuneration.RENDEMENT, new BigDecimal("600"), "CDF", "t");
         assertThat(service.get(a.getId()).getMontant()).isEqualByComparingTo("500");
         Contrat a2 = service.modifier(a.getId(), new ContratService.Formulaire(a.getDossier().getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(),
-                "Agent recenseur", "Kalamu", a.getDateDebut(), a.getDateFin(), ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", null, null), "t");
+                "Agent recenseur", "Kalamu", a.getDateDebut(), a.getDateFin(), ModeRemuneration.RENDEMENT, new BigDecimal("500"), "CDF", null, null, null), "t");
         assertThat(a2.getMontant()).isEqualByComparingTo("500");
         assertThat(a2.getLieuAffectation()).isEqualTo("Kalamu");
 

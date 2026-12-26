@@ -87,6 +87,7 @@ public class PersonnelController {
         model.addAttribute("statut", statut);
         model.addAttribute("compte", compte == null ? "" : compte);
         model.addAttribute("types", TypePersonnel.values());
+        model.addAttribute("grades", PersonnelService.GRADES_ONIP);
         model.addAttribute("statuts", StatutPersonnel.values());
         return "personnel";
     }
@@ -101,6 +102,7 @@ public class PersonnelController {
         model.addAttribute("f", f);
         model.addAttribute("dossier", d);
         model.addAttribute("types", TypePersonnel.values());
+        model.addAttribute("grades", PersonnelService.GRADES_ONIP);
         model.addAttribute("statuts", StatutPersonnel.values());
         model.addAttribute("etatsCivils", PersonnelService.ETATS_CIVILS);
         return "personnel-form";

@@ -42,6 +42,9 @@ import java.util.stream.Collectors;
 public class PersonnelService {
 
     public static final int TAILLE_PAGE = 25;
+    /** Grades de l'ONIP proposés pour un agent ONIP ; « Autre » permet d'en saisir un autre. */
+    public static final List<String> GRADES_ONIP = List.of("DG", "DGA", "Directeur", "Sous-directeur", "Chef de service",
+            "CD", "CB", "Chef de cellule", "Commis");
     public static final long PIECE_MAX_OCTETS = 10L * 1024 * 1024;
     private static final Pattern TELEPHONE = Pattern.compile("^\\+?[0-9 ]{9,20}$");
     private static final Pattern MATRICULE = Pattern.compile("^[A-Z0-9][A-Z0-9/._ -]{0,39}$");

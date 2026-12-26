@@ -62,6 +62,7 @@
           <dt>Campagne</dt><dd><a th:if="${c.campagne != null}" th:href="@{/dashboard/campagnes/{id}(id=${c.campagne.id})}" th:text="${c.campagne.nom}">c</a>
             <span th:unless="${c.campagne != null}">—</span></dd>
           <dt>Fonction</dt><dd th:text="${c.fonction}">-</dd>
+          <th:block th:if="${c.grade != null}"><dt>Grade</dt><dd th:text="${c.grade}">-</dd></th:block>
           <dt>Lieu d'affectation</dt><dd th:text="${c.lieuAffectation} ?: '—'">-</dd>
           <dt>Période</dt><dd th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} + ' (' + ${c.dureeJours()} + ' jours)'">-</dd>
           <th:block th:if="${c.resilieLe != null}">

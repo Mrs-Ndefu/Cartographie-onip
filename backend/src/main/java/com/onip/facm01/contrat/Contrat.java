@@ -69,6 +69,10 @@ public class Contrat {
     @Column(length = 3)
     private String devise;
 
+    /** Grade de l'agent ONIP (ordre de mission) : DG, DGA, Directeur… ou saisi. Null pour un recruté. */
+    @Column(length = 80)
+    private String grade;
+
     @Column(length = 2000)
     private String conditions;
 
@@ -212,6 +216,8 @@ public class Contrat {
     public void setMontant(BigDecimal montant) { this.montant = montant; }
     public String getDevise() { return devise; }
     public void setDevise(String devise) { this.devise = devise; }
+    public String getGrade() { return grade; }
+    public void setGrade(String grade) { this.grade = grade; }
     public String getConditions() { return conditions; }
     public void setConditions(String conditions) { this.conditions = conditions; }
     public LocalDate getResilieLe() { return resilieLe; }

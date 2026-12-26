@@ -39,6 +39,7 @@
   <table>
     <tr><th>Campagne</th><td th:text="${c.campagne != null} ? ${c.campagne.nom} : '—'">-</td></tr>
     <tr><th>Fonction</th><td th:text="${c.fonction}">-</td></tr>
+    <tr th:if="${c.grade != null}"><th>Grade</th><td th:text="${c.grade}">-</td></tr>
     <tr th:if="${c.lieuAffectation != null}"><th>Lieu d'affectation</th><td th:text="${c.lieuAffectation}">-</td></tr>
     <tr><th>Période</th><td th:text="'Du ' + ${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' au ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">-</td></tr>
     <tr><th>Rémunération</th><td th:text="${c.remuneration} ?: '—'">-</td></tr>

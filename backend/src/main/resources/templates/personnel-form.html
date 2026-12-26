@@ -78,7 +78,12 @@
         <label class="">Fonction<input type="text" name="fonction" class="form-control form-control-sm" th:value="${f.fonction}" maxlength="120" placeholder="Agent recenseur, chef d'équipe…"></label>
         </div>
         <div class="camp-form-row">
-        <label class="">Grade<input type="text" name="grade" class="form-control form-control-sm" th:value="${f.grade}" maxlength="80"></label>
+        <label class="" id="grade-ligne">Grade<span class="choix-libre" id="grade-choix">
+            <select class="form-select form-select-sm choix-liste" aria-label="Grade">
+              <option value="">Choisir…</option>
+              <option th:each="g : ${grades}" th:value="${g}" th:text="${g}">DG</option>
+              <option value="__autre">Autre (à saisir)…</option></select>
+            <input type="text" name="grade" class="form-control form-control-sm choix-saisie" th:value="${f.grade}" maxlength="80" placeholder="Grade à saisir"></span></label>
         <label class="">Date d'entrée<input type="date" name="dateEntree" class="form-control form-control-sm" th:value="${f.dateEntree}" ></label>
         <label>Statut<select name="statut" class="form-select form-select-sm">
             <option th:each="s : ${statuts}" th:value="${s}" th:text="${s.label()}" th:selected="${f.statut == s}">s</option></select></label>
@@ -108,5 +113,18 @@
       </div>
     </form>
   </main>
+  <script>
+    // Grade : liste des grades de l'ONIP pour un agent ONIP ; caché pour un recruté de campagne.
+    document.addEventListener('DOMContentLoaded', function () {
+      var type = document.querySelector('form [name=type]'), ligne = document.getElementById('grade-ligne');
+      if (!type || !ligne) return;
+      function maj() {
+        ligne.hidden = type.value !== 'AGENT_ONIP';
+        var saisie = ligne.querySelector('.choix-saisie'), liste = ligne.querySelector('.choix-liste');
+        saisie.required = !ligne.hidden && liste.value === '__autre';
+      }
+      type.addEventListener('change', maj); maj();
+    });
+  </script>
 </body>
 </html>
