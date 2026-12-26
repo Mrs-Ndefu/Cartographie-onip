@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,12 +96,24 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
         // Chef d'équipe : équipe gardée sur l'appareil pour « Mon équipe » hors connexion.
         if (AppContainer.agentRole.value == "CHEF_EQUIPE") AppContainer.refreshTeamCache()
     }
-    // Nouvelle version de l'app publiée sur le serveur : bandeau avec le lien de téléchargement.
-    var latestApp by remember { mutableStateOf<LatestAppDto?>(null) }
-    LaunchedEffect(Unit) {
-        latestApp = runCatching { AppContainer.api().app.latest() }.getOrNull()
-            ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE && it.downloadUrl.startsWith("https://") }
+    // Nouvelle version de l'app publiée sur le serveur : bandeau en haut de l'accueil avec le
+    // bouton de téléchargement, tant que cette version n'est pas installée. La dernière version
+    // connue est gardée sur l'appareil (affichée aussi hors connexion) et revérifiée à chaque
+    // retour sur l'accueil, puis toutes les 15 minutes tant qu'il reste ouvert.
+    var latestApp by remember { mutableStateOf(AppContainer.cachedLatestApp()) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                runCatching { AppContainer.api().app.latest() }.getOrNull()?.let {
+                    AppContainer.saveLatestApp(it)
+                    latestApp = it
+                }
+                kotlinx.coroutines.delay(15 * 60_000L)
+            }
+        }
     }
+    val updateApp = latestApp?.takeIf { it.versionCode > BuildConfig.VERSION_CODE && it.downloadUrl.startsWith("https://") }
 
     // Filtre Province / Ville / Commune / Quartier : compteurs et envoi limités à ce lieu.
     var placeFilter by remember { mutableStateOf(PlaceFilter()) }
@@ -139,6 +152,7 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            updateApp?.let { UpdateAvailableCard(it) }
             val placeEntries = households.map { PlaceValues(it.province, it.ville, it.commune, it.quartier) } +
                 (if (canAccessReperage) sites.map { PlaceValues(it.province, it.ville, it.commune, it.quartierGroupement) } else emptyList())
             if (placeEntries.isNotEmpty()) {
@@ -153,7 +167,6 @@ fun HomeScreen(onNavigate: (String) -> Unit) {
                 sitesPending = sitesPending,
                 onSend = { showSend = true },
             )
-            latestApp?.let { UpdateAvailableCard(it) }
             if (blockedNoZone) NoZoneWarning()
             val blockedMessage = "Vous n'êtes affecté à aucune zone : contactez votre superviseur."
             HomeActionCard(
@@ -322,7 +335,7 @@ private fun DetailRow(label: String, synced: Int, pending: Int) {
     }
 }
 
-/** Bandeau affiché à l'agent / chef d'équipe sans zone : la saisie est bloquée. */
+/** Nouvelle version disponible : toujours en haut de l'accueil, jusqu'à son installation. */
 @Composable
 private fun UpdateAvailableCard(latest: LatestAppDto) {
     val uriHandler = LocalUriHandler.current
@@ -354,6 +367,7 @@ private fun UpdateAvailableCard(latest: LatestAppDto) {
     }
 }
 
+/** Bandeau affiché à l'agent / chef d'équipe sans zone : la saisie est bloquée. */
 @Composable
 private fun NoZoneWarning() {
     Card(

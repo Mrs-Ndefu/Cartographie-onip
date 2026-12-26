@@ -256,6 +256,28 @@ object AppContainer {
     private var cachedBaseUrl: String? = null
     private var initialized = false
 
+    /**
+     * Dernière version publiée de l'app, gardée sur l'appareil : la proposition de mise à jour
+     * reste affichée hors connexion, jusqu'à l'installation de cette version.
+     */
+    fun cachedLatestApp(): com.onip.cartoonip.data.model.LatestAppDto? {
+        val p = appContext.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+        val code = p.getInt("versionCode", 0)
+        val name = p.getString("versionName", null)
+        val url = p.getString("downloadUrl", null)
+        return if (code > 0 && name != null && url != null) com.onip.cartoonip.data.model.LatestAppDto(code, name, url) else null
+    }
+
+    fun saveLatestApp(latest: com.onip.cartoonip.data.model.LatestAppDto) {
+        appContext.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE).edit()
+            .putInt("versionCode", latest.versionCode)
+            .putString("versionName", latest.versionName)
+            .putString("downloadUrl", latest.downloadUrl)
+            .apply()
+    }
+
+    private const val UPDATE_PREFS = "app_update"
+
     fun init(context: Context) {
         if (initialized) return
         appContext = context.applicationContext
