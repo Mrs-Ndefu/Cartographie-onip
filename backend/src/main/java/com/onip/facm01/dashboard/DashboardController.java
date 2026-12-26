@@ -200,11 +200,12 @@ public class DashboardController {
         // graphique « Foyers par province » en bas de la page (cf. stats.html).
         model.addAttribute("vueDirection", authentication.getAuthorities().stream().map(Object::toString)
                 .anyMatch(r -> r.equals("ROLE_DIRECTION_GENERALE") || r.equals("ROLE_DGA_FINANCES")));
-        // Super admins, administrateur et super-superviseur : ils ont déjà le tableau de bord (cadres
-        // Total foyers / Population, liste des foyers, carte) ; la page Statistiques ne reprend pas
-        // ces blocs et les cadres complets / incomplets mènent au tableau du tableau de bord.
+        // Super admins, administrateur, super-superviseur et superviseur : ils ont déjà la page Foyers
+        // (cadres Total foyers / Population, liste des foyers, carte) ; la page Statistiques ne reprend
+        // pas ces blocs et les cadres complets / incomplets mènent à la page Foyers.
         boolean sansDoublons = authentication.getAuthorities().stream().map(Object::toString)
-                .anyMatch(r -> r.equals("ROLE_SUPER_ADMIN") || r.equals("ROLE_ADMIN") || r.equals("ROLE_SUPER_SUPERVISEUR"));
+                .anyMatch(r -> r.equals("ROLE_SUPER_ADMIN") || r.equals("ROLE_ADMIN") || r.equals("ROLE_SUPER_SUPERVISEUR")
+                        || r.equals("ROLE_SUPERVISEUR"));
         model.addAttribute("sansDoublons", sansDoublons);
         // Super-superviseur : vue « supervision » (suivi des opérations) en tête de page.
         if (authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_SUPERVISEUR"))) {

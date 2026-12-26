@@ -103,6 +103,13 @@ class SupervisorPagesRenderTest {
         String supDashboard = mvc.perform(get("/dashboard").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(supDashboard).doesNotContain("historique/superviseurs");
+        // Statistiques du superviseur : sans les blocs déjà sur sa page Foyers (cadre Total foyers,
+        // liste des foyers, carte) ; les complets / incomplets renvoient à la page Foyers.
+        String supStats = mvc.perform(get("/dashboard/stats").with(user(sup.getUsername()).roles("SUPERVISEUR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(supStats).contains("Répartition géographique", "Classement des quartiers", "Population recensée",
+                        "Voir les foyers complets dans le tableau de bord")
+                .doesNotContain("id=\"foyers\"").doesNotContain("id=\"carte\"").doesNotContain("hero-row hero-pro");
         // Seul accès : le lien « Voir les performances » du profil de l'admin.
         assertThat(mvc.perform(get("/dashboard/profile").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
