@@ -90,11 +90,12 @@ public class PaieService {
     private final AttendanceRepository presences;
     private final CongeService conges;
     private final NamedParameterJdbcTemplate jdbc;
+    private final ObjectifJournalierService objectifs;
 
     public PaieService(EtatPaieRepository etats, LignePaieRepository lignes, RetenueRepository retenues,
                        ProfilPaieRepository profils, JournalPaieRepository journal, DossierRepository dossiers,
                        ContratRepository contrats, AttendanceRepository presences, CongeService conges,
-                       NamedParameterJdbcTemplate jdbc) {
+                       NamedParameterJdbcTemplate jdbc, ObjectifJournalierService objectifs) {
         this.etats = etats;
         this.lignes = lignes;
         this.retenues = retenues;
@@ -105,6 +106,7 @@ public class PaieService {
         this.presences = presences;
         this.conges = conges;
         this.jdbc = jdbc;
+        this.objectifs = objectifs;
     }
 
     // ---------------------------------------------------------------- consultation
@@ -330,6 +332,24 @@ public class PaieService {
                         l.setDetailCalcul(foyers + " foyer(s) enregistré(s) × " + montant(c.getMontant()) + " " + c.getDevise());
                         if (compte == null) {
                             l.setAlerte("Pas de compte dans l'application : foyers inconnus (à saisir en prime)");
+                        }
+                    }
+                    case OBJECTIF -> {
+                        // Montant × jours où la personne a atteint son target journalier de foyers.
+                        if (compte == null) {
+                            l.setQuantite(BigDecimal.ZERO);
+                            l.setMontantBase(BigDecimal.ZERO);
+                            l.setDetailCalcul("Montant par jour où le target est atteint : " + montant(c.getMontant()) + " " + c.getDevise());
+                            l.setAlerte("Pas de compte dans l'application : foyers inconnus (à saisir en prime)");
+                        } else {
+                            ObjectifJournalierService.Jours r = objectifs.jours(c, compte, a, b);
+                            l.setQuantite(BigDecimal.valueOf(r.atteints()));
+                            l.setMontantBase(arrondi(c.getMontant().multiply(BigDecimal.valueOf(r.atteints()))));
+                            l.setDetailCalcul(r.atteints() + " jour(s) avec le target atteint (" + r.objectif() + " foyers par jour ; "
+                                    + r.foyers() + " foyer(s) sur la période) × " + montant(c.getMontant()) + " " + c.getDevise());
+                            if (r.objectif() <= 0) {
+                                l.setAlerte("Target journalier inconnu : aucun jour ne peut être compté");
+                            }
                         }
                     }
                     case FORFAIT -> {

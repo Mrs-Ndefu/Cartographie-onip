@@ -64,15 +64,21 @@ public class RemunerationCampagneService {
      * taux journalier (transport + prime + extra) du contrat en cours ou du dernier, présences
      * notées (présent ou en retard) couvertes par ses contrats et leurs campagnes, et cumul dû.
      */
-    public record Montant(String devise, BigDecimal parJour, int presences, BigDecimal cumul) {
+    public record Montant(String devise, BigDecimal parJour, int presences, BigDecimal cumul, String unite) {
+        public Montant(String devise, BigDecimal parJour, int presences, BigDecimal cumul) {
+            this(devise, parJour, presences, cumul, "jour");
+        }
     }
 
     private final ContratRepository contrats;
     private final AttendanceRepository presences;
+    private final ObjectifJournalierService objectifs;
 
-    public RemunerationCampagneService(ContratRepository contrats, AttendanceRepository presences) {
+    public RemunerationCampagneService(ContratRepository contrats, AttendanceRepository presences,
+                                       ObjectifJournalierService objectifs) {
         this.contrats = contrats;
         this.presences = presences;
+        this.objectifs = objectifs;
     }
 
     @Transactional(readOnly = true)
@@ -132,8 +138,8 @@ public class RemunerationCampagneService {
     }
 
     /**
-     * Montant dû à chacun de ces comptes jusqu'à la date (incluse), par devise. Les comptes sans
-     * contrat payé par jour de présence n'apparaissent pas dans le résultat.
+     * Montant dû à chacun de ces comptes jusqu'à la date (incluse), par devise : contrats payés par
+     * jour de présence ou par jour où le target est atteint. Les autres comptes n'apparaissent pas.
      */
     @Transactional(readOnly = true)
     public Map<UUID, List<Montant>> dusParCompte(java.util.Collection<UUID> comptes, LocalDate jusqua) {
@@ -143,7 +149,8 @@ public class RemunerationCampagneService {
         Map<UUID, List<Contrat>> parCompte = new HashMap<>();
         LocalDate depuis = null;
         for (Contrat x : contrats.findByDossier_Agent_IdIn(comptes)) {
-            if (x.getModeRemuneration() != ModeRemuneration.JOURNALIER || x.getMontant() == null
+            boolean parTarget = x.getModeRemuneration() == ModeRemuneration.OBJECTIF;
+            if ((x.getModeRemuneration() != ModeRemuneration.JOURNALIER && !parTarget) || x.getMontant() == null
                     || x.getDossier().getAgent() == null || x.getDateDebut().isAfter(jusqua)) {
                 continue;
             }
@@ -166,16 +173,26 @@ public class RemunerationCampagneService {
             for (Contrat x : liste) {
                 String devise = Objects.requireNonNullElse(x.getDevise(), "CDF");
                 int n = 0;
-                for (Attendance a : venues.getOrDefault(compte, List.of())) {
-                    LocalDate j = a.getJour();
-                    if (x.couvre(j) && dansCampagne(x, j)) {
-                        n++;
+                BigDecimal taux;
+                if (x.getModeRemuneration() == ModeRemuneration.OBJECTIF) {
+                    // Jours où le target journalier de foyers est atteint.
+                    LocalDate fin = x.getFinEffective().isBefore(jusqua) ? x.getFinEffective() : jusqua;
+                    n = objectifs.jours(x, compte, x.getDateDebut(), fin).atteints();
+                    taux = x.getMontant();
+                } else {
+                    for (Attendance a : venues.getOrDefault(compte, List.of())) {
+                        LocalDate j = a.getJour();
+                        if (x.couvre(j) && dansCampagne(x, j)) {
+                            n++;
+                        }
                     }
+                    taux = x.getTauxJournalier();
                 }
-                BigDecimal taux = x.getTauxJournalier();
+                String unite = x.getModeRemuneration() == ModeRemuneration.OBJECTIF ? "jour atteint" : "jour";
                 Montant avant = parDevise.get(devise);
                 parDevise.put(devise, new Montant(devise, taux, (avant == null ? 0 : avant.presences()) + n,
-                        (avant == null ? BigDecimal.ZERO : avant.cumul()).add(taux.multiply(BigDecimal.valueOf(n)))));
+                        (avant == null ? BigDecimal.ZERO : avant.cumul()).add(taux.multiply(BigDecimal.valueOf(n))),
+                        avant == null || avant.unite().equals(unite) ? unite : "jour"));
             }
             out.put(compte, List.copyOf(parDevise.values()));
         });

@@ -7,7 +7,9 @@ import com.onip.facm01.attendance.Attendance;
 import com.onip.facm01.attendance.AttendanceRepository;
 import com.onip.facm01.attendance.AttendanceStatus;
 import com.onip.facm01.campagne.Campagne;
+import com.onip.facm01.campagne.CampagneRepository;
 import com.onip.facm01.campagne.CampagneService;
+import com.onip.facm01.campagne.TargetChef;
 import com.onip.facm01.conge.CongeService;
 import com.onip.facm01.conge.TypeConge;
 import com.onip.facm01.contrat.ContratService;
@@ -77,6 +79,8 @@ class PaieTest {
     AttendanceRepository presences;
     @Autowired
     HouseholdRepository households;
+    @Autowired
+    CampagneRepository campagneRepository;
 
     private static final ZoneId KIN = ZoneId.of("Africa/Kinshasa");
 
@@ -168,6 +172,29 @@ class PaieTest {
         Dossier forfait = dossier(TypePersonnel.RECRUE_CAMPAGNE, compte(AgentRole.SUPERVISEUR));
         contrat(forfait, c, m, m.plusDays(14), ModeRemuneration.FORFAIT, "300000");
 
+        // Selon le target : target propre de 2 foyers par jour, atteint 2 jours sur 3.
+        Agent a3 = compte(AgentRole.AGENT);
+        Dossier target = dossier(TypePersonnel.RECRUE_CAMPAGNE, a3);
+        contrat(target, c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.OBJECTIF, "7000");
+        campagnes.fixerObjectif(c.getId(), a3.getId(), 2);
+        Stream.of(10, 10, 11, 11, 11, 12).forEach(i -> foyer(a3, m.plusDays(i)));
+
+        // Chef d'équipe jugé sur son équipe (réglage de la campagne) : lui 1 + son agent 2 = 3 le
+        // 16e jour (target 3 atteint), son agent seul 2 le 17e (non atteint). Sur ses seuls foyers : 0 jour.
+        Agent chef2 = compte(AgentRole.CHEF_EQUIPE);
+        Agent a4 = compte(AgentRole.AGENT);
+        a4.setSuperviseur(chef2);
+        agentRepository.save(a4);
+        Dossier chefTarget = dossier(TypePersonnel.RECRUE_CAMPAGNE, chef2);
+        contrat(chefTarget, c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.OBJECTIF, "10000");
+        contrat(dossier(TypePersonnel.RECRUE_CAMPAGNE, a4), c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, "1000");
+        campagnes.fixerObjectif(c.getId(), chef2.getId(), 3);
+        foyer(chef2, m.plusDays(15));
+        Stream.of(15, 15, 16, 16).forEach(i -> foyer(a4, m.plusDays(i)));
+        Campagne cc = campagnes.get(c.getId());
+        cc.setTargetChef(TargetChef.EQUIPE);
+        campagneRepository.save(cc);
+
         // Agent ONIP : salaire de base, retenue réservée aux agents ONIP.
         Dossier onip = dossier(TypePersonnel.AGENT_ONIP, null);
         assertThatThrownBy(() -> paie.enregistrerProfil(journalier.getId(), new BigDecimal("1"), "CDF", null, null, null, "t"))
@@ -191,6 +218,14 @@ class PaieTest {
 
             assertThat(ligne(ls, rendement).getMontantBase()).isEqualByComparingTo("2000");
             assertThat(ligne(ls, rendement).getDetailCalcul()).startsWith("4 foyer(s)");
+
+            LignePaie t = ligne(ls, target);
+            assertThat(t.getQuantite()).isEqualByComparingTo("2");
+            assertThat(t.getMontantBase()).isEqualByComparingTo("14000");
+            assertThat(t.getDetailCalcul()).startsWith("2 jour(s) avec le target atteint (2 foyers par jour");
+            LignePaie ct = ligne(ls, chefTarget);
+            assertThat(ct.getQuantite()).isEqualByComparingTo("1");
+            assertThat(ct.getMontantBase()).isEqualByComparingTo("10000");
 
             BigDecimal attendu = new BigDecimal("300000").multiply(BigDecimal.valueOf(15))
                     .divide(BigDecimal.valueOf(m.lengthOfMonth()), 2, RoundingMode.HALF_UP);

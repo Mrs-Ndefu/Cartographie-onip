@@ -93,10 +93,10 @@ class CampagneTest {
                 debut, debut.plusDays(5), null, List.of(), null, null, null, null, 25), "test");
         service.ajouterMembres(c.getId(), List.of(sup.getId()), true, "test");
 
-        // Sans objectif propre : 25 par agent, 0 pour l'encadrement ; 6 jours ouvrables.
+        // Sans target propre : 25 pour tout le monde (superviseur, chef, 2 agents) ; 6 jours ouvrables.
         CampagneService.Resume r = service.resume(service.get(c.getId()));
-        assertThat(r.objectifJourEquipe()).isEqualTo(50);
-        assertThat(r.objectifTotal()).isEqualTo(300);
+        assertThat(r.objectifJourEquipe()).isEqualTo(100);
+        assertThat(r.objectifTotal()).isEqualTo(600);
         assertThat(r.objectifSaisi()).isFalse();
 
         // Objectif propre d'un agent et du chef d'équipe, par la page (administrateur).
@@ -106,8 +106,8 @@ class CampagneTest {
                 .with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().is3xxRedirection());
         service.fixerObjectif(c.getId(), chef.getId(), 10);
         r = service.resume(service.get(c.getId()));
-        assertThat(r.objectifJourEquipe()).isEqualTo(40 + 25 + 10);
-        assertThat(r.objectifTotal()).isEqualTo(75 * 6);
+        assertThat(r.objectifJourEquipe()).isEqualTo(25 + 10 + 40 + 25);
+        assertThat(r.objectifTotal()).isEqualTo(100 * 6);
         CampagneService.Ligne l1 = service.tableau(service.get(c.getId())).lignes().stream()
                 .filter(l -> l.agent().getId().equals(a1.getId())).findFirst().orElseThrow();
         assertThat(l1.objectif()).isEqualTo(40);
@@ -117,7 +117,7 @@ class CampagneTest {
                 .with(user(chef.getUsername()).roles("CHEF_EQUIPE"))).andExpect(status().isForbidden());
         // Vide : retour à l'objectif par défaut.
         service.fixerObjectif(c.getId(), a1.getId(), null);
-        assertThat(service.resume(service.get(c.getId())).objectifJourEquipe()).isEqualTo(25 + 25 + 10);
+        assertThat(service.resume(service.get(c.getId())).objectifJourEquipe()).isEqualTo(25 + 10 + 25 + 25);
         assertThatThrownBy(() -> service.fixerObjectif(c.getId(), a1.getId(), -1)).hasMessageContaining("entre 0");
 
         // Objectif total saisi pour la campagne : il prime sur le calcul.
@@ -126,12 +126,27 @@ class CampagneTest {
         r = service.resume(service.get(c.getId()));
         assertThat(r.objectifTotal()).isEqualTo(6000);
         assertThat(r.objectifSaisi()).isTrue();
-        assertThat(r.objectifCalcule()).isEqualTo(60 * 6);
+        assertThat(r.objectifCalcule()).isEqualTo(85 * 6);
         assertThatThrownBy(() -> service.modifier(c.getId(), new CampagneService.Formulaire(c.getNom(), null, debut, null, null,
                 List.of(), null, null, null, -5, 25))).hasMessageContaining("négatif");
         String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(admin.getUsername()).roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page).contains("Objectif saisi pour la campagne").contains("Objectif / jour");
+        assertThat(page).contains("Objectif saisi pour la campagne").contains("Objectif / jour")
+                .contains("Chef d'équipe : <b>Ses propres foyers</b>");
+        // Le chef d'équipe a ses deux volets : ses foyers (seul) et ceux de son équipe (lui + 2 agents).
+        CampagneService.Ligne lc = service.tableau(service.get(c.getId())).lignes().stream()
+                .filter(l -> l.agent().getId().equals(chef.getId())).findFirst().orElseThrow();
+        assertThat(lc.propre().personnes()).isEqualTo(1);
+        assertThat(lc.equipe().personnes()).isEqualTo(3);
+        assertThat(lc.equipe().objectif()).isEqualTo(10); // son target propre sert de target d'équipe
+        assertThat(lc.equipeCompte()).isFalse();
+        service.modifier(c.getId(), new CampagneService.Formulaire(c.getNom(), null, debut, debut.plusDays(5), null, List.of(),
+                null, null, null, 6000, 25, TargetChef.EQUIPE));
+        service.fixerObjectif(c.getId(), chef.getId(), null);
+        lc = service.tableau(service.get(c.getId())).lignes().stream()
+                .filter(l -> l.agent().getId().equals(chef.getId())).findFirst().orElseThrow();
+        assertThat(lc.equipeCompte()).isTrue();
+        assertThat(lc.equipe().objectif()).isEqualTo(25 * 3); // somme des targets de l'équipe
     }
 
     @Test

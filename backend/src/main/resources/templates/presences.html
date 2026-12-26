@@ -133,7 +133,7 @@
               <td th:if="${montants != null}" class="att-montant" th:with="ms=${montants.get(r.agent().id)}">
                 <th:block th:if="${ms != null}" th:each="m : ${ms}">
                   <strong th:text="${#numbers.formatDecimal(m.cumul(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + (${m.devise() == 'CDF'} ? 'FC' : ${m.devise()})">0 FC</strong>
-                  <small th:text="${#numbers.formatDecimal(m.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' / jour × ' + ${m.presences()} + ' j'">taux</small>
+                  <small th:text="${#numbers.formatDecimal(m.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' / ' + ${m.unite()} + ' × ' + ${m.presences()} + ' j'">taux</small>
                 </th:block>
                 <span th:if="${ms == null}" class="agent-muted" title="Pas de contrat payé par jour de présence">—</span>
               </td>

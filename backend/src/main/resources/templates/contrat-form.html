@@ -96,7 +96,7 @@
         <div class="grille-hint" id="grille-hint" hidden></div>
         <div class="camp-form-row" id="remu-champs">
           <label>Mode<select name="modeRemuneration" class="form-select form-select-sm">
-              <option th:each="m : ${modes}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
+              <option th:each="m : ${modes}" th:if="${m.proposable() or f.modeRemuneration == m}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
           <label>Montant<input type="number" name="montant" min="0" step="0.01" class="form-control form-control-sm" th:value="${f.montant}"></label>
           <label>Devise<select name="devise" class="form-select form-select-sm">
               <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${f.devise == dv}">CDF</option></select></label>
@@ -107,8 +107,9 @@
             <input name="motifDerogation" class="form-control form-control-sm" maxlength="500" th:value="${f.motifDerogation}"
                    placeholder="Ex. ancienneté, mission spéciale, accord de la direction…"></label>
         </div>
-        <p class="acc-card-sub">Par jour de présence : montant × jours présents (retards compris, absences non comptées).
-          Au rendement : montant × foyers enregistrés. Forfait : montant par mois. Facultatif pour un ordre de mission (prime de campagne).</p>
+        <p class="acc-card-sub">Mensuel : montant par mois. Journalier : montant × jours de présence (retards compris, absences non comptées).
+          Selon le target : montant × jours où la personne a enregistré au moins son target journalier de foyers (fixé dans la campagne).
+          Facultatif pour un ordre de mission (prime de campagne).</p>
         <label>Conditions particulières<textarea name="conditions" rows="4" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"
                   placeholder="Ex. : Horaires : 8 h – 16 h, du lundi au samedi.&#10;Matériel remis : téléphone, gilet, badge (à restituer en fin de contrat).&#10;Paiement : mobile money, en fin de quinzaine.&#10;Obligations : présence pointée chaque jour, confidentialité des données collectées."></textarea></label>
         <p class="acc-card-sub">Clauses propres à cet engagement, reprises sur le contrat imprimé : horaires et jours de travail, matériel remis et sa restitution,

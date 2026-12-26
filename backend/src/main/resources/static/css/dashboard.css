@@ -5379,3 +5379,14 @@ dialog.ui-confirm.is-danger .ui-confirm-ico { background: #fdecec; color: var(--
 .choix-libre .choix-saisie[hidden] { display: none !important; }
 label > .choix-libre { display: flex; }
 .choix-libre .choix-liste { min-width: 11rem; }
+
+/* Target du chef d'équipe : ses propres foyers / ceux de son équipe (celui qui compte est encadré). */
+.camp-volets { white-space: nowrap; }
+.camp-volet { display: block; padding: 0.05rem 0.3rem; border: 1px solid transparent; border-radius: 6px; line-height: 1.25; color: var(--bs-secondary-color, #6b7280); }
+.camp-volet + .camp-volet { margin-top: 0.15rem; }
+.camp-volet b { color: var(--bs-body-color, #111827); }
+.camp-volet small { font-size: 0.68rem; }
+.camp-volet.is-compte { border-color: #2563eb; background: rgba(37, 99, 235, 0.06); color: #1e3a8a; }
+.camp-target-chef { margin-top: 0.75rem; display: grid; gap: 0.4rem; }
+.camp-target-chef-titre { font-weight: 600; font-size: 0.85rem; }
+.camp-target-choix small { display: block; color: var(--bs-secondary-color, #6b7280); }

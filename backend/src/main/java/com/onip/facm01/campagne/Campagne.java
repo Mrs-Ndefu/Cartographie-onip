@@ -61,6 +61,12 @@ public class Campagne {
     @Column(name = "objectif_total")
     private Integer objectifTotal;
 
+    // Target d'un chef d'équipe : ses propres foyers (défaut, aussi pour une base sans la colonne)
+    // ou ceux de toute son équipe.
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "target_chef", length = 10)
+    private TargetChef targetChef;
+
     /** Nombre estimatif de ménages à couvrir (prévision de l'ONIP). */
     @Column(name = "menages_estimes")
     private Integer menagesEstimes;
@@ -133,6 +139,8 @@ public class Campagne {
     public void setObjectifJour(int objectifJour) { this.objectifJour = objectifJour; }
     public Integer getObjectifTotal() { return objectifTotal; }
     public void setObjectifTotal(Integer objectifTotal) { this.objectifTotal = objectifTotal; }
+    public TargetChef getTargetChef() { return targetChef == null ? TargetChef.PROPRES : targetChef; }
+    public void setTargetChef(TargetChef targetChef) { this.targetChef = targetChef; }
     public Set<Zone> getZones() { return zones; }
     public Instant getCreatedAt() { return createdAt; }
     public String getCreatedBy() { return createdBy; }

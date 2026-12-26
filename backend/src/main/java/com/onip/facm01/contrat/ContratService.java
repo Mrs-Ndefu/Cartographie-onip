@@ -354,6 +354,9 @@ public class ContratService {
             if (mode == null) {
                 throw new IllegalArgumentException("Choisissez le mode de rémunération.");
             }
+            if (mode == ModeRemuneration.OBJECTIF && camp == null) {
+                throw new IllegalArgumentException("La rémunération selon le target demande une campagne : le target journalier est celui de la campagne.");
+            }
             devise = normDevise(devisePrevue);
             if (!DEVISES.contains(devise)) {
                 throw new IllegalArgumentException("Devise : CDF ou USD.");
