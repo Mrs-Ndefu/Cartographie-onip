@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Statistiques — Adressage de Foyers</title>
+  <title th:text="${vueDirection} ? 'Suivi des opérations — Adressage et repérage' : 'Statistiques — Adressage de Foyers'">Statistiques — Adressage de Foyers</title>
   <link rel="icon" type="image/png" th:href="@{/img/onip-logo.png}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +20,7 @@
        répartition géographique, classement des quartiers, carte et population. -->
   <header class="topbar">
     <img th:src="@{/img/onip-logo.png}" alt="ONIP" class="topbar-logo">
-    <h1 th:text="${supervision != null} ? 'SUPERVISION DES OPÉRATIONS — STATISTIQUES' : 'ADRESSAGE DE FOYERS — STATISTIQUES'">ADRESSAGE DE FOYERS — STATISTIQUES</h1>
+    <h1 th:text="${vueDirection} ? 'SUIVI DES OPÉRATIONS — ADRESSAGE ET REPÉRAGE' : (${supervision != null} ? 'SUPERVISION DES OPÉRATIONS — STATISTIQUES' : 'ADRESSAGE DE FOYERS — STATISTIQUES')">ADRESSAGE DE FOYERS — STATISTIQUES</h1>
     <nav class="topbar-nav">
       <div class="agent-summary" th:if="${currentAgent != null}">
         <span class="agent-role-badge" th:text="${currentAgent.role.label()}">ROLE</span>

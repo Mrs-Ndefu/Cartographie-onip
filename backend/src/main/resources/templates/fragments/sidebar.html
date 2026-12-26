@@ -100,7 +100,7 @@
     <th:block th:if="${stats or perf or rapports}">
       <div class="sirh-group">Rapports</div>
       <a th:if="${stats}" th:href="@{/dashboard/stats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/stats')} ? 'active'">
-        <svg class="sirh-ico" aria-hidden="true"><use href="#si-chart"/></svg>Statistiques</a>
+        <svg class="sirh-ico" aria-hidden="true"><use href="#si-chart"/></svg><th:block th:text="${r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES'} ? 'Suivi des opérations' : 'Statistiques'">Statistiques</th:block></a>
       <a th:if="${perf}" th:href="@{/dashboard/historique/superviseurs}" class="sirh-link" th:classappend="${p == '/dashboard/historique/superviseurs'} ? 'active'">
         <svg class="sirh-ico" aria-hidden="true"><use href="#si-trend"/></svg>Performances des équipes</a>
       <a th:if="${rapports}" th:href="@{/dashboard/rapports/masse-salariale}" class="sirh-link" th:classappend="${p == '/dashboard/rapports/masse-salariale'} ? 'active'">

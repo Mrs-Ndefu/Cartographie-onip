@@ -167,7 +167,9 @@ class DirectionGeneraleStatsTest {
         String page1 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                 .param("commune", commune).with(dg)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(page1).contains("1 à 20 sur 21 au total", "js-live-search", "foyersPage=1#foyers")
-                .contains(household.getCodeMenage());
+                .contains(household.getCodeMenage())
+                .contains("SUIVI DES OPÉRATIONS — ADRESSAGE ET REPÉRAGE", "Suivi des opérations</a>")
+                .doesNotContain("— STATISTIQUES");
         String page2 = mvc.perform(get("/dashboard/stats").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).param("foyersPage", "1").with(dg))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -197,7 +199,7 @@ class DirectionGeneraleStatsTest {
         var dg = user(LOGIN).roles("DIRECTION_GENERALE");
         String html = mvc.perform(get("/dashboard/households/" + household.getId()).with(dg))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains(household.getCodeMenage(), "← Statistiques", "Oncle/Tante")
+        assertThat(html).contains(household.getCodeMenage(), "← Suivi des opérations", "Oncle/Tante")
                 .doesNotContain("← Tableau de bord");
         assertThat(html.replaceAll("(?s)<script.*?</script>", "")).doesNotContain("method=\"post\"");
 
