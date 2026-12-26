@@ -139,6 +139,20 @@ class ContratTest {
     }
 
     @Test
+    void contratEnregistreMemeSiLEquipeRefuseLaPersonne() {
+        // Le compte est déjà dans l'équipe d'une autre campagne ouverte : le second contrat est
+        // enregistré quand même (avec un avertissement), sans erreur de transaction.
+        Agent a = compte(AgentRole.AGENT);
+        Dossier d = dossier(TypePersonnel.RECRUE_CAMPAGNE, a);
+        Campagne c1 = campagne(), c2 = campagne();
+        service.creer(f(d, TypeContrat.CONTRAT_CAMPAGNE, c1, DEBUT, DEBUT.plusDays(9), ModeRemuneration.JOURNALIER, "1000"), "t");
+        ContratService.Creation r = service.creer(f(d, TypeContrat.CONTRAT_CAMPAGNE, c2, DEBUT.plusDays(20), DEBUT.plusDays(30),
+                ModeRemuneration.JOURNALIER, "1000"), "t");
+        assertThat(r.message()).contains("Pas ajouté(e) à l'équipe");
+        assertThat(service.get(r.contrat().getId()).getCampagne().getId()).isEqualTo(c2.getId());
+    }
+
+    @Test
     void anomaliesShowMembersWithoutContract() {
         Campagne c = campagne();
         campagnes.demarrer(c.getId());

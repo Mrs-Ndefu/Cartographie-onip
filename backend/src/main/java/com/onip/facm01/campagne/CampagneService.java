@@ -404,7 +404,7 @@ public class CampagneService {
     }
 
     /** Comme {@link #ajouter}, en ne rendant que le nombre de comptes ajoutés. */
-    @Transactional
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
     public int ajouterMembres(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
         return ajouter(id, agentIds, equipes, par).ajoutes();
     }
@@ -415,8 +415,10 @@ public class CampagneService {
      * (une équipe part avec son superviseur). Un superviseur déjà pris par une autre campagne ouverte
      * est laissé de côté sans bloquer l'équipe ; il est signalé. Tout autre compte déjà membre d'une
      * autre campagne ouverte est refusé : une même journée ne doit pas compter pour deux campagnes.
+     * Les refus arrivent avant toute écriture : ils n'annulent pas la transaction de l'appelant
+     * (un contrat enregistré reste enregistré si la personne ne peut pas rejoindre l'équipe).
      */
-    @Transactional
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
     public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
         Campagne c = get(id);
         if (!c.isOuverte()) {

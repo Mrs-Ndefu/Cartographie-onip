@@ -4892,7 +4892,8 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
   font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: #0f2f57;
   padding-bottom: 0.65rem; margin-bottom: 0.95rem; border-bottom: 1px solid #edf1f6;
 }
-.form-page fieldset legend + * { clear: both; }
+/* Tout ce qui suit la légende flottante passe dessous, même si le premier élément est caché (aide de la grille). */
+.form-page fieldset legend ~ * { clear: both; }
 .form-page .pers-form fieldset legend::before {
   counter-increment: etape; content: counter(etape);
   width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
