@@ -147,7 +147,7 @@ public enum AgentRole {
     // Page cachée des performances (superviseurs, chefs d'équipe, agents) : ADMIN, SUPER_ADMIN et
     // DIRECTION_GENERALE, par la ligne « Voir les performances » de leur profil.
     public boolean canViewPerformances() {
-        return isAdminTier() || this == DIRECTION_GENERALE || this == SUPER_SUPERVISEUR;
+        return isAdminTier() || this == DIRECTION_GENERALE || this == DGA_FINANCES || this == SUPER_SUPERVISEUR;
     }
 
     // Registre des agents (RH) : pas le super-superviseur, qui n'a aucune donnée RH.

@@ -11,7 +11,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/dashboard")
-@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'DIRECTION_GENERALE')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'DIRECTION_GENERALE', 'DGA_FINANCES')")
 public class DashboardApiController {
 
     private final HouseholdRepository householdRepository;

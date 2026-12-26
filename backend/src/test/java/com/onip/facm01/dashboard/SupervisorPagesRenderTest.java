@@ -124,6 +124,15 @@ class SupervisorPagesRenderTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("historique/superviseurs", "Performances des équipes");
+        // DGA Finances : comme la Direction générale (suivi des opérations et performances).
+        Agent dga = agentRepository.save(new Agent(UUID.randomUUID(), "dga.render@test.local", "x", "DGA Finances", AgentRole.DGA_FINANCES));
+        assertThat(mvc.perform(get("/dashboard/stats").with(user(dga.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("SUIVI DES OPÉRATIONS — ADRESSAGE ET REPÉRAGE", "historique/superviseurs", "Performances des équipes",
+                        "Consulter les foyers");
+        mvc.perform(get("/dashboard/historique/superviseurs").with(user(dga.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk());
         assertThat(mvc.perform(get("/dashboard/stats").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("historique/superviseurs"); // désormais dans le menu latéral de l'admin aussi
