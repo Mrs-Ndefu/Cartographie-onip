@@ -131,22 +131,7 @@ class CampagneTest {
                 List.of(), null, null, null, -5, 25))).hasMessageContaining("négatif");
         String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(admin.getUsername()).roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page).contains("Objectif saisi pour la campagne").contains("Objectif / jour")
-                .contains("Chef d'équipe : <b>Ses propres foyers</b>");
-        // Le chef d'équipe a ses deux volets : ses foyers (seul) et ceux de son équipe (lui + 2 agents).
-        CampagneService.Ligne lc = service.tableau(service.get(c.getId())).lignes().stream()
-                .filter(l -> l.agent().getId().equals(chef.getId())).findFirst().orElseThrow();
-        assertThat(lc.propre().personnes()).isEqualTo(1);
-        assertThat(lc.equipe().personnes()).isEqualTo(3);
-        assertThat(lc.equipe().objectif()).isEqualTo(10); // son target propre sert de target d'équipe
-        assertThat(lc.equipeCompte()).isFalse();
-        service.modifier(c.getId(), new CampagneService.Formulaire(c.getNom(), null, debut, debut.plusDays(5), null, List.of(),
-                null, null, null, 6000, 25, TargetChef.EQUIPE));
-        service.fixerObjectif(c.getId(), chef.getId(), null);
-        lc = service.tableau(service.get(c.getId())).lignes().stream()
-                .filter(l -> l.agent().getId().equals(chef.getId())).findFirst().orElseThrow();
-        assertThat(lc.equipeCompte()).isTrue();
-        assertThat(lc.equipe().objectif()).isEqualTo(25 * 3); // somme des targets de l'équipe
+        assertThat(page).contains("Objectif saisi pour la campagne").contains("Objectif / jour");
     }
 
     @Test

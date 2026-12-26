@@ -59,18 +59,11 @@ public class CampagneService {
      */
     public record Ligne(Agent agent, String encadrant, int foyers, int joursTravailles, Integer moyenne,
                         int joursObjectif, Integer tauxPresence, UUID superviseurId, String superviseurNom, UUID chefId,
-                        int objectif, boolean objectifPropre, Volet propre, Volet equipe, boolean equipeCompte) {
+                        int objectif, boolean objectifPropre) {
         /** La moyenne atteint-elle l'objectif journalier de la personne ? */
         public boolean moyenneAtteinte() {
             return moyenne != null && objectif > 0 && moyenne >= objectif;
         }
-    }
-
-    /**
-     * Un volet du target d'un chef d'équipe : foyers comptés, target journalier et jours où il est
-     * atteint — ses propres foyers, ou ceux de son équipe (ses agents et lui).
-     */
-    public record Volet(int foyers, int objectif, int joursAtteints, int personnes) {
     }
 
     /** Équipe d'un superviseur dans la campagne : lui (s'il en est membre), ses chefs puis leurs agents. */
@@ -154,24 +147,16 @@ public class CampagneService {
     public record Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
                              BigDecimal budget, List<UUID> zoneIds,
                              Integer menagesEstimes, Integer estimationExterne, String sourceEstimation,
-                             Integer objectifTotal, Integer objectifJour, TargetChef targetChef) {
+                             Integer objectifTotal, Integer objectifJour) {
         public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
                           BigDecimal budget, List<UUID> zoneIds) {
-            this(nom, description, dateDebut, dateFin, budget, zoneIds, null, null, null, null, null, null);
-        }
-
-        public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
-                          BigDecimal budget, List<UUID> zoneIds,
-                          Integer menagesEstimes, Integer estimationExterne, String sourceEstimation,
-                          Integer objectifTotal, Integer objectifJour) {
-            this(nom, description, dateDebut, dateFin, budget, zoneIds, menagesEstimes, estimationExterne, sourceEstimation,
-                    objectifTotal, objectifJour, null);
+            this(nom, description, dateDebut, dateFin, budget, zoneIds, null, null, null, null, null);
         }
 
         public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
                           BigDecimal budget, List<UUID> zoneIds,
                           Integer menagesEstimes, Integer estimationExterne, String sourceEstimation) {
-            this(nom, description, dateDebut, dateFin, budget, zoneIds, menagesEstimes, estimationExterne, sourceEstimation, null, null, null);
+            this(nom, description, dateDebut, dateFin, budget, zoneIds, menagesEstimes, estimationExterne, sourceEstimation, null, null);
         }
     }
 
@@ -270,9 +255,6 @@ public class CampagneService {
         c.setSourceEstimation(f.estimationExterne() == null || f.sourceEstimation() == null || f.sourceEstimation().isBlank()
                 ? null : f.sourceEstimation().strip());
         c.setObjectifTotal(f.objectifTotal());
-        if (f.targetChef() != null) {
-            c.setTargetChef(f.targetChef());
-        }
         if (f.objectifJour() != null) {
             c.setObjectifJour(f.objectifJour());
         }
@@ -490,12 +472,6 @@ public class CampagneService {
     public static Agent chefDe(Agent a) {
         return a.getRole() == AgentRole.AGENT && a.getSuperviseur() != null
                 && a.getSuperviseur().getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
-    }
-
-    /** L'agent est-il rattaché à ce chef d'équipe ? */
-    public static boolean estDeLEquipe(Agent agent, Agent chef) {
-        Agent c = chefDe(agent);
-        return c != null && c.getId().equals(chef.getId());
     }
 
     /** Superviseur de l'équipe d'une personne : lui-même, celui du chef, ou null s'il n'y en a pas. */
@@ -722,31 +698,10 @@ public class CampagneService {
             joursAgent += travailles;
             Agent chef = chefDe(a);
             Agent sup = superviseurDe(a);
-            // Chef d'équipe : les deux volets du target, et celui que la campagne retient.
-            Volet propre = null, volEquipe = null;
-            boolean equipeCompte = false;
-            if (a.getRole() == AgentRole.CHEF_EQUIPE) {
-                propre = new Volet(f, obj, atteints, 1);
-                List<CampagneMembre> siens = equipe.stream().filter(x -> estDeLEquipe(x.getAgent(), a)).toList();
-                int[] jourEquipe = java.util.Arrays.copyOf(d, nbJours);
-                int objEquipe = m.getObjectifJour() != null ? m.getObjectifJour() : obj;
-                for (CampagneMembre x : siens) {
-                    int[] dx = parAgent.getOrDefault(x.getAgent().getId(), new int[0]);
-                    for (int i = 0; i < dx.length && i < nbJours; i++) jourEquipe[i] += dx[i];
-                    if (m.getObjectifJour() == null) objEquipe += objectifs.getOrDefault(x.getAgent().getId(), 0);
-                }
-                int fe = 0, ae = 0;
-                for (int x : jourEquipe) {
-                    fe += x;
-                    if (objEquipe > 0 && x >= objEquipe) ae++;
-                }
-                volEquipe = new Volet(fe, objEquipe, ae, siens.size() + 1);
-                equipeCompte = c.getTargetChef() == TargetChef.EQUIPE;
-            }
             lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
                     travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux,
                     sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId(),
-                    obj, m.getObjectifJour() != null, propre, volEquipe, equipeCompte));
+                    obj, m.getObjectifJour() != null));
         }
         int quartiersPrevus = (int) c.getZones().stream().flatMap(z -> z.getQuartiers().stream())
                 .map(q -> q.strip().toUpperCase(Locale.ROOT)).distinct().count();

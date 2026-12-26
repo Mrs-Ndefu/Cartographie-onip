@@ -1,11 +1,7 @@
 package com.onip.facm01.paie;
 
-import com.onip.facm01.agent.AgentRole;
 import com.onip.facm01.campagne.Campagne;
-import com.onip.facm01.campagne.CampagneMembre;
 import com.onip.facm01.campagne.CampagneMembreRepository;
-import com.onip.facm01.campagne.CampagneService;
-import com.onip.facm01.campagne.TargetChef;
 import com.onip.facm01.contrat.Contrat;
 import com.onip.facm01.dashboard.DashboardService;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -16,17 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Rémunération « selon le target » : un jour compte quand la personne a enregistré elle-même au
  * moins son target journalier de foyers (target propre saisi dans l'équipe de la campagne, sinon
- * celui de la campagne, le même pour tout le monde). Pour un chef d'équipe, la campagne peut
- * compter les foyers de toute son équipe (ses agents et lui) : son target est alors son target
- * propre s'il en a un, sinon la somme des targets de l'équipe.
+ * celui de la campagne, le même pour tout le monde, chef d'équipe compris).
  */
 @Service
 public class ObjectifJournalierService {
@@ -75,21 +67,6 @@ public class ObjectifJournalierService {
     public Jours jours(Contrat c, UUID compte, LocalDate du, LocalDate au) {
         int objectif = objectif(c, compte);
         Map<LocalDate, Integer> parJour = foyersParJour(compte, du, au);
-        Campagne camp = c.getCampagne();
-        if (camp != null && camp.getTargetChef() == TargetChef.EQUIPE) {
-            List<CampagneMembre> equipe = membres.findByCampagne_Id(camp.getId());
-            Optional<CampagneMembre> moi = equipe.stream().filter(m -> m.getAgent().getId().equals(compte)).findFirst();
-            if (moi.isPresent() && moi.get().getAgent().getRole() == AgentRole.CHEF_EQUIPE) {
-                int somme = objectif;
-                for (CampagneMembre m : equipe) {
-                    if (CampagneService.estDeLEquipe(m.getAgent(), moi.get().getAgent())) {
-                        foyersParJour(m.getAgent().getId(), du, au).forEach((j, n) -> parJour.merge(j, n, Integer::sum));
-                        somme += m.objectifEffectif(camp.getObjectifJour());
-                    }
-                }
-                objectif = moi.get().getObjectifJour() != null ? moi.get().getObjectifJour() : somme;
-            }
-        }
         int atteints = 0, foyers = 0;
         for (Map.Entry<LocalDate, Integer> e : parJour.entrySet()) {
             LocalDate j = e.getKey();

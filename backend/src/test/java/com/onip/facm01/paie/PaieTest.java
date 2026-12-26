@@ -7,9 +7,7 @@ import com.onip.facm01.attendance.Attendance;
 import com.onip.facm01.attendance.AttendanceRepository;
 import com.onip.facm01.attendance.AttendanceStatus;
 import com.onip.facm01.campagne.Campagne;
-import com.onip.facm01.campagne.CampagneRepository;
 import com.onip.facm01.campagne.CampagneService;
-import com.onip.facm01.campagne.TargetChef;
 import com.onip.facm01.conge.CongeService;
 import com.onip.facm01.conge.TypeConge;
 import com.onip.facm01.contrat.ContratService;
@@ -80,8 +78,6 @@ class PaieTest {
     AttendanceRepository presences;
     @Autowired
     HouseholdRepository households;
-    @Autowired
-    CampagneRepository campagneRepository;
     @Autowired
     com.onip.facm01.notification.NotificationService notifications;
 
@@ -182,21 +178,17 @@ class PaieTest {
         campagnes.fixerObjectif(c.getId(), a3.getId(), 2);
         Stream.of(10, 10, 11, 11, 11, 12).forEach(i -> foyer(a3, m.plusDays(i)));
 
-        // Chef d'équipe jugé sur son équipe (réglage de la campagne) : lui 1 + son agent 2 = 3 le
-        // 16e jour (target 3 atteint), son agent seul 2 le 17e (non atteint). Sur ses seuls foyers : 0 jour.
+        // Chef d'équipe : jugé sur les foyers qu'il enregistre lui-même (target propre 3) : 3 le
+        // 16e jour (atteint), 2 le 17e (non atteint) ; les foyers de son agent ne comptent pas.
         Agent chef2 = compte(AgentRole.CHEF_EQUIPE);
         Agent a4 = compte(AgentRole.AGENT);
         a4.setSuperviseur(chef2);
         agentRepository.save(a4);
         Dossier chefTarget = dossier(TypePersonnel.RECRUE_CAMPAGNE, chef2);
         contrat(chefTarget, c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.OBJECTIF, "10000");
-        contrat(dossier(TypePersonnel.RECRUE_CAMPAGNE, a4), c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, "1000");
         campagnes.fixerObjectif(c.getId(), chef2.getId(), 3);
-        foyer(chef2, m.plusDays(15));
-        Stream.of(15, 15, 16, 16).forEach(i -> foyer(a4, m.plusDays(i)));
-        Campagne cc = campagnes.get(c.getId());
-        cc.setTargetChef(TargetChef.EQUIPE);
-        campagneRepository.save(cc);
+        Stream.of(15, 15, 15, 16, 16).forEach(i -> foyer(chef2, m.plusDays(i)));
+        Stream.of(16, 16, 16, 16).forEach(i -> foyer(a4, m.plusDays(i)));
 
         // Agent ONIP : salaire de base, retenue réservée aux agents ONIP.
         Dossier onip = dossier(TypePersonnel.AGENT_ONIP, null);

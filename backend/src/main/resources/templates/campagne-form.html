@@ -72,15 +72,6 @@
             <input type="number" name="objectifJour" class="form-control" min="1" max="500" step="1" required
                    th:value="${campagne != null} ? ${campagne.objectifJour} : 30"></label>
         </div>
-        <div class="camp-target-chef">
-          <span class="camp-target-chef-titre">Target d'un chef d'équipe : quels foyers comptent ?</span>
-          <label th:each="t : ${targetsChef}" class="camp-check camp-target-choix">
-            <input type="radio" name="targetChef" th:value="${t}"
-                   th:checked="${campagne != null} ? ${campagne.targetChef == t} : ${t.name() == 'PROPRES'}">
-            <span><strong th:text="${t.label()}">Ses propres foyers</strong>
-              <small th:text="${t.name() == 'PROPRES'} ? 'Il est jugé sur les foyers qu\'il enregistre lui-même, avec le même target que tout le monde.' : 'Il est jugé sur le total de ses agents et de lui-même ; son target est la somme des targets de l\'équipe (ou son target propre s\'il en a un).'">detail</small></span>
-          </label>
-        </div>
       </fieldset>
       <label>Description
         <textarea name="description" class="form-control" rows="3" maxlength="2000" th:text="${campagne?.description}"></textarea></label>

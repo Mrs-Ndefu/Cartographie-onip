@@ -145,9 +145,8 @@
     <section class="acc-card mt-3" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
-      <p class="acc-card-sub">Target de chacun : <b th:text="${c.objectifJour}">30</b> foyers par jour, sauf target propre.
-        Chef d'équipe : <b th:text="${c.targetChef.label()}">Ses propres foyers</b> (<span th:text="${c.targetChef.detail()}">détail</span>) —
-        les deux volets sont affichés, celui qui compte est encadré. Réglage dans « Modifier la campagne ».</p>
+      <p class="acc-card-sub">Target de chacun : <b th:text="${c.objectifJour}">30</b> foyers par jour (chef d'équipe compris,
+        sur les foyers qu'il enregistre lui-même), sauf target propre.</p>
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadré par</th><th>Zone</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
@@ -213,17 +212,7 @@
                 <span th:unless="${peutGerer and c.ouverte}" th:text="${l.objectif()}">30</span>
               </td>
               <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.objectif() == 0} ? '' : (${l.moyenneAtteinte()} ? 'camp-ok' : 'camp-low')" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
-              <td class="num" th:unless="${l.equipe() != null}" th:text="${l.objectif() > 0} ? ${l.joursObjectif()} : '—'">0</td>
-              <td class="num camp-volets" th:if="${l.equipe() != null}">
-                <span class="camp-volet" th:classappend="${!l.equipeCompte()} ? 'is-compte'"
-                      th:title="'Ses propres foyers : ' + ${l.propre().foyers()} + ' foyer(s), target ' + ${l.propre().objectif()} + ' par jour'">
-                  <small>lui-même</small> <b th:text="${l.propre().objectif() > 0} ? ${l.propre().joursAtteints()} + ' j' : '—'">0 j</b>
-                  <small th:text="${l.propre().foyers()} + ' f. · ' + ${l.propre().objectif()} + '/j'">0 f.</small></span>
-                <span class="camp-volet" th:classappend="${l.equipeCompte()} ? 'is-compte'"
-                      th:title="'Foyers de son équipe (' + ${l.equipe().personnes()} + ' personnes, lui compris) : ' + ${l.equipe().foyers()} + ' foyer(s), target ' + ${l.equipe().objectif()} + ' par jour'">
-                  <small>équipe</small> <b th:text="${l.equipe().objectif() > 0} ? ${l.equipe().joursAtteints()} + ' j' : '—'">0 j</b>
-                  <small th:text="${l.equipe().foyers()} + ' f. · ' + ${l.equipe().objectif()} + '/j'">0 f.</small></span>
-              </td>
+              <td class="num" th:text="${l.objectif() > 0} ? ${l.joursObjectif()} : '—'">0</td>
               <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
               <td th:if="${contrats != null}" th:with="sc=${contrats.get(l.agent().id)}">
                 <span th:if="${sc != null and #strings.startsWith(sc, 'OK ')}" class="camp-ok" th:text="${#strings.substring(sc, 3)}">CTR</span>

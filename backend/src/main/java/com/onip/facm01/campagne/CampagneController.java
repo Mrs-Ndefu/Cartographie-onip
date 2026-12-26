@@ -67,7 +67,6 @@ public class CampagneController {
         viewer(auth, model);
         model.addAttribute("campagne", null);
         model.addAttribute("zones", service.zones());
-        model.addAttribute("targetsChef", TargetChef.values());
         model.addAttribute("today", LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE));
         return "campagne-form";
     }
@@ -83,11 +82,10 @@ public class CampagneController {
                         @RequestParam(required = false) String sourceEstimation,
                         @RequestParam(required = false) Integer objectifTotal,
                         @RequestParam(required = false) Integer objectifJour,
-                        @RequestParam(required = false) TargetChef targetChef,
                         Authentication auth, RedirectAttributes ra) {
         try {
             Campagne c = service.creer(new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
-                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour, targetChef), auth.getName());
+                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour), auth.getName());
             ra.addFlashAttribute("success", "Campagne créée : " + c.getNom() + ". Ajoutez maintenant son équipe.");
             return "redirect:/dashboard/campagnes/" + c.getId();
         } catch (IllegalArgumentException e) {
@@ -269,7 +267,6 @@ public class CampagneController {
         viewer(auth, model);
         model.addAttribute("campagne", service.get(id));
         model.addAttribute("zones", service.zones());
-        model.addAttribute("targetsChef", TargetChef.values());
         model.addAttribute("today", LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE));
         return "campagne-form";
     }
@@ -284,11 +281,10 @@ public class CampagneController {
                            @RequestParam(required = false) Integer estimationExterne,
                            @RequestParam(required = false) String sourceEstimation,
                            @RequestParam(required = false) Integer objectifTotal,
-                           @RequestParam(required = false) Integer objectifJour,
-                           @RequestParam(required = false) TargetChef targetChef, RedirectAttributes ra) {
+                           @RequestParam(required = false) Integer objectifJour, RedirectAttributes ra) {
         try {
             service.modifier(id, new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
-                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour, targetChef));
+                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour));
             ra.addFlashAttribute("success", "Campagne modifiée.");
             return "redirect:/dashboard/campagnes/" + id;
         } catch (IllegalArgumentException e) {

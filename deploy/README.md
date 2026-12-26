@@ -64,7 +64,7 @@ sans risque) :
 | `migrations/2026-12-24b-previsions-remuneration-journaliere.sql` | Prévisions des campagnes (ménages estimés, estimation INS), transport / prime / extra journaliers sur la grille et les contrats |
 | `migrations/2026-12-26-objectifs-campagne.sql` | Objectif total de foyers saisi pour la campagne, objectif journalier propre à chaque membre de l'équipe |
 | `migrations/2026-12-26b-grade-contrat.sql` | Grade de l'agent ONIP sur son ordre de mission |
-| `migrations/2026-12-26c-remuneration-target.sql` | Rémunération « selon le target » (contraintes des modes retirées) et target des chefs d'équipe (leurs foyers ou ceux de leur équipe) |
+| `migrations/2026-12-26c-remuneration-target.sql` | Rémunération « selon le target » (contraintes des modes retirées) |
 | `migrations/2026-12-26d-notifications.sql` | Notifications (cloche) : état de paie soumis, prévient la DGA Finances et la Direction générale |
 
 ```bash
