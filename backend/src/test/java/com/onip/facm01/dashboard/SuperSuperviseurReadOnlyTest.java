@@ -191,7 +191,9 @@ class SuperSuperviseurReadOnlyTest {
                 }
                 for (String pattern : info.getPatternValues()) {
                     if (pattern.startsWith("/api/auth") || pattern.startsWith("/api/me")
-                            || pattern.startsWith("/dashboard/profile")) {
+                            || pattern.startsWith("/dashboard/profile")
+                            // Marquer ses propres notifications comme lues : personnel, comme le profil.
+                            || pattern.startsWith("/dashboard/notifications")) {
                         continue;
                     }
                     String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());

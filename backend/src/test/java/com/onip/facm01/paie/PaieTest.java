@@ -49,6 +49,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // Paie : calcul selon les trois modes (jours de présence + congés payés, foyers enregistrés, forfait),
@@ -81,6 +82,8 @@ class PaieTest {
     HouseholdRepository households;
     @Autowired
     CampagneRepository campagneRepository;
+    @Autowired
+    com.onip.facm01.notification.NotificationService notifications;
 
     private static final ZoneId KIN = ZoneId.of("Africa/Kinshasa");
 
@@ -303,6 +306,23 @@ class PaieTest {
         mvc.perform(post(url + "/soumettre").with(csrf()).with(as(rh))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.SOUMIS);
 
+        // Notification à la DGA Finances (à valider) et à la Direction générale (pour information), pas aux RH.
+        var pourDga = notifications.nonLues(dga.getId());
+        assertThat(pourDga).anyMatch(n -> n.getTitre().endsWith("à valider") && n.getLien().equals(url)
+                && n.getMessage().contains("160 000 CDF") && n.getMessage().contains(rh.getFullName()));
+        assertThat(notifications.nonLues(dg.getId())).anyMatch(n -> n.getTitre().contains("soumis à la DGA Finances"));
+        assertThat(notifications.nombreNonLues(rh.getId())).isZero();
+        String cloche = mvc.perform(get("/dashboard/accueil").with(as(dga))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(cloche).contains("pending-notif-bell").contains(pourDga.get(0).getTitre());
+        // Ouvrir la notification la marque lue et mène à l'état ; une notification d'un autre compte ne s'ouvre pas.
+        UUID notifDga = pourDga.stream().filter(n -> n.getLien().equals(url)).findFirst().orElseThrow().getId();
+        mvc.perform(get("/dashboard/notifications/" + notifDga).with(as(dg))).andExpect(redirectedUrl("/dashboard/accueil"));
+        mvc.perform(get("/dashboard/notifications/" + notifDga).with(as(dga))).andExpect(redirectedUrl(url));
+        assertThat(notifications.nonLues(dga.getId())).noneMatch(n -> n.getId().equals(notifDga));
+        mvc.perform(post("/dashboard/notifications/lues").with(csrf()).with(as(dg))).andExpect(status().is3xxRedirection());
+        assertThat(notifications.nombreNonLues(dg.getId())).isZero();
+
         // Les RH ne valident pas leur propre état ; la DG non plus.
         mvc.perform(post(url + "/valider").with(csrf()).with(as(rh))).andExpect(status().isForbidden());
         mvc.perform(post(url + "/valider").with(csrf()).with(as(dg))).andExpect(status().isForbidden());
@@ -323,9 +343,11 @@ class PaieTest {
         mvc.perform(post(url + "/payer").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.PAYE);
 
-        // La Direction générale consulte tout, sans aucun formulaire d'action.
+        // La Direction générale consulte tout, sans aucun formulaire d'action (seul celui de sa
+        // cloche, « Tout marquer comme lu », peut apparaître : il ne touche que ses notifications).
         for (String p : List.of("/dashboard/paie", url, "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal")) {
-            String html = mvc.perform(get(p).with(as(dg))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            String html = mvc.perform(get(p).with(as(dg))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+                    .replaceAll("(?s)<form action=\"/dashboard/notifications/lues\".*?</form>", "");
             assertThat(html).as(p).doesNotContain("method=\"post\"");
         }
         assertThat(mvc.perform(get("/dashboard/rapports/masse-salariale").with(as(dg))).andReturn().getResponse()

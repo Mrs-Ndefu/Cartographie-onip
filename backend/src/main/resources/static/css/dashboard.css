@@ -5391,3 +5391,10 @@ label > .choix-libre { display: flex; }
 .camp-target-chef { margin-top: 0.75rem; display: grid; gap: 0.4rem; }
 .camp-target-chef-titre { font-weight: 600; font-size: 0.85rem; }
 .camp-target-choix small { display: block; color: var(--bs-secondary-color, #6b7280); }
+
+/* Notifications enregistrées (cloche) : titre, détail, date. */
+.notif-popover-titre { margin: 0 0 0.15rem; font-weight: 700; font-size: 0.82rem; color: var(--bs-body-color, #111827); }
+.notif-message .notif-popover-text { margin-bottom: 0.2rem; }
+.notif-date { display: block; margin-bottom: 0.4rem; font-size: 0.7rem; color: var(--bs-secondary-color, #6b7280); }
+.notif-tout-lire { margin: 0.2rem 0 0.4rem; }
+.notif-popover { max-height: 70vh; overflow-y: auto; }

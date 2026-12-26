@@ -91,11 +91,14 @@ public class PaieService {
     private final CongeService conges;
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectifJournalierService objectifs;
+    private final com.onip.facm01.notification.NotificationService notifications;
+    private final com.onip.facm01.agent.AgentRepository comptes;
 
     public PaieService(EtatPaieRepository etats, LignePaieRepository lignes, RetenueRepository retenues,
                        ProfilPaieRepository profils, JournalPaieRepository journal, DossierRepository dossiers,
                        ContratRepository contrats, AttendanceRepository presences, CongeService conges,
-                       NamedParameterJdbcTemplate jdbc, ObjectifJournalierService objectifs) {
+                       NamedParameterJdbcTemplate jdbc, ObjectifJournalierService objectifs,
+                       com.onip.facm01.notification.NotificationService notifications, com.onip.facm01.agent.AgentRepository comptes) {
         this.etats = etats;
         this.lignes = lignes;
         this.retenues = retenues;
@@ -107,6 +110,8 @@ public class PaieService {
         this.conges = conges;
         this.jdbc = jdbc;
         this.objectifs = objectifs;
+        this.notifications = notifications;
+        this.comptes = comptes;
     }
 
     // ---------------------------------------------------------------- consultation
@@ -471,6 +476,16 @@ public class PaieService {
         }
         e.soumettre(par);
         noter(id, par, "Soumis à la validation de la DGA Finances");
+        // La DGA Finances (qui valide) et la Direction générale (pour information) sont prévenues.
+        List<LignePaie> ls = lignes.findByEtat_Id(id);
+        String net = totaux(ls).stream().map(Total::netLisible).collect(Collectors.joining(" + "));
+        String auteur = comptes.findByUsername(par).map(com.onip.facm01.agent.Agent::getFullName).orElse(par);
+        String detail = ls.size() + " ligne(s), net à payer " + net + ". Soumis par " + auteur + ".";
+        String lien = "/dashboard/paie/" + id;
+        notifications.notifierRoles(List.of(com.onip.facm01.agent.AgentRole.DGA_FINANCES),
+                "État de paie de " + e.getLibelle() + " à valider", detail, lien);
+        notifications.notifierRoles(List.of(com.onip.facm01.agent.AgentRole.DIRECTION_GENERALE),
+                "État de paie de " + e.getLibelle() + " soumis à la DGA Finances", detail, lien);
         return e;
     }
 

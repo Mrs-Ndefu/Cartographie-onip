@@ -65,6 +65,7 @@ sans risque) :
 | `migrations/2026-12-26-objectifs-campagne.sql` | Objectif total de foyers saisi pour la campagne, objectif journalier propre à chaque membre de l'équipe |
 | `migrations/2026-12-26b-grade-contrat.sql` | Grade de l'agent ONIP sur son ordre de mission |
 | `migrations/2026-12-26c-remuneration-target.sql` | Rémunération « selon le target » (contraintes des modes retirées) et target des chefs d'équipe (leurs foyers ou ceux de leur équipe) |
+| `migrations/2026-12-26d-notifications.sql` | Notifications (cloche) : état de paie soumis, prévient la DGA Finances et la Direction générale |
 
 ```bash
 cd deploy && ./backup.sh
@@ -78,6 +79,8 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-26b-grade-contrat.sql
 docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-26c-remuneration-target.sql
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-26d-notifications.sql
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 

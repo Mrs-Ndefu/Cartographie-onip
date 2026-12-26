@@ -6,13 +6,17 @@
      les pages du repérage : un point rouge avec le nombre total d'éléments à traiter — foyers
      incomplets (countIncomplet) et fiches de repérage incomplètes en attente d'une action
      (countSitesIncomplets, cf. Site.champsManquants). Un SUPERVISEUR ne compte que son équipe. Au clic, un menu détaille chaque compteur
-     avec un lien "Consulter" (cf. app.js, #pending-notif-bell). -->
-<div th:fragment="bell" class="notif-wrap"
-     th:if="${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN' or currentAgent.role.name() == 'DIRECTION_GENERALE')}"
-     th:with="nbFoyers=${countIncomplet ?: 0}, nbSites=${countSitesIncomplets ?: 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE'},
+     avec un lien "Consulter" (cf. ui.js, #pending-notif-bell). S'y ajoutent les notifications non lues du
+     compte (mesNotifications, cf. NotificationModelAdvice), ex. un état de paie soumis à la DGA Finances
+     et à la Direction générale : la cloche apparaît alors pour tout rôle du tableau de bord. -->
+<th:block th:fragment="bell"
+     th:with="terrain=${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN' or currentAgent.role.name() == 'DIRECTION_GENERALE')},
+              nbNotifs=${nbNotifications ?: 0}">
+<div class="notif-wrap" th:if="${currentAgent != null and (terrain or nbNotifs > 0 or currentAgent.role.name() == 'DGA_FINANCES')}">
+  <th:block th:with="nbFoyers=${terrain ? (countIncomplet ?: 0) : 0}, nbSites=${terrain ? (countSitesIncomplets ?: 0) : 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE'},
               equipe=${currentAgent.role.name() == 'SUPERVISEUR' ? ' de votre équipe' : ''}">
   <button type="button" id="pending-notif-bell" class="notif-bell"
-          title="Éléments incomplets en attente de traitement" th:attr="data-pending-count=${nbFoyers + nbSites}"
+          title="Notifications et éléments en attente" th:attr="data-pending-count=${nbFoyers + nbSites + nbNotifs}"
           aria-haspopup="true" aria-expanded="false">
     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path d="M10 2.3c-2.5 0-4.4 2-4.4 4.6v2.2c0 1-.3 1.9-.9 2.7l-.6.8c-.5.7 0 1.6.8 1.6h10.2c.8 0 1.3-.9.8-1.6l-.6-.8c-.6-.8-.9-1.7-.9-2.7V6.9c0-2.6-1.9-4.6-4.4-4.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
@@ -21,6 +25,17 @@
     <span class="notif-badge" id="pending-notif-badge" hidden>0</span>
   </button>
   <div id="pending-notif-popover" class="notif-popover" hidden>
+    <div class="notif-item notif-message" th:each="n : ${mesNotifications}">
+      <p class="notif-popover-titre" th:text="${n.titre}">État de paie à valider</p>
+      <p class="notif-popover-text" th:text="${n.message}">détail</p>
+      <small class="notif-date" th:text="${#temporals.format(n.creeLe.atZone(T(java.time.ZoneId).of('Africa/Kinshasa')), 'dd/MM/yyyy HH:mm')}">date</small>
+      <a th:href="@{/dashboard/notifications/{id}(id=${n.id})}" class="btn btn-sm btn-primary w-100">Ouvrir</a>
+    </div>
+    <form th:if="${nbNotifs > 0}" th:action="@{/dashboard/notifications/lues}" method="post" class="notif-tout-lire">
+      <button class="btn btn-sm btn-link w-100">Tout marquer comme lu</button>
+    </form>
+    <p th:if="${nbNotifs == 0 and !terrain}" class="notif-popover-text">Aucune notification.</p>
+    <th:block th:if="${terrain}">
     <div class="notif-item">
       <p class="notif-popover-text"
          th:text="${nbFoyers} + ' foyer(s) incomplet(s)' + ${equipe} + ' en attente de validation.'">-</p>
@@ -35,7 +50,10 @@
       <a th:unless="${dg}" th:href="@{/dashboard/sites(incompletes=true)}" class="btn btn-sm btn-primary w-100"
          th:classappend="${nbSites == 0} ? 'disabled'">Consulter le repérage</a>
     </div>
+    </th:block>
   </div>
+  </th:block>
 </div>
+</th:block>
 </body>
 </html>
