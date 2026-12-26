@@ -40,8 +40,10 @@ class AccueilTest {
             String html = mvc.perform(get("/dashboard/accueil").with(user(login).roles(role.name())))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-            assertThat(html).as(role.name()).contains("Tableau de bord", "sirh-sidebar", "Présences")
+            assertThat(html).as(role.name()).contains("Tableau de bord", "sirh-sidebar")
                     .doesNotContain("method=\"post\"");
+            // Présences (temps de travail) : tous sauf le super-superviseur.
+            assertThat(html.contains("href=\"/dashboard/presences\"")).as(role.name()).isEqualTo(role.canViewPresences());
             // Foyers et zones seulement pour les rôles qui y ont accès.
             assertThat(html.contains("href=\"/dashboard/zones\"")).as(role.name()).isEqualTo(role.canViewHouseholds());
         }

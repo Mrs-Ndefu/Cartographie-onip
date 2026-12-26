@@ -71,7 +71,8 @@
         <span class="acc-kpi-value is-none" th:unless="${a.rendementJour() != null}">—</span>
         <span class="acc-kpi-sub" th:text="${a.agentsAuTravail()} + ' agent(s) ont enregistré aujourd’hui'">-</span>
       </div>
-      <a class="acc-kpi acc-kpi-link acc-dark tone-3" th:href="@{/dashboard/presences}"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span>
+      <a class="acc-kpi acc-dark tone-3" th:with="lien=${menuRole != null and menuRole.canViewPresences()}"
+         th:classappend="${lien} ? 'acc-kpi-link'" th:attr="href=${lien} ? @{/dashboard/presences} : null"><span class="acc-kpi-ico" aria-hidden="true"><svg><use href="#si-check"/></svg></span>
         <span class="acc-kpi-label">Présents aujourd'hui</span>
         <span class="acc-kpi-value"><span th:text="${a.presents() + a.retards()}">0</span>
           <small>/ <span th:text="${a.agentsActifs()}">0</span></small></span>
@@ -155,7 +156,8 @@
           <li th:if="${a.sousObjectif().isEmpty() and a.absentsNonJustifies().isEmpty() and a.foyersIncomplets() == 0 and a.nonNotes() == 0}" class="acc-alert ok">
             Rien à signaler.</li>
           <li th:if="${a.nonNotes() > 0}" class="acc-alert warn">
-            <a th:href="@{/dashboard/presences}" th:text="${a.nonNotes()} + ' agent(s) sans présence notée aujourd’hui'">-</a></li>
+            <a th:if="${menuRole != null and menuRole.canViewPresences()}" th:href="@{/dashboard/presences}" th:text="${a.nonNotes()} + ' agent(s) sans présence notée aujourd’hui'">-</a>
+            <span th:unless="${menuRole != null and menuRole.canViewPresences()}" th:text="${a.nonNotes()} + ' agent(s) sans présence notée aujourd’hui'">-</span></li>
           <li th:if="${!a.absentsNonJustifies().isEmpty()}" class="acc-alert bad">
             <span th:text="${a.absentsNonJustifies().size()} + ' absence(s) non justifiée(s) aujourd’hui : '">-</span>
             <span th:text="${#strings.listJoin(a.absentsNonJustifies(), ', ')}">noms</span></li>

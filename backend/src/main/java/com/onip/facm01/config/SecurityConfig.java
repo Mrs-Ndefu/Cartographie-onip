@@ -186,9 +186,10 @@ public class SecurityConfig {
                         // Accueil du tableau de bord (SIRH) : tous les rôles du tableau de bord web.
                         .requestMatchers(HttpMethod.GET, "/dashboard/accueil")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
-                        // Présences des agents (lecture seule, périmètre filtré par AttendanceService).
+                        // Présences des agents (lecture seule, périmètre filtré par AttendanceService) ; pas le
+                        // super-superviseur (pas de temps de travail).
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         // Notifications du compte connecté (chacun ne voit que les siennes, cf. NotificationService).

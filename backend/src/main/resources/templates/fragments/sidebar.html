@@ -83,8 +83,8 @@
     <a th:if="${dossiers}" th:href="@{/dashboard/affectations}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/affectations')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-swap"/></svg>Affectations</a>
 
-    <div class="sirh-group">Temps de travail</div>
-    <a th:href="@{/dashboard/presences}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/presences')} ? 'active'">
+    <div th:if="${menuRole.canViewPresences() or menuRole.canViewConges()}" class="sirh-group">Temps de travail</div>
+    <a th:if="${menuRole.canViewPresences()}" th:href="@{/dashboard/presences}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/presences')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-check"/></svg>Présences</a>
     <a th:if="${menuRole.canViewConges()}" th:href="@{/dashboard/conges}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/conges')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-sun"/></svg>Congés et permissions</a>

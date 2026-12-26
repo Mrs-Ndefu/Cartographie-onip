@@ -166,6 +166,16 @@ public enum AgentRole {
         return canManagePersonnel() || this == DGA_FINANCES;
     }
 
+    // Temps de travail (présences) et budget des campagnes : pas le super-superviseur, qui suit les
+    // opérations sans données de temps de travail ni données financières (cf. SecurityConfig).
+    public boolean canViewPresences() {
+        return this != SUPER_SUPERVISEUR;
+    }
+
+    public boolean canViewBudget() {
+        return this != SUPER_SUPERVISEUR;
+    }
+
     // Congés et permissions : en plus des profils ci-dessus, la Direction générale (lecture).
     public boolean canViewConges() {
         return canViewPersonnel() || this == DIRECTION_GENERALE;

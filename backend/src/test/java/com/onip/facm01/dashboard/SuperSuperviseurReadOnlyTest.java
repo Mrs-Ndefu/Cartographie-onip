@@ -99,13 +99,17 @@ class SuperSuperviseurReadOnlyTest {
     @Test
     void noHumanResourcesNorPayroll() throws Exception {
         for (String path : List.of("/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/conges",
-                "/dashboard/paie", "/dashboard/rapports/masse-salariale")) {
+                "/dashboard/paie", "/dashboard/rapports/masse-salariale", "/dashboard/presences",
+                "/dashboard/presences/" + UUID.randomUUID())) {
             mvc.perform(get(path).with(user(LOGIN).roles("SUPER_SUPERVISEUR"))).andExpect(status().isForbidden());
         }
         String accueil = mvc.perform(get("/dashboard/accueil").with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(accueil).doesNotContain("href=\"/dashboard/personnel\"").doesNotContain("href=\"/dashboard/contrats\"")
-                .doesNotContain("Effectif ONIP").contains("href=\"/dashboard/stats\"");
+                .doesNotContain("Effectif ONIP").contains("href=\"/dashboard/stats\"")
+                // Ni temps de travail (présences), ni paie, ni masse salariale.
+                .doesNotContain("href=\"/dashboard/presences").doesNotContain("Temps de travail")
+                .doesNotContain("href=\"/dashboard/paie").doesNotContain("masse-salariale");
     }
 
     @Test
