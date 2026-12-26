@@ -91,6 +91,11 @@
           <button type="submit" class="btn btn-sm btn-outline-primary">Filtrer</button>
         </form>
       </div>
+      <p th:if="${montants != null and !totauxMontants.isEmpty()}" class="att-montants-total">
+        <strong>Montant dû à ce jour :</strong>
+        <th:block th:each="t, it : ${totauxMontants}"><span th:text="${#numbers.formatDecimal(t.value, 1, 'WHITESPACE', 0, 'POINT')} + ' ' + (${t.key == 'CDF'} ? 'FC' : ${t.key})">0 FC</span><th:block th:unless="${it.last}"> · </th:block></th:block>
+        <small class="agent-muted">— taux journalier du contrat (transport + prime + extra) × présences notées, pour les personnes affichées.</small>
+      </p>
       <p th:if="${o.rows().isEmpty()}" class="hist-empty">Aucun agent à afficher.</p>
       <div class="table-scroll" th:unless="${o.rows().isEmpty()}">
         <table class="hist-perf-table att-table">
@@ -102,6 +107,7 @@
               <th>Semaine</th>
               <th>Mois</th>
               <th>Année</th>
+              <th th:if="${montants != null}" class="att-montant" title="Taux journalier du contrat × présences notées">Montant dû</th>
               <th></th>
             </tr>
           </thead>
@@ -124,6 +130,13 @@
               <td th:replace="~{presences :: rate(${r.week()})}"></td>
               <td th:replace="~{presences :: rate(${r.month()})}"></td>
               <td th:replace="~{presences :: rate(${r.year()})}"></td>
+              <td th:if="${montants != null}" class="att-montant" th:with="ms=${montants.get(r.agent().id)}">
+                <th:block th:if="${ms != null}" th:each="m : ${ms}">
+                  <strong th:text="${#numbers.formatDecimal(m.cumul(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + (${m.devise() == 'CDF'} ? 'FC' : ${m.devise()})">0 FC</strong>
+                  <small th:text="${#numbers.formatDecimal(m.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' / jour × ' + ${m.presences()} + ' j'">taux</small>
+                </th:block>
+                <span th:if="${ms == null}" class="agent-muted" title="Pas de contrat payé par jour de présence">—</span>
+              </td>
               <td><a class="btn btn-sm btn-outline-secondary btn-icon" title="Fiche de présence" aria-label="Fiche de présence" th:href="@{/dashboard/presences/{id}(id=${r.agent().id})}"><svg class="act-ico" aria-hidden="true"><use href="#si-eye"/></svg></a></td>
             </tr>
           </tbody>

@@ -36,7 +36,8 @@ import java.util.UUID;
 /**
  * Campagnes d'adressage : création et cycle de vie (ADMIN, SUPER_ADMIN), équipe, et chiffres de
  * chaque campagne. Les foyers d'une campagne sont ceux enregistrés par ses membres pendant sa
- * période ; l'objectif est de 30 foyers par jour et par agent, sur les jours ouvrables (lundi à samedi).
+ * période. Objectif : celui de chaque membre (par défaut celui de la campagne, 30 foyers par jour et par
+ * agent), sur les jours ouvrables (lundi à samedi) ; un objectif total saisi pour la campagne prime.
  */
 @Service
 public class CampagneService {
@@ -57,7 +58,12 @@ public class CampagneService {
      * pour un superviseur, celui du chef pour un agent) ; chefId : son chef d'équipe (agents).
      */
     public record Ligne(Agent agent, String encadrant, int foyers, int joursTravailles, Integer moyenne,
-                        int joursObjectif, Integer tauxPresence, UUID superviseurId, String superviseurNom, UUID chefId) {
+                        int joursObjectif, Integer tauxPresence, UUID superviseurId, String superviseurNom, UUID chefId,
+                        int objectif, boolean objectifPropre) {
+        /** La moyenne atteint-elle l'objectif journalier de la personne ? */
+        public boolean moyenneAtteinte() {
+            return moyenne != null && objectif > 0 && moyenne >= objectif;
+        }
     }
 
     /** Équipe d'un superviseur dans la campagne : lui (s'il en est membre), ses chefs puis leurs agents. */
@@ -66,8 +72,17 @@ public class CampagneService {
     }
 
     /** Résumé d'une campagne (liste, accueil). */
+    /**
+     * objectifTotal : l'objectif retenu (saisi pour la campagne, sinon calculé) ; objectifCalcule :
+     * somme des objectifs journaliers de l'équipe × jours ; objectifJourEquipe : cette somme par jour.
+     */
     public record Resume(Campagne campagne, int membres, int agentsTerrain, int foyers, int objectifTotal,
-                         int jourCourant, Integer joursPrevus, Integer rendement) {
+                         int jourCourant, Integer joursPrevus, Integer rendement, int objectifCalcule,
+                         int objectifJourEquipe) {
+        public boolean objectifSaisi() {
+            return campagne.getObjectifTotal() != null;
+        }
+
         public int progression() {
             return objectifTotal == 0 ? 0 : Math.min(100, Math.round(foyers * 100f / objectifTotal));
         }
@@ -131,12 +146,22 @@ public class CampagneService {
     /** Formulaire de création / modification. */
     public record Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
                              BigDecimal budget, List<UUID> zoneIds,
-                             Integer menagesEstimes, Integer estimationExterne, String sourceEstimation) {
+                             Integer menagesEstimes, Integer estimationExterne, String sourceEstimation,
+                             Integer objectifTotal, Integer objectifJour) {
         public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
                           BigDecimal budget, List<UUID> zoneIds) {
-            this(nom, description, dateDebut, dateFin, budget, zoneIds, null, null, null);
+            this(nom, description, dateDebut, dateFin, budget, zoneIds, null, null, null, null, null);
+        }
+
+        public Formulaire(String nom, String description, LocalDate dateDebut, LocalDate dateFin,
+                          BigDecimal budget, List<UUID> zoneIds,
+                          Integer menagesEstimes, Integer estimationExterne, String sourceEstimation) {
+            this(nom, description, dateDebut, dateFin, budget, zoneIds, menagesEstimes, estimationExterne, sourceEstimation, null, null);
         }
     }
+
+    /** Objectif journalier d'une personne : de 0 à OBJECTIF_JOUR_MAX foyers. */
+    public static final int OBJECTIF_JOUR_MAX = 500;
 
     private final CampagneRepository repository;
     private final CampagneMembreRepository membres;
@@ -229,6 +254,10 @@ public class CampagneService {
         c.setEstimationExterne(f.estimationExterne());
         c.setSourceEstimation(f.estimationExterne() == null || f.sourceEstimation() == null || f.sourceEstimation().isBlank()
                 ? null : f.sourceEstimation().strip());
+        c.setObjectifTotal(f.objectifTotal());
+        if (f.objectifJour() != null) {
+            c.setObjectifJour(f.objectifJour());
+        }
         c.getZones().clear();
         if (f.zoneIds() != null && !f.zoneIds().isEmpty()) {
             c.getZones().addAll(zoneRepository.findAllById(f.zoneIds()));
@@ -256,6 +285,12 @@ public class CampagneService {
         }
         if (f.estimationExterne() != null && f.estimationExterne() < 0) {
             throw new IllegalArgumentException("L'estimation externe ne peut pas être négative.");
+        }
+        if (f.objectifTotal() != null && f.objectifTotal() < 0) {
+            throw new IllegalArgumentException("L'objectif de foyers de la campagne ne peut pas être négatif.");
+        }
+        if (f.objectifJour() != null && (f.objectifJour() < 1 || f.objectifJour() > OBJECTIF_JOUR_MAX)) {
+            throw new IllegalArgumentException("L'objectif par jour et par agent doit être entre 1 et " + OBJECTIF_JOUR_MAX + ".");
         }
         if (f.sourceEstimation() != null && f.sourceEstimation().strip().length() > 120) {
             throw new IllegalArgumentException("La source de l'estimation est trop longue (120 caractères au plus).");
@@ -290,6 +325,22 @@ public class CampagneService {
     }
 
     // ---------------------------------------------------------------- équipe
+
+    /** Objectif journalier d'une personne de l'équipe ; null = revenir à l'objectif par défaut. */
+    @Transactional
+    public CampagneMembre fixerObjectif(UUID campagneId, UUID agentId, Integer objectif) {
+        Campagne c = get(campagneId);
+        if (!c.isOuverte()) {
+            throw new IllegalArgumentException("La campagne est clôturée : les objectifs ne changent plus.");
+        }
+        if (objectif != null && (objectif < 0 || objectif > OBJECTIF_JOUR_MAX)) {
+            throw new IllegalArgumentException("L'objectif doit être entre 0 et " + OBJECTIF_JOUR_MAX + " foyers par jour.");
+        }
+        CampagneMembre m = membres.findByCampagne_IdAndAgent_Id(campagneId, agentId)
+                .orElseThrow(() -> new IllegalArgumentException("Cette personne n'est pas dans l'équipe de la campagne."));
+        m.setObjectifJour(objectif);
+        return membres.save(m);
+    }
 
     /** Comptes qu'on peut ajouter : superviseurs, chefs d'équipe et agents actifs, hors autre campagne ouverte. */
     @Transactional(readOnly = true)
@@ -574,7 +625,11 @@ public class CampagneService {
         int agentsTerrain = (int) equipe.stream().filter(m -> m.getAgent().getRole() == AgentRole.AGENT).count();
         Integer joursPrevus = c.getDateFin() == null ? null : joursOuvrables(debut, c.getDateFin());
         int jourCourant = commencee ? joursOuvrables(debut, fin) : 0;
-        int objectifTotal = agentsTerrain * c.getObjectifJour() * (joursPrevus != null ? joursPrevus : jourCourant);
+        Map<UUID, Integer> objectifs = new HashMap<>();
+        equipe.forEach(m -> objectifs.put(m.getAgent().getId(), m.objectifEffectif(c.getObjectifJour())));
+        int objectifJourEquipe = objectifs.values().stream().mapToInt(Integer::intValue).sum();
+        int objectifCalcule = objectifJourEquipe * (joursPrevus != null ? joursPrevus : jourCourant);
+        int objectifTotal = c.getObjectifTotal() != null ? c.getObjectifTotal() : objectifCalcule;
 
         int nbJours = commencee ? (int) (fin.toEpochDay() - debut.toEpochDay()) + 1 : 0;
         Map<UUID, int[]> parAgent = new HashMap<>();
@@ -599,12 +654,13 @@ public class CampagneService {
         // Graphique : les JOURS_GRAPHIQUE_MAX derniers jours de la période.
         List<Jour> jours = new ArrayList<>();
         for (int i = Math.max(0, nbJours - JOURS_GRAPHIQUE_MAX); i < nbJours; i++) {
-            int foyers = 0, actifs = 0;
-            for (int[] d : parAgent.values()) {
+            int foyers = 0, objectifDuJour = 0;
+            for (Map.Entry<UUID, int[]> e : parAgent.entrySet()) {
+                int[] d = e.getValue();
                 foyers += d[i];
-                if (d[i] > 0) actifs++;
+                if (d[i] > 0) objectifDuJour += objectifs.getOrDefault(e.getKey(), 0);
             }
-            jours.add(new Jour(LABEL.format(debut.plusDays(i)), foyers, actifs * c.getObjectifJour()));
+            jours.add(new Jour(LABEL.format(debut.plusDays(i)), foyers, objectifDuJour));
         }
 
         // Présences de l'équipe sur la période.
@@ -623,11 +679,12 @@ public class CampagneService {
         for (CampagneMembre m : equipe) {
             Agent a = m.getAgent();
             int[] d = parAgent.getOrDefault(a.getId(), new int[0]);
+            int obj = objectifs.getOrDefault(a.getId(), 0);
             int f = 0, travailles = 0, atteints = 0;
             for (int x : d) {
                 f += x;
                 if (x > 0) travailles++;
-                if (x >= c.getObjectifJour()) atteints++;
+                if (obj > 0 && x >= obj) atteints++;
             }
             int[] pr = presences.get(a.getId());
             Integer taux = pr == null || pr[1] == 0 ? null : Math.round(pr[0] * 100f / pr[1]);
@@ -641,12 +698,13 @@ public class CampagneService {
             Agent sup = superviseurDe(a);
             lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
                     travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux,
-                    sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId()));
+                    sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId(),
+                    obj, m.getObjectifJour() != null));
         }
         int quartiersPrevus = (int) c.getZones().stream().flatMap(z -> z.getQuartiers().stream())
                 .map(q -> q.strip().toUpperCase(Locale.ROOT)).distinct().count();
         Resume resume = new Resume(c, equipe.size(), agentsTerrain, foyersTotal, objectifTotal, jourCourant, joursPrevus,
-                joursAgent == 0 ? null : Math.round((float) foyersTotal / joursAgent));
+                joursAgent == 0 ? null : Math.round((float) foyersTotal / joursAgent), objectifCalcule, objectifJourEquipe);
         return new Tableau(resume, comptes == 0 ? null : Math.round(venus * 100f / comptes), quartiers.size(),
                 quartiersPrevus, jours, lignes, equipe);
     }

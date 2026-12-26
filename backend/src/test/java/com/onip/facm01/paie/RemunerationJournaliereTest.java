@@ -177,5 +177,22 @@ class RemunerationJournaliereTest {
         String detail = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(detail).contains("Prévisions et estimations").contains("Estimation INS 2026").contains("1 500");
+
+        // Présences : montant dû à chacun (taux journalier × présences notées).
+        var dus = remunerations.dusParCompte(List.of(agent.getId(), chef.getId()), m.plusDays(3));
+        assertThat(dus).containsOnlyKeys(agent.getId());
+        assertThat(dus.get(agent.getId())).singleElement().satisfies(x -> {
+            assertThat(x.devise()).isEqualTo("CDF");
+            assertThat(x.presences()).isEqualTo(2);
+            assertThat(x.parJour()).isEqualByComparingTo("17000");
+            assertThat(x.cumul()).isEqualByComparingTo("34000");
+        });
+        // Colonne « Montant dû » : Direction générale (et super admin principal), pas l'ADMIN.
+        String pres = mvc.perform(get("/dashboard/presences").param("q", agent.getFullName()).with(as(dg)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(pres).contains("Montant dû").contains("34 000 FC").contains("17 000 / jour × 2 j");
+        String presAdmin = mvc.perform(get("/dashboard/presences").param("q", agent.getFullName()).with(as(admin)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(presAdmin).doesNotContain("Montant dû");
     }
 }

@@ -35,6 +35,10 @@ public class CampagneMembre {
     @Column(name = "ajoute_par")
     private String ajoutePar;
 
+    /** Objectif journalier propre à cette personne (foyers par jour) ; null = objectif par défaut. */
+    @Column(name = "objectif_jour")
+    private Integer objectifJour;
+
     protected CampagneMembre() {
     }
 
@@ -51,4 +55,17 @@ public class CampagneMembre {
     public Agent getAgent() { return agent; }
     public Instant getAjouteLe() { return ajouteLe; }
     public String getAjoutePar() { return ajoutePar; }
+    public Integer getObjectifJour() { return objectifJour; }
+    public void setObjectifJour(Integer objectifJour) { this.objectifJour = objectifJour; }
+
+    /**
+     * Objectif journalier retenu : celui saisi pour la personne, sinon l'objectif par défaut de la
+     * campagne pour un agent de terrain, et 0 pour l'encadrement (chef d'équipe, superviseur).
+     */
+    public int objectifEffectif(int parDefaut) {
+        if (objectifJour != null) {
+            return objectifJour;
+        }
+        return agent.getRole() == com.onip.facm01.agent.AgentRole.AGENT ? parDefaut : 0;
+    }
 }

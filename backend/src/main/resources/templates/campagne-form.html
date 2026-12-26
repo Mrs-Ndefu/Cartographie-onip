@@ -60,6 +60,19 @@
             <datalist id="sources-estimation"><option value="INS"></datalist></label>
         </div>
       </fieldset>
+      <fieldset>
+        <legend>Objectifs</legend>
+        <p class="acc-card-sub">L'objectif par agent s'applique à chaque agent de terrain, sauf s'il a son propre objectif
+          (fixé dans l'équipe de la campagne). Sans objectif total saisi, il est calculé : objectifs de l'équipe × jours ouvrables (lundi à samedi).</p>
+        <div class="camp-form-row">
+          <label>Objectif de foyers de la campagne
+            <input type="number" name="objectifTotal" class="form-control" min="0" step="1" th:value="${campagne?.objectifTotal}"
+                   placeholder="Calculé si vide"></label>
+          <label>Objectif par jour et par agent *
+            <input type="number" name="objectifJour" class="form-control" min="1" max="500" step="1" required
+                   th:value="${campagne != null} ? ${campagne.objectifJour} : 30"></label>
+        </div>
+      </fieldset>
       <label>Description
         <textarea name="description" class="form-control" rows="3" maxlength="2000" th:text="${campagne?.description}"></textarea></label>
       <fieldset>
@@ -74,7 +87,6 @@
           </label>
         </div>
       </fieldset>
-      <p class="acc-card-sub">Objectif fixe : 30 foyers par jour et par agent, du lundi au samedi.</p>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" th:text="${campagne == null} ? 'Créer la campagne' : 'Enregistrer'">Créer</button>
         <a class="btn btn-link" th:href="${campagne == null} ? @{/dashboard/campagnes} : @{/dashboard/campagnes/{id}(id=${campagne.id})}">Annuler</a>

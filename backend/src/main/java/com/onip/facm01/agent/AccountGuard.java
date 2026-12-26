@@ -59,6 +59,11 @@ public class AccountGuard {
                 || isPrincipal(agent));
     }
 
+    /** Montant dû à chacun sur la page des présences : Direction générale et super admin principal. */
+    public boolean voitMontantsPresences(Agent agent) {
+        return agent != null && (agent.getRole() == AgentRole.DIRECTION_GENERALE || isPrincipal(agent));
+    }
+
     public boolean voitRapports(Agent agent) {
         return agent != null && agent.getRole().canViewRapports() && !isSuperAdminRestreint(agent);
     }

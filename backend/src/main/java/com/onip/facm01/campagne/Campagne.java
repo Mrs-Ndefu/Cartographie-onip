@@ -53,8 +53,13 @@ public class Campagne {
     @Column(precision = 18, scale = 2)
     private BigDecimal budget;
 
+    /** Objectif journalier par défaut d'un agent (foyers par jour), repris par chaque membre sans objectif propre. */
     @Column(name = "objectif_jour", nullable = false)
     private int objectifJour = 30;
+
+    /** Objectif total de foyers saisi pour la campagne ; null = calculé à partir des objectifs de l'équipe. */
+    @Column(name = "objectif_total")
+    private Integer objectifTotal;
 
     /** Nombre estimatif de ménages à couvrir (prévision de l'ONIP). */
     @Column(name = "menages_estimes")
@@ -126,6 +131,8 @@ public class Campagne {
     public void setSourceEstimation(String sourceEstimation) { this.sourceEstimation = sourceEstimation; }
     public int getObjectifJour() { return objectifJour; }
     public void setObjectifJour(int objectifJour) { this.objectifJour = objectifJour; }
+    public Integer getObjectifTotal() { return objectifTotal; }
+    public void setObjectifTotal(Integer objectifTotal) { this.objectifTotal = objectifTotal; }
     public Set<Zone> getZones() { return zones; }
     public Instant getCreatedAt() { return createdAt; }
     public String getCreatedBy() { return createdBy; }

@@ -23,10 +23,16 @@ public class AttendanceController {
 
     private final AttendanceService attendanceService;
     private final AgentRepository agentRepository;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
+    private final com.onip.facm01.paie.RemunerationCampagneService remunerations;
 
-    public AttendanceController(AttendanceService attendanceService, AgentRepository agentRepository) {
+    public AttendanceController(AttendanceService attendanceService, AgentRepository agentRepository,
+                                com.onip.facm01.agent.AccountGuard accountGuard,
+                                com.onip.facm01.paie.RemunerationCampagneService remunerations) {
         this.attendanceService = attendanceService;
         this.agentRepository = agentRepository;
+        this.accountGuard = accountGuard;
+        this.remunerations = remunerations;
     }
 
     @GetMapping("/dashboard/presences")
@@ -34,7 +40,18 @@ public class AttendanceController {
                            Authentication authentication, Model model) {
         Agent viewer = viewer(authentication);
         model.addAttribute("currentAgent", AgentDto.from(viewer));
-        model.addAttribute("overview", attendanceService.overview(viewer, q, chef));
+        AttendanceService.Overview overview = attendanceService.overview(viewer, q, chef);
+        model.addAttribute("overview", overview);
+        // Colonne « Montant dû » : Direction générale et super admin principal.
+        if (accountGuard.voitMontantsPresences(viewer)) {
+            java.util.Map<UUID, java.util.List<com.onip.facm01.paie.RemunerationCampagneService.Montant>> montants =
+                    remunerations.dusParCompte(overview.rows().stream().map(r -> r.agent().getId()).toList(),
+                            overview.periods().today());
+            java.util.Map<String, java.math.BigDecimal> totaux = new java.util.TreeMap<>();
+            montants.values().forEach(l -> l.forEach(m -> totaux.merge(m.devise(), m.cumul(), java.math.BigDecimal::add)));
+            model.addAttribute("montants", montants);
+            model.addAttribute("totauxMontants", totaux);
+        }
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("chef", chef == null ? "" : chef);
         return "presences";

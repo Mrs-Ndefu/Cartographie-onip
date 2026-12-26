@@ -83,6 +83,58 @@ class CampagneTest {
     }
 
     @Test
+    void objectifsSaisisParLUtilisateur() throws Exception {
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        Agent chef = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent a1 = agent(AgentRole.AGENT, chef);
+        Agent a2 = agent(AgentRole.AGENT, chef);
+        LocalDate debut = LocalDate.of(2030, 3, 4); // lundi
+        Campagne c = service.creer(new CampagneService.Formulaire("Objectifs " + UUID.randomUUID().toString().substring(0, 6), null,
+                debut, debut.plusDays(5), null, List.of(), null, null, null, null, 25), "test");
+        service.ajouterMembres(c.getId(), List.of(sup.getId()), true, "test");
+
+        // Sans objectif propre : 25 par agent, 0 pour l'encadrement ; 6 jours ouvrables.
+        CampagneService.Resume r = service.resume(service.get(c.getId()));
+        assertThat(r.objectifJourEquipe()).isEqualTo(50);
+        assertThat(r.objectifTotal()).isEqualTo(300);
+        assertThat(r.objectifSaisi()).isFalse();
+
+        // Objectif propre d'un agent et du chef d'équipe, par la page (administrateur).
+        Agent admin = agent(AgentRole.ADMIN, null);
+        String base = "/dashboard/campagnes/" + c.getId() + "/membres/";
+        mvc.perform(post(base + a1.getId() + "/objectif").param("objectif", "40").with(csrf())
+                .with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().is3xxRedirection());
+        service.fixerObjectif(c.getId(), chef.getId(), 10);
+        r = service.resume(service.get(c.getId()));
+        assertThat(r.objectifJourEquipe()).isEqualTo(40 + 25 + 10);
+        assertThat(r.objectifTotal()).isEqualTo(75 * 6);
+        CampagneService.Ligne l1 = service.tableau(service.get(c.getId())).lignes().stream()
+                .filter(l -> l.agent().getId().equals(a1.getId())).findFirst().orElseThrow();
+        assertThat(l1.objectif()).isEqualTo(40);
+        assertThat(l1.objectifPropre()).isTrue();
+        // Un chef d'équipe ne fixe pas les objectifs.
+        mvc.perform(post(base + a2.getId() + "/objectif").param("objectif", "5").with(csrf())
+                .with(user(chef.getUsername()).roles("CHEF_EQUIPE"))).andExpect(status().isForbidden());
+        // Vide : retour à l'objectif par défaut.
+        service.fixerObjectif(c.getId(), a1.getId(), null);
+        assertThat(service.resume(service.get(c.getId())).objectifJourEquipe()).isEqualTo(25 + 25 + 10);
+        assertThatThrownBy(() -> service.fixerObjectif(c.getId(), a1.getId(), -1)).hasMessageContaining("entre 0");
+
+        // Objectif total saisi pour la campagne : il prime sur le calcul.
+        service.modifier(c.getId(), new CampagneService.Formulaire(c.getNom(), null, debut, debut.plusDays(5), null, List.of(),
+                null, null, null, 6000, 25));
+        r = service.resume(service.get(c.getId()));
+        assertThat(r.objectifTotal()).isEqualTo(6000);
+        assertThat(r.objectifSaisi()).isTrue();
+        assertThat(r.objectifCalcule()).isEqualTo(60 * 6);
+        assertThatThrownBy(() -> service.modifier(c.getId(), new CampagneService.Formulaire(c.getNom(), null, debut, null, null,
+                List.of(), null, null, null, -5, 25))).hasMessageContaining("négatif");
+        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(admin.getUsername()).roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("Objectif saisi pour la campagne").contains("Objectif / jour");
+    }
+
+    @Test
     void aTeamComesWithItsSupervisor() {
         Agent sup = agent(AgentRole.SUPERVISEUR, null);
         Agent chef1 = agent(AgentRole.CHEF_EQUIPE, sup);

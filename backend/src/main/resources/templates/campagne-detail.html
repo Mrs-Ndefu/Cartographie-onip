@@ -70,7 +70,10 @@
           <small>/ <span th:text="${r.objectifTotal()}">0</span> attendus</small></span>
         <div class="acc-bar"><div class="acc-bar-fill" th:classappend="${r.progression() >= 100} ? 'ok' : (${r.progression() >= 70} ? 'mid' : 'low')"
              th:style="'width:' + ${r.progression()} + '%'"></div></div>
-        <span class="acc-kpi-sub" th:text="${r.agentsTerrain()} + ' agent(s) × 30 foyers × ' + (${r.joursPrevus() != null} ? ${r.joursPrevus()} + ' jours prévus' : ${r.jourCourant()} + ' jours écoulés') + ' — ' + ${r.progression()} + ' %'">-</span>
+        <span class="acc-kpi-sub" th:if="${r.objectifSaisi()}"
+              th:text="'Objectif saisi pour la campagne — calculé selon l’équipe : ' + ${#numbers.formatInteger(r.objectifCalcule(), 1, 'WHITESPACE')} + ' — ' + ${r.progression()} + ' %'">-</span>
+        <span class="acc-kpi-sub" th:unless="${r.objectifSaisi()}"
+              th:text="${r.objectifJourEquipe()} + ' foyers/jour pour l’équipe × ' + (${r.joursPrevus() != null} ? ${r.joursPrevus()} + ' jours prévus' : ${r.jourCourant()} + ' jours écoulés') + ' — ' + ${r.progression()} + ' %'">-</span>
       </div>
       <div class="acc-kpi">
         <span class="acc-kpi-label">Avancement</span>
@@ -79,8 +82,8 @@
       </div>
       <div class="acc-kpi">
         <span class="acc-kpi-label">Rendement moyen</span>
-        <span class="acc-kpi-value" th:if="${r.rendement() != null}" th:classappend="${r.rendement() >= 30} ? 'is-ok' : 'is-low'">
-          <span th:text="${r.rendement()}">0</span><small> / 30</small></span>
+        <span class="acc-kpi-value" th:if="${r.rendement() != null}" th:classappend="${r.rendement() >= c.objectifJour} ? 'is-ok' : 'is-low'">
+          <span th:text="${r.rendement()}">0</span><small th:text="' / ' + ${c.objectifJour}"> / 30</small></span>
         <span class="acc-kpi-value is-none" th:unless="${r.rendement() != null}">—</span>
         <span class="acc-kpi-sub">foyers par jour travaillé</span>
       </div>
@@ -145,12 +148,12 @@
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadré par</th><th>Zone</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
-            <th class="num">Moyenne / jour</th><th class="num">Jours ≥ 30</th><th class="num">Présence</th><th th:if="${contrats != null}">Contrat</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
+            <th class="num">Objectif / jour</th><th class="num">Moyenne / jour</th><th class="num">Jours objectif atteint</th><th class="num">Présence</th><th th:if="${contrats != null}">Contrat</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
           <tbody>
-            <tr th:if="${t.lignes().isEmpty()}"><td colspan="10" class="text-muted">Aucun membre pour le moment.</td></tr>
+            <tr th:if="${t.lignes().isEmpty()}"><td colspan="11" class="text-muted">Aucun membre pour le moment.</td></tr>
             <th:block th:each="g : ${t.groupes()}">
             <tr class="camp-groupe">
-              <td colspan="11">
+              <td colspan="12">
                 <span class="camp-groupe-ico" aria-hidden="true">
                   <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg></span>
                 <strong th:text="${g.superviseurNom() != null} ? 'Équipe de ' + ${g.superviseurNom()} : 'Sans superviseur'">Équipe</strong>
@@ -159,7 +162,7 @@
                   <span th:text="${g.chefs()} + ' chef(s) d’équipe'">0</span> ·
                   <span th:text="${g.agents()} + ' agent(s)'">0</span> ·
                   <span th:text="${g.foyers()} + ' foyer(s)'">0</span>
-                  <th:block th:if="${g.moyenne() != null}"> · moyenne <b th:classappend="${g.moyenne() >= 30} ? 'camp-ok' : 'camp-low'" th:text="${g.moyenne()}">0</b>/jour</th:block>
+                  <th:block th:if="${g.moyenne() != null}"> · moyenne <b th:classappend="${g.moyenne() >= c.objectifJour} ? 'camp-ok' : 'camp-low'" th:text="${g.moyenne()}">0</b>/jour</th:block>
                 </span>
                 <!-- Même zone pour toute l'équipe (superviseur, chefs d'équipe et agents), parmi les zones de la campagne. -->
                 <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-equipe"
@@ -196,8 +199,18 @@
               </td>
               <td class="num" th:text="${l.foyers()}">0</td>
               <td class="num" th:text="${l.joursTravailles()}">0</td>
-              <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.moyenne() >= 30} ? 'camp-ok' : 'camp-low'" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
-              <td class="num" th:text="${l.joursObjectif()}">0</td>
+              <td class="num">
+                <form th:if="${peutGerer and c.ouverte}" class="camp-objectif-form"
+                      th:action="@{/dashboard/campagnes/{id}/membres/{a}/objectif(id=${c.id},a=${l.agent().id})}" method="post">
+                  <input type="number" name="objectif" class="form-control form-control-sm" min="0" max="500" step="1"
+                         th:value="${l.objectifPropre()} ? ${l.objectif()} : ''" th:placeholder="${l.objectif()}"
+                         th:title="${l.objectifPropre()} ? 'Objectif propre à cette personne (vider pour revenir à l’objectif par défaut)' : 'Objectif par défaut ; saisir un nombre pour fixer un objectif propre'"
+                         onchange="this.form.submit()" th:aria-label="'Objectif par jour de ' + ${l.agent().fullName}">
+                </form>
+                <span th:unless="${peutGerer and c.ouverte}" th:text="${l.objectif()}">30</span>
+              </td>
+              <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.objectif() == 0} ? '' : (${l.moyenneAtteinte()} ? 'camp-ok' : 'camp-low')" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
+              <td class="num" th:text="${l.objectif() > 0} ? ${l.joursObjectif()} : '—'">0</td>
               <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
               <td th:if="${contrats != null}" th:with="sc=${contrats.get(l.agent().id)}">
                 <span th:if="${sc != null and #strings.startsWith(sc, 'OK ')}" class="camp-ok" th:text="${#strings.substring(sc, 3)}">CTR</span>

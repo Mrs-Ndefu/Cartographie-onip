@@ -59,6 +59,14 @@ public class RemunerationCampagneService {
         }
     }
 
+    /**
+     * Ce que l'on doit à une personne dans une devise, pour ses contrats payés par jour de présence :
+     * taux journalier (transport + prime + extra) du contrat en cours ou du dernier, présences
+     * notées (présent ou en retard) couvertes par ses contrats et leurs campagnes, et cumul dû.
+     */
+    public record Montant(String devise, BigDecimal parJour, int presences, BigDecimal cumul) {
+    }
+
     private final ContratRepository contrats;
     private final AttendanceRepository presences;
 
@@ -121,6 +129,62 @@ public class RemunerationCampagneService {
                 .map(e -> new Total(e.getKey(), e.getValue()[0], e.getValue()[1], payesJour.getOrDefault(e.getKey(), 0L)))
                 .toList();
         return new Etat(jour, debut, fin, lignes, totaux, deCampagne.size() - journaliers.size());
+    }
+
+    /**
+     * Montant dû à chacun de ces comptes jusqu'à la date (incluse), par devise. Les comptes sans
+     * contrat payé par jour de présence n'apparaissent pas dans le résultat.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<Montant>> dusParCompte(java.util.Collection<UUID> comptes, LocalDate jusqua) {
+        if (comptes == null || comptes.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<Contrat>> parCompte = new HashMap<>();
+        LocalDate depuis = null;
+        for (Contrat x : contrats.findByDossier_Agent_IdIn(comptes)) {
+            if (x.getModeRemuneration() != ModeRemuneration.JOURNALIER || x.getMontant() == null
+                    || x.getDossier().getAgent() == null || x.getDateDebut().isAfter(jusqua)) {
+                continue;
+            }
+            parCompte.computeIfAbsent(x.getDossier().getAgent().getId(), k -> new ArrayList<>()).add(x);
+            depuis = depuis == null || x.getDateDebut().isBefore(depuis) ? x.getDateDebut() : depuis;
+        }
+        if (parCompte.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<Attendance>> venues = new HashMap<>();
+        presences.findForAgents(parCompte.keySet(), depuis, jusqua).forEach(a -> {
+            if (a.getStatus().venu()) {
+                venues.computeIfAbsent(a.getAgent().getId(), k -> new ArrayList<>()).add(a);
+            }
+        });
+        Map<UUID, List<Montant>> out = new HashMap<>();
+        parCompte.forEach((compte, liste) -> {
+            liste.sort(Comparator.comparing(Contrat::getDateDebut));
+            Map<String, Montant> parDevise = new TreeMap<>();
+            for (Contrat x : liste) {
+                String devise = Objects.requireNonNullElse(x.getDevise(), "CDF");
+                int n = 0;
+                for (Attendance a : venues.getOrDefault(compte, List.of())) {
+                    LocalDate j = a.getJour();
+                    if (x.couvre(j) && dansCampagne(x, j)) {
+                        n++;
+                    }
+                }
+                BigDecimal taux = x.getTauxJournalier();
+                Montant avant = parDevise.get(devise);
+                parDevise.put(devise, new Montant(devise, taux, (avant == null ? 0 : avant.presences()) + n,
+                        (avant == null ? BigDecimal.ZERO : avant.cumul()).add(taux.multiply(BigDecimal.valueOf(n)))));
+            }
+            out.put(compte, List.copyOf(parDevise.values()));
+        });
+        return out;
+    }
+
+    private static boolean dansCampagne(Contrat x, LocalDate j) {
+        Campagne c = x.getCampagne();
+        return c == null || (!j.isBefore(c.getDateDebut()) && (c.getDateFin() == null || !j.isAfter(c.getDateFin())));
     }
 
     /** Extra journalier d'un agent (0 par défaut), selon notamment son rendement. */

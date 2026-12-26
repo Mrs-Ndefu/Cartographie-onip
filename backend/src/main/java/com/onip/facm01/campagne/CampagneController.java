@@ -80,10 +80,12 @@ public class CampagneController {
                         @RequestParam(required = false) Integer menagesEstimes,
                         @RequestParam(required = false) Integer estimationExterne,
                         @RequestParam(required = false) String sourceEstimation,
+                        @RequestParam(required = false) Integer objectifTotal,
+                        @RequestParam(required = false) Integer objectifJour,
                         Authentication auth, RedirectAttributes ra) {
         try {
             Campagne c = service.creer(new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
-                    menagesEstimes, estimationExterne, sourceEstimation), auth.getName());
+                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour), auth.getName());
             ra.addFlashAttribute("success", "Campagne créée : " + c.getNom() + ". Ajoutez maintenant son équipe.");
             return "redirect:/dashboard/campagnes/" + c.getId();
         } catch (IllegalArgumentException e) {
@@ -277,10 +279,12 @@ public class CampagneController {
                            @RequestParam(required = false) List<UUID> zones,
                            @RequestParam(required = false) Integer menagesEstimes,
                            @RequestParam(required = false) Integer estimationExterne,
-                           @RequestParam(required = false) String sourceEstimation, RedirectAttributes ra) {
+                           @RequestParam(required = false) String sourceEstimation,
+                           @RequestParam(required = false) Integer objectifTotal,
+                           @RequestParam(required = false) Integer objectifJour, RedirectAttributes ra) {
         try {
             service.modifier(id, new CampagneService.Formulaire(nom, description, dateDebut, dateFin, budget, zones,
-                    menagesEstimes, estimationExterne, sourceEstimation));
+                    menagesEstimes, estimationExterne, sourceEstimation, objectifTotal, objectifJour));
             ra.addFlashAttribute("success", "Campagne modifiée.");
             return "redirect:/dashboard/campagnes/" + id;
         } catch (IllegalArgumentException e) {
@@ -330,6 +334,21 @@ public class CampagneController {
         try {
             service.retirerMembre(id, agentId);
             ra.addFlashAttribute("success", "Personne retirée de l'équipe.");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#equipe";
+    }
+
+    // Objectif journalier d'une personne de l'équipe ; vide = objectif par défaut de la campagne
+    // (administrateurs, cf. SecurityConfig : POST /dashboard/campagnes/**).
+    @PostMapping("/{id}/membres/{agentId}/objectif")
+    public String objectifMembre(@PathVariable UUID id, @PathVariable UUID agentId,
+                                 @RequestParam(required = false) Integer objectif, RedirectAttributes ra) {
+        try {
+            CampagneMembre m = service.fixerObjectif(id, agentId, objectif);
+            ra.addFlashAttribute("success", "Objectif de " + m.getAgent().getFullName() + " : "
+                    + (objectif == null ? "objectif par défaut de la campagne." : objectif + " foyer(s) par jour."));
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
