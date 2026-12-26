@@ -52,7 +52,7 @@ public class MobileAppTracker {
             JdbcTemplate jdbc,
             @Value("${app.mobile.latest-version-code:19}") int latestCode,
             @Value("${app.mobile.latest-version-name:2.8}") String latestName,
-            @Value("${app.mobile.download-url:https://adressage.onip.gouv.cd/apk/adressage.apk}") String downloadUrl,
+            @Value("${app.mobile.download-url:https://adressage.onip.gouv.cd/download/index.html}") String downloadUrl,
             @Value("${app.mobile.legacy-hosts:172.16.0.214}") String legacyHosts) {
         this.jdbc = jdbc;
         this.latest = new Latest(latestCode, latestName, downloadUrl);

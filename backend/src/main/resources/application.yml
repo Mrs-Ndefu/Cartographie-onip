@@ -49,7 +49,7 @@ app:
     # l'app propose la mise à jour en dessous, le tableau de bord liste les tablettes en retard.
     latest-version-code: ${MOBILE_LATEST_VERSION_CODE:19}
     latest-version-name: ${MOBILE_LATEST_VERSION_NAME:2.8}
-    download-url: ${MOBILE_DOWNLOAD_URL:https://adressage.onip.gouv.cd/apk/adressage.apk}
+    download-url: ${MOBILE_DOWNLOAD_URL:https://adressage.onip.gouv.cd/download/index.html}
     # Anciennes adresses du serveur (séparées par des virgules) : à remplacer sur les tablettes.
     # Sur le serveur du bureau (172.16.0.214), mettre MOBILE_LEGACY_HOSTS à vide.
     legacy-hosts: ${MOBILE_LEGACY_HOSTS:172.16.0.214}

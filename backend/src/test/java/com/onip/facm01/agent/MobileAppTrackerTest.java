@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // Version de l'app et adresse du serveur relevées par compte ; liste des tablettes à mettre à jour.
 // Réglages du futur passage au domaine (l'ancienne adresse est alors à remplacer sur les tablettes).
 @SpringBootTest(properties = {
-        "app.mobile.download-url=https://adressage.onip.gouv.cd/apk/adressage.apk",
+        "app.mobile.download-url=https://adressage.onip.gouv.cd/download/index.html",
         "app.mobile.legacy-hosts=172.16.0.214",
         "app.mobile.latest-version-code=18", "app.mobile.latest-version-name=2.7"})
 @AutoConfigureMockMvc
@@ -50,7 +50,7 @@ class MobileAppTrackerTest {
         mvc.perform(get("/api/app/latest").header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.versionCode").value(18))
-                .andExpect(jsonPath("$.downloadUrl").value("https://adressage.onip.gouv.cd/apk/adressage.apk"));
+                .andExpect(jsonPath("$.downloadUrl").value("https://adressage.onip.gouv.cd/download/index.html"));
 
         // Jamais vu : pas dans la liste.
         assertThat(agentsPage(admin)).doesNotContain("Tablettes à mettre à jour</h2>" + name);
