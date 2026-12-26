@@ -201,6 +201,21 @@ class PaieTest {
                 .hasMessageContaining("agents de l'ONIP");
         assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), new BigDecimal("900000"), "CDF", "Mobile Money", "M-Pesa", null, "t"))
                 .hasMessageContaining("numéro");
+        // Moyen de paiement : la banque ou Mobile Money (M-Pesa, Orange Money, Afrimoney, Airtel Money).
+        assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), null, "CDF", "Espèces", null, null, "t"))
+                .hasMessageContaining("la banque ou Mobile Money");
+        assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), null, "CDF", "Mobile Money", "Vodacash", "0810000000", "t"))
+                .hasMessageContaining("Afrimoney");
+        assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), null, "CDF", "Mobile Money", "Orange Money", "12345", "t"))
+                .hasMessageContaining("invalide");
+        assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), null, "CDF", "Banque", null, "00011-0123", "t"))
+                .hasMessageContaining("nom de la banque");
+        assertThatThrownBy(() -> paie.enregistrerProfil(onip.getId(), null, "CDF", "Banque", "Rawbank", null, "t"))
+                .hasMessageContaining("numéro de compte");
+        assertThat(paie.enregistrerProfil(onip.getId(), null, "CDF", "Mobile Money", "airtel money", "+243 97 123 4567", "t")
+                .getPaiementLisible()).isEqualTo("Mobile Money · Airtel Money · +243971234567");
+        assertThat(paie.enregistrerProfil(onip.getId(), null, "CDF", "Banque", "Rawbank", "00011-0123", "t")
+                .getPaiementLisible()).isEqualTo("Banque · Rawbank · 00011-0123");
         paie.enregistrerProfil(onip.getId(), new BigDecimal("900000"), "CDF", "Mobile Money", "M-Pesa", "0810000000", "t");
         Retenue r = retenues.save(new Retenue("Test ONIP " + u(), new BigDecimal("5"), Retenue.Cible.AGENT_ONIP));
 

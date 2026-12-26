@@ -18,7 +18,10 @@ import java.util.UUID;
 @Table(name = "dossier_paie")
 public class ProfilPaie {
 
-    public static final java.util.List<String> MODES = java.util.List.of("Mobile Money", "Banque", "Espèces");
+    /** Moyens de paiement acceptés : virement bancaire ou Mobile Money. */
+    public static final java.util.List<String> MODES = java.util.List.of("Banque", "Mobile Money");
+    /** Opérateurs Mobile Money acceptés. */
+    public static final java.util.List<String> OPERATEURS_MOBILE = java.util.List.of("M-Pesa", "Orange Money", "Afrimoney", "Airtel Money");
 
     @Id
     @Column(name = "dossier_id")
@@ -34,7 +37,7 @@ public class ProfilPaie {
     @Column(name = "mode_paiement", length = 20)
     private String modePaiement;
 
-    /** Opérateur (M-Pesa, Airtel Money, Orange Money) ou banque. */
+    /** Opérateur Mobile Money (M-Pesa, Orange Money, Afrimoney, Airtel Money) ou nom de la banque. */
     @Column(length = 60)
     private String operateur;
 

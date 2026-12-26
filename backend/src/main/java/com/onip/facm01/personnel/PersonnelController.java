@@ -141,6 +141,7 @@ public class PersonnelController {
         model.addAttribute("conges", conges.deDossier(id));
         model.addAttribute("profil", paie.profil(id));
         model.addAttribute("modesPaiement", com.onip.facm01.paie.ProfilPaie.MODES);
+        model.addAttribute("operateursMobile", com.onip.facm01.paie.ProfilPaie.OPERATEURS_MOBILE);
         model.addAttribute("devises", com.onip.facm01.paie.PaieService.DEVISES);
         Agent lecteur = agentRepository.findByUsername(auth.getName()).orElseThrow();
         model.addAttribute("voitPaie", lecteur.getRole().canViewPaie());

@@ -193,18 +193,38 @@ public class PaieService {
         }
         String m = mode == null || mode.isBlank() ? null : mode.trim();
         if (m != null && !ProfilPaie.MODES.contains(m)) {
-            throw new IllegalArgumentException("Mode de paiement inconnu.");
+            throw new IllegalArgumentException("Moyen de paiement : la banque ou Mobile Money.");
         }
         String num = numero == null || numero.isBlank() ? null : numero.trim();
-        if (num != null && (num.length() > 40 || !num.matches("[0-9A-Za-z +./-]+"))) {
-            throw new IllegalArgumentException("Numéro de paiement invalide.");
-        }
-        if ("Mobile Money".equals(m) && num == null) {
-            throw new IllegalArgumentException("Indiquez le numéro Mobile Money.");
-        }
-        String op = operateur == null || operateur.isBlank() ? null : operateur.trim();
-        if (op != null && op.length() > 60) {
-            throw new IllegalArgumentException("Opérateur ou banque : 60 caractères au plus.");
+        String op = operateur == null || operateur.isBlank() ? null : operateur.trim().replaceAll("\\s+", " ");
+        if (m == null) {
+            op = null;
+            num = null;
+        } else if ("Mobile Money".equals(m)) {
+            String saisi = op;
+            op = ProfilPaie.OPERATEURS_MOBILE.stream().filter(o -> o.equalsIgnoreCase(saisi)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Opérateur Mobile Money : "
+                            + String.join(", ", ProfilPaie.OPERATEURS_MOBILE) + "."));
+            if (num == null) {
+                throw new IllegalArgumentException("Indiquez le numéro Mobile Money.");
+            }
+            num = num.replaceAll("[\\s.-]", "");
+            if (!num.matches("(\\+243|0)?[89][0-9]{8}")) {
+                throw new IllegalArgumentException("Numéro Mobile Money invalide (ex. 0812345678 ou +243812345678).");
+            }
+        } else {
+            if (op == null) {
+                throw new IllegalArgumentException("Indiquez le nom de la banque.");
+            }
+            if (op.length() > 60) {
+                throw new IllegalArgumentException("Nom de la banque : 60 caractères au plus.");
+            }
+            if (num == null) {
+                throw new IllegalArgumentException("Indiquez le numéro de compte bancaire.");
+            }
+            if (num.length() > 40 || !num.matches("[0-9A-Za-z +./-]+")) {
+                throw new IllegalArgumentException("Numéro de compte invalide.");
+            }
         }
         ProfilPaie p = profils.findById(dossierId).orElseGet(() -> new ProfilPaie(dossierId));
         p.setSalaireBase(salaireBase);

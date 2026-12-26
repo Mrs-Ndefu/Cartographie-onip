@@ -12,6 +12,29 @@
   <link rel="stylesheet" th:href="@{/css/dashboard.css}">
   <script async th:src="@{/js/progress.js}"></script>
   <script defer th:src="@{/js/ui.js}"></script>
+  <script>
+    // Profil de paie : la banque (nom + n° de compte) ou Mobile Money (opérateur + n° de téléphone).
+    document.addEventListener('DOMContentLoaded', function () {
+      var mode = document.getElementById('paie-mode');
+      if (!mode) return;
+      var mobile = document.getElementById('paie-operateur-mobile'), liste = document.getElementById('paie-operateur-liste');
+      var banque = document.getElementById('paie-banque'), nom = document.getElementById('paie-banque-nom');
+      var cache = document.getElementById('paie-operateur'), numero = document.getElementById('paie-numero');
+      var libelle = document.getElementById('paie-numero-libelle'), champ = document.getElementById('paie-numero-champ');
+      function maj() {
+        var m = mode.value;
+        mobile.hidden = m !== 'Mobile Money'; liste.required = m === 'Mobile Money';
+        banque.hidden = m !== 'Banque'; nom.required = m === 'Banque';
+        numero.hidden = !m; champ.required = !!m;
+        libelle.textContent = m === 'Banque' ? 'Numéro de compte' : 'Numéro de téléphone';
+        champ.placeholder = m === 'Banque' ? 'N° de compte bancaire' : '0812345678';
+        champ.inputMode = m === 'Banque' ? 'text' : 'tel';
+        cache.value = m === 'Banque' ? nom.value : m === 'Mobile Money' ? liste.value : '';
+      }
+      [mode, liste, nom].forEach(function (el) { el.addEventListener('change', maj); el.addEventListener('input', maj); });
+      maj();
+    });
+  </script>
 </head>
 <body>
   <div th:replace="~{fragments/sidebar :: sidebar}"></div>
@@ -174,16 +197,23 @@
                   <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${profil != null and profil.deviseSalaire == dv}">CDF</option>
                 </select></label>
             </th:block>
-            <label>Mode de paiement
-              <select name="mode" class="form-select form-select-sm">
-                <option value="">—</option>
+            <label>Moyen de paiement
+              <select name="mode" class="form-select form-select-sm" id="paie-mode">
+                <option value="">— Non renseigné —</option>
                 <option th:each="m : ${modesPaiement}" th:value="${m}" th:text="${m}" th:selected="${profil != null and profil.modePaiement == m}">m</option>
               </select></label>
-            <label>Opérateur ou banque
-              <input type="text" name="operateur" maxlength="60" class="form-control form-control-sm" placeholder="M-Pesa, Airtel Money, Rawbank…"
-                     th:value="${profil != null} ? ${profil.operateur} : ''"></label>
-            <label>Numéro (téléphone ou compte)
-              <input type="text" name="numero" maxlength="40" class="form-control form-control-sm"
+            <label id="paie-operateur-mobile" hidden>Opérateur Mobile Money *
+              <select class="form-select form-select-sm" id="paie-operateur-liste">
+                <option value="">Choisir…</option>
+                <option th:each="o : ${operateursMobile}" th:value="${o}" th:text="${o}"
+                        th:selected="${profil != null and profil.modePaiement == 'Mobile Money' and profil.operateur == o}">M-Pesa</option>
+              </select></label>
+            <label id="paie-banque" hidden>Nom de la banque *
+              <input type="text" maxlength="60" class="form-control form-control-sm" id="paie-banque-nom" placeholder="Rawbank, Equity BCDC, TMB…"
+                     th:value="${profil != null and profil.modePaiement == 'Banque'} ? ${profil.operateur} : ''"></label>
+            <input type="hidden" name="operateur" id="paie-operateur">
+            <label id="paie-numero" hidden><span id="paie-numero-libelle">Numéro</span> *
+              <input type="text" name="numero" maxlength="40" class="form-control form-control-sm" id="paie-numero-champ"
                      th:value="${profil != null} ? ${profil.numeroPaiement} : ''"></label>
             <button class="btn btn-sm btn-outline-primary">Enregistrer le profil de paie</button>
           </form>
