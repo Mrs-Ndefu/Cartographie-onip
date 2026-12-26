@@ -74,7 +74,7 @@ class CampagneTest {
         assertThatThrownBy(() -> service.demarrer(a.getId())).isInstanceOf(IllegalArgumentException.class);
         Campagne close = service.cloturer(a.getId(), "test");
         assertThat(close.getStatut()).isEqualTo(CampagneStatut.CLOTUREE);
-        assertThat(close.getDateFin()).isEqualTo(LocalDate.now());
+        assertThat(close.getDateFin()).isEqualTo(com.onip.facm01.attendance.AttendanceService.today());
         assertThatThrownBy(() -> service.ajouterMembres(a.getId(), List.of(terrain.getId()), false, "test"))
                 .isInstanceOf(IllegalArgumentException.class);
 
