@@ -106,7 +106,8 @@ public class SecurityConfig {
                 //   admin-tier (cf. AgentRole.canBeManagedBy).
                 // - ADMIN : tout, dont retirer/restaurer un ménage et définir les zones.
                 // - SUPER_SUPERVISEUR : voit les opérations (toutes zones), en lecture seule : n'apparaît
-                //   que sur des règles GET (registre des agents compris), plus son propre profil.
+                //   que sur des règles GET, plus son propre profil ; ni RH (registre des agents compris),
+                //   ni temps de travail, ni paie.
                 // - SUPERVISEUR : voit et restaure les ménages, modifie les incomplets de son équipe ; gère les chefs d'équipe
                 //   qui lui sont affectés ; seul à voir l'historique de ses agents.
                 // - CHEF_EQUIPE : rôle structurel, pas d'accès aux ménages — seulement "Gérer les
@@ -245,8 +246,6 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents/*/territoire", "/dashboard/agents/*/zones")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
-                        .requestMatchers(HttpMethod.GET, "/dashboard/agents")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard", "/dashboard/**")

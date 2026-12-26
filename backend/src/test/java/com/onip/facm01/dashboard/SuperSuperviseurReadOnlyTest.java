@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// SUPER_SUPERVISEUR : consulte les opérations et le registre des agents, n'écrit nulle part — sauf son profil.
+// SUPER_SUPERVISEUR : consulte les opérations, sans RH (registre des agents compris), n'écrit nulle part — sauf son profil.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -79,7 +79,7 @@ class SuperSuperviseurReadOnlyTest {
     @Test
     void readsEveryPageWithoutActions() throws Exception {
         for (String path : List.of("/dashboard", "/dashboard/stats", "/dashboard/stats/export.csv", "/dashboard/archives",
-                "/dashboard/sites", "/dashboard/zones", "/dashboard/zones/sites", "/dashboard/agents",
+                "/dashboard/sites", "/dashboard/zones", "/dashboard/zones/sites",
                 "/dashboard/historique/superviseurs", "/dashboard/households/" + household.getId())) {
             String html = mvc.perform(get(path).with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
                     .andExpect(status().isOk())
@@ -90,16 +90,13 @@ class SuperSuperviseurReadOnlyTest {
                     .as(path).doesNotContain("method=\"post\"");
             assertThat(html).as(path).doesNotContain(SECRET);
         }
-        String agents = mvc.perform(get("/dashboard/agents").with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(agents).contains("Agent Visible", "Lecture seule", "Super-superviseur");
         mvc.perform(get("/dashboard/profile").with(user(LOGIN).roles("SUPER_SUPERVISEUR"))).andExpect(status().isOk());
     }
 
     @Test
     void noHumanResourcesNorPayroll() throws Exception {
         for (String path : List.of("/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/conges",
-                "/dashboard/paie", "/dashboard/rapports/masse-salariale", "/dashboard/presences",
+                "/dashboard/paie", "/dashboard/rapports/masse-salariale", "/dashboard/presences", "/dashboard/agents",
                 "/dashboard/presences/" + UUID.randomUUID())) {
             mvc.perform(get(path).with(user(LOGIN).roles("SUPER_SUPERVISEUR"))).andExpect(status().isForbidden());
         }
@@ -109,6 +106,7 @@ class SuperSuperviseurReadOnlyTest {
                 .doesNotContain("Effectif ONIP").contains("href=\"/dashboard/stats\"")
                 // Ni temps de travail (présences), ni paie, ni masse salariale.
                 .doesNotContain("href=\"/dashboard/presences").doesNotContain("Temps de travail")
+                .doesNotContain("href=\"/dashboard/agents\"").doesNotContain("sirh-group\">Ressources humaines")
                 .doesNotContain("href=\"/dashboard/paie").doesNotContain("masse-salariale");
     }
 
@@ -122,7 +120,7 @@ class SuperSuperviseurReadOnlyTest {
         }
     }
 
-    // Registre des agents en lecture seule : ni rôle, ni zone, ni responsable modifiables.
+    // Registre des agents (RH) fermé : ni consultation, ni rôle, ni zone, ni responsable modifiables.
     @Test
     void agentRegistryIsReadOnly() throws Exception {
         var me = user(LOGIN).roles("SUPER_SUPERVISEUR");
@@ -147,10 +145,7 @@ class SuperSuperviseurReadOnlyTest {
         assertThat(after.getZone()).isNull();
         assertThat(agentRepository.findById(chef.getId()).orElseThrow().getSuperviseur()).isNull();
 
-        String html = mvc.perform(get("/dashboard/agents").param("search", chef.getUsername()).with(me))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains(chef.getUsername(), "Lecture seule")
-                .doesNotContain("/superviseur\"").doesNotContain("/territoire\"").doesNotContain("/role\"");
+        mvc.perform(get("/dashboard/agents").param("search", chef.getUsername()).with(me)).andExpect(status().isForbidden());
     }
 
     private Agent account(AgentRole role) {
@@ -173,7 +168,7 @@ class SuperSuperviseurReadOnlyTest {
         h.replaceMembers(List.of(new HouseholdMember(UUID.randomUUID(), h, true, 0, "CHEF", null, null, null, null, null)));
         householdRepository.save(h);
         for (String term : List.of("ONIP-04321", "onip4321", "onip 0432", "4321")) {
-            for (String path : List.of("/dashboard", "/dashboard/agents")) {
+            for (String path : List.of("/dashboard")) {
                 assertThat(mvc.perform(get(path).param("search", term).with(user(LOGIN).roles("SUPER_SUPERVISEUR")))
                         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                         .as(path + " " + term).contains("ONIP-04321</span>");

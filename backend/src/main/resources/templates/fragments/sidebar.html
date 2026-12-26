@@ -5,7 +5,7 @@
 <th:block th:fragment="sidebar" th:if="${menuRole != null}"
           th:with="r=${menuRole.name()},
                    foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR'},
-                   registre=${foyers or r == 'CHEF_EQUIPE'},
+                   registre=${(foyers and r != 'SUPER_SUPERVISEUR') or r == 'CHEF_EQUIPE'},
                    stats=${foyers or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES'},
                    perf=${(r == 'SUPER_ADMIN' and !menuRestreint) or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE'},
                    dossiers=${menuRole.canViewPersonnel() and !menuRestreint},

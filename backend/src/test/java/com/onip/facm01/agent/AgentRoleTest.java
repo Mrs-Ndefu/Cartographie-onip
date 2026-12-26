@@ -78,7 +78,8 @@ class AgentRoleTest {
     @Test
     void superSuperviseurIsReadOnlyAndCreatedByAdmins() {
         AgentRole r = AgentRole.SUPER_SUPERVISEUR;
-        assertTrue(r.isReadOnly() && r.canViewHouseholds() && r.canAccessAgents() && r.canViewPerformances());
+        assertTrue(r.isReadOnly() && r.canViewHouseholds() && r.canViewPerformances());
+        assertFalse(r.canAccessAgents() || r.canViewPresences() || r.canViewPaie() || r.canViewPersonnel());
         assertTrue(r.assignableRoles().isEmpty());
         assertFalse(r.canManageZones() || r.canManageSites() || r.canEditSites() || r.canRemoveHouseholds()
                 || r.canRestoreHouseholds() || r.canAssignSupervisors()

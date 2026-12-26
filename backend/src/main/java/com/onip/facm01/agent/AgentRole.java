@@ -150,8 +150,9 @@ public enum AgentRole {
         return isAdminTier() || this == DIRECTION_GENERALE || this == SUPER_SUPERVISEUR;
     }
 
+    // Registre des agents (RH) : pas le super-superviseur, qui n'a aucune donnée RH.
     public boolean canAccessAgents() {
-        return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR;
+        return this == SUPER_ADMIN || this == ADMIN || this == SUPERVISEUR;
     }
 
     // Page d'accueil après connexion au tableau de bord web (cf. SecurityConfig#dashboardFilterChain,
