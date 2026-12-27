@@ -214,7 +214,7 @@ class SessionManager(context: Context) {
          * Adresse du serveur ONIP proposée à la connexion. Les tablettes qui utilisaient encore
          * une ancienne adresse (serveur du bureau) passent seules à celle-ci après la mise à jour.
          */
-        const val DEFAULT_BASE_URL = "https://adressage.onip.gouv.cd"
+        val DEFAULT_BASE_URL: String = com.onip.cartoonip.BuildConfig.DEFAULT_SERVER_URL
         // Adresse du serveur modifiable seulement dans la version de développement.
         val SERVER_EDITABLE = com.onip.cartoonip.BuildConfig.DEBUG
         private val LEGACY_BASE_URLS = setOf("https://172.16.0.214", "http://172.16.0.214", "http://172.16.0.214:8080")

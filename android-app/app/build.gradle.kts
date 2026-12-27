@@ -20,6 +20,8 @@ android {
         targetSdk = 35
         versionCode = 23
         versionName = "2.12"
+        // Serveur proposé à la connexion (fixe dans la version de production).
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://adressage.onip.gouv.cd\"")
     }
 
     signingConfigs {
@@ -40,6 +42,15 @@ android {
             if (keystoreProperties.containsKey("storeFile")) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // APK de test pour l'environnement DEV de l'ONIP (assembleDev) : serveur DEV par défaut,
+        // adresse modifiable, installable à côté de l'app de production (identifiant .dev).
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://adressage.dev.onip.gouv.cd\"")
         }
     }
 
