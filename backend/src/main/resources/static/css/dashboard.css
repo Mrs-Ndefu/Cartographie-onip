@@ -5547,3 +5547,52 @@ a.pd-stat-value:hover { color: #1d4ed8; }
   .pd-grid { grid-template-columns: 1fr; }
   .pd-dl > div { grid-template-columns: 8rem minmax(0, 1fr); }
 }
+
+/* ===== Tableau de bord (accueil) : typographie resserrée, rendu plus sobre ===== */
+.acc-accueil { --acc-gap: 0.8rem; }
+.acc-accueil .acc-hero { padding: 1.05rem 1.4rem; margin-bottom: var(--acc-gap); border-radius: 14px; gap: 1rem;
+  box-shadow: 0 10px 24px -14px rgba(8, 28, 56, 0.45); }
+.acc-accueil .acc-hero-blob { opacity: 0.35; }
+.acc-accueil .acc-hero-date { font-size: 0.64rem; letter-spacing: 0.12em; }
+.acc-accueil .acc-hero h2 { margin: 0.2rem 0 0.25rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+.acc-accueil .acc-hero p { font-size: 0.8rem; line-height: 1.5; }
+.acc-accueil .acc-hero .camp-ring-lg { width: 84px; height: 84px; }
+.acc-accueil .acc-hero .camp-ring-label strong { font-size: 1.05rem; }
+.acc-accueil .acc-hero .camp-ring-label small { font-size: 0.56rem; }
+.acc-accueil .telecharger-app { margin-top: 0.6rem; font-size: 0.74rem; }
+
+.acc-accueil .acc-kpis, .acc-accueil .acc-kpis-dark { gap: var(--acc-gap); margin-bottom: var(--acc-gap); grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.acc-accueil .acc-kpi { padding: 0.8rem 0.95rem; border-radius: 12px; gap: 0.15rem; }
+.acc-accueil .acc-kpi.acc-light { padding-right: 3rem; min-height: 0; }
+.acc-accueil .acc-kpi-label { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em; line-height: 1.35; }
+.acc-accueil .acc-kpi-value { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.acc-accueil .acc-kpi-value small { font-size: 0.72rem; font-weight: 500; }
+.acc-accueil .acc-kpi-value.acc-kpi-money, .acc-accueil .acc-kpi-money { font-size: 1.05rem; }
+.acc-accueil .acc-kpi-sub { font-size: 0.7rem; line-height: 1.4; }
+.acc-accueil .acc-kpi-ico { top: 0.75rem; right: 0.75rem; width: 30px; height: 30px; border-radius: 9px; }
+.acc-accueil .acc-kpi-ico svg { width: 16px; height: 16px; }
+.acc-accueil .acc-kpi .acc-bar { height: 5px; margin: 0.35rem 0 0.2rem; }
+.acc-accueil .acc-kpi:hover .acc-kpi-ico { transform: none; }
+.acc-accueil .acc-kpi.acc-dark:hover, .acc-accueil .acc-kpi-link:hover { transform: translateY(-2px); }
+
+.acc-accueil .acc-card { padding: 0.95rem 1.15rem; border-radius: 12px; margin-bottom: var(--acc-gap); }
+.acc-accueil .acc-card > h2 { font-size: 0.68rem !important; padding-bottom: 0.5rem; margin-bottom: 0.4rem; }
+.acc-accueil .acc-camp { grid-template-columns: minmax(170px, 1.1fr) 2fr minmax(230px, auto); gap: 1rem; padding: 0.5rem 0; }
+.acc-accueil .acc-camp-name { font-size: 0.82rem; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem; }
+.acc-accueil .acc-camp-name:hover { color: #1d4ed8; }
+.acc-accueil .acc-camp-bar { height: 6px; }
+.acc-accueil .acc-camp-nums { font-size: 0.7rem; text-align: right; }
+.acc-accueil .acc-camp-nums strong { color: var(--ink); font-weight: 700; }
+
+.acc-accueil .acc-alerts { gap: 0.4rem; margin-top: 0.3rem; }
+.acc-accueil .acc-alert { font-size: 0.78rem; padding: 0.5rem 0.75rem 0.5rem 2.3rem; border-radius: 8px; }
+.acc-accueil .acc-card-alerts .acc-alert::before { width: 18px; height: 18px; left: 0.7rem; top: 0.5rem; font-size: 0.68rem; line-height: 18px; border-radius: 5px; }
+.acc-accueil .acc-alert a { text-decoration: none; font-weight: 600; }
+.acc-accueil .acc-alert a:hover { text-decoration: underline; }
+.acc-accueil .acc-alert:hover { transform: none; }
+.acc-accueil .acc-table { margin-top: 0.4rem; font-size: 0.72rem; }
+.acc-accueil .acc-table td { padding: 0.28rem 0.4rem; }
+@media (max-width: 900px) {
+  .acc-accueil .acc-camp { grid-template-columns: 1fr; gap: 0.3rem; }
+  .acc-accueil .acc-camp-nums { text-align: left; white-space: normal; }
+}
