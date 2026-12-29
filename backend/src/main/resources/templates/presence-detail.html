@@ -60,6 +60,16 @@
     <div th:replace="~{presences :: period('Cette semaine', ${d.periods().weekLabel()}, ${d.week()})}"></div>
     <div th:replace="~{presences :: period('Ce mois-ci', ${d.periods().monthLabel()}, ${d.month()})}"></div>
     <div th:replace="~{presences :: period('Cette année', ${d.periods().yearLabel()}, ${d.year()})}"></div>
+    <div th:if="${montants != null}" class="att-period att-cumul">
+      <span class="att-period-title">Cumul dû</span>
+      <span class="att-period-sub" th:text="'Campagnes, jusqu’au ' + ${#temporals.format(d.periods().today(), 'dd/MM/yyyy')}">-</span>
+      <th:block th:each="m : ${montants}">
+        <span class="att-period-rate" th:text="${#numbers.formatDecimal(m.cumul(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + (${m.devise() == 'CDF'} ? 'FC' : ${m.devise()})">0 FC</span>
+        <span class="att-period-meta" th:text="${#numbers.formatDecimal(m.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' / ' + ${m.unite()} + ' × ' + ${m.presences()} + ' j, prime spéciale comprise'">taux</span>
+      </th:block>
+      <span th:if="${montants.isEmpty()}" class="att-period-rate is-none">—</span>
+      <span th:if="${montants.isEmpty()}" class="att-period-meta">Pas de catégorie payée par jour de présence dans une campagne</span>
+    </div>
   </section>
 
   <section class="table-section">

@@ -362,6 +362,13 @@ class RemunerationJournaliereTest {
         String presAdmin = mvc.perform(get("/dashboard/presences").param("q", agent.getFullName()).with(as(admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(presAdmin).doesNotContain("Montant dû");
+        // Fiche de présence : carte « Cumul dû », mêmes droits.
+        String ficheDg = mvc.perform(get("/dashboard/presences/" + agent.getId()).with(as(dg)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(ficheDg).contains("Cumul dû").contains("34 000 FC").contains("17 000 / jour × 2 j");
+        String ficheAdmin = mvc.perform(get("/dashboard/presences/" + agent.getId()).with(as(admin)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(ficheAdmin).doesNotContain("Cumul dû");
     }
 
     @Test

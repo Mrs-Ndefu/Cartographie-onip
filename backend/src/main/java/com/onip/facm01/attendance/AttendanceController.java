@@ -78,6 +78,11 @@ public class AttendanceController {
         model.addAttribute("currentAgent", AgentDto.from(viewer));
         model.addAttribute("d", detail);
         model.addAttribute("peutPrimeSpeciale", accountGuard.peutPrimeSpeciale(viewer));
+        // Carte « Cumul dû » : mêmes personnes que la colonne « Montant dû » de la liste.
+        if (accountGuard.voitMontantsPresences(viewer)) {
+            model.addAttribute("montants", remunerations.dusParCompte(java.util.List.of(agentId), detail.periods().today())
+                    .getOrDefault(agentId, java.util.List.of()));
+        }
         model.addAttribute("prevMonth", detail.shown().minusMonths(1).toString());
         model.addAttribute("nextMonth", detail.shown().isBefore(YearMonth.from(detail.periods().today()))
                 ? detail.shown().plusMonths(1).toString() : null);
