@@ -43,7 +43,9 @@
         <legend>Personne</legend>
         <div class="camp-form-row">
           <label class="pers-span2">Personne *
-            <select name="dossierId" class="form-select form-select-sm" required th:disabled="${contrat != null or renouvelle != null}">
+            <input type="search" id="personne-filtre" class="form-control form-control-sm mb-1" autocomplete="off"
+                   th:unless="${contrat != null or renouvelle != null}" placeholder="Tapez un nom ou un matricule pour filtrer…" aria-label="Filtrer les personnes">
+            <select name="dossierId" id="personne-liste" class="form-select form-select-sm" required th:disabled="${contrat != null or renouvelle != null}">
               <option value="">Choisir…</option>
               <option th:each="d : ${dossiers}" th:value="${d.id}" th:selected="${f.dossierId == d.id}"
                       th:text="${d.nomComplet} + ' — ' + ${d.matricule} + ' (' + ${d.type.label()} + ')'">d</option>
@@ -60,14 +62,6 @@
                 <option value="__autre">Autre (à saisir)…</option></select>
               <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" th:value="${f.fonction}"
                      placeholder="Fonction à saisir"></span></label>
-          <label>Lieu d'affectation<select name="lieuAffectation" id="lieu-affectation" class="form-select form-select-sm"
-                  th:attr="data-actuel=${f.lieuAffectation}">
-              <option value="">Choisir une zone ou un quartier…</option>
-              <optgroup th:each="z : ${zones}" th:label="${z.lieu}" th:attr="data-zone=${z.id}">
-                <option th:value="${z.lieu}" th:text="${z.lieu} + ' (toute la zone)'">Zone</option>
-                <option th:each="q : ${z.quartiers}" th:value="${z.lieu} + ', quartier ' + ${q}" th:text="'Quartier ' + ${q}">Quartier</option>
-              </optgroup>
-            </select></label>
         </div>
         <div class="camp-form-row" id="grade-ligne" hidden>
           <label>Grade (agent ONIP)<span class="choix-libre" id="grade-choix">
@@ -83,25 +77,15 @@
           <label>Fin *<input type="date" name="dateFin" class="form-control form-control-sm" required th:value="${f.dateFin}"></label>
         </div>
         <p class="acc-card-sub">Le contrat est celui de la personne (temporaire ou agent de l'ONIP) ; il ne doit pas chevaucher un autre contrat de la même personne.
-          Quand la personne est affectée à une campagne, la campagne et sa catégorie s'affichent d'elles-mêmes sur le contrat.</p>
+          Quand la personne est affectée à une campagne, la campagne, sa catégorie, son lieu d'affectation et sa rémunération (grille de la campagne)
+          s'affichent d'eux-mêmes sur le contrat.</p>
       </fieldset>
       <fieldset class="acc-card">
-        <legend>Rémunération</legend>
-        <div class="grille-hint">Les membres d'une campagne sont payés selon la grille de la campagne et la catégorie choisie à leur affectation.
-          Ne remplissez le montant que pour un paiement hors campagne (prestation, ordre de mission…).</div>
-        <div class="camp-form-row" id="remu-champs">
-          <label>Mode<select name="modeRemuneration" class="form-select form-select-sm">
-              <option th:each="m : ${modes}" th:if="${m.proposable() or f.modeRemuneration == m}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
-          <label>Montant<input type="number" name="montant" min="0" step="0.01" class="form-control form-control-sm" th:value="${f.montant}"></label>
-          <label>Devise<select name="devise" class="form-select form-select-sm">
-              <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${f.devise == dv}">CDF</option></select></label>
-        </div>
-        <p class="acc-card-sub">Mensuel : montant par mois. Journalier : montant × jours de présence (retards compris, absences non comptées).
-          Facultatif.</p>
-        <label>Conditions particulières<textarea name="conditions" rows="4" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"
-                  placeholder="Ex. : Horaires : 8 h – 16 h, du lundi au samedi.&#10;Matériel remis : téléphone, gilet, badge (à restituer en fin de contrat).&#10;Paiement : mobile money, en fin de quinzaine.&#10;Obligations : présence pointée chaque jour, confidentialité des données collectées."></textarea></label>
+        <legend>Conditions particulières</legend>
+        <label class="visually-hidden" for="conditions">Conditions particulières</label><textarea id="conditions" name="conditions" rows="4" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"
+                  placeholder="Ex. : Horaires : 8 h – 16 h, du lundi au samedi.&#10;Matériel remis : téléphone, gilet, badge (à restituer en fin de contrat).&#10;Paiement : mobile money, en fin de quinzaine.&#10;Obligations : présence pointée chaque jour, confidentialité des données collectées."></textarea>
         <p class="acc-card-sub">Clauses propres à cet engagement, reprises sur le contrat imprimé : horaires et jours de travail, matériel remis et sa restitution,
-          modalités de paiement, obligations (pointage, confidentialité), motif d'une prime ou d'une retenue. Le montant, le mode et la période ont leurs propres champs.</p>
+          modalités de paiement, obligations (pointage, confidentialité). La rémunération vient de la grille de la campagne où la personne est affectée.</p>
       </fieldset>
       <input th:if="${contrat != null or renouvelle != null}" type="hidden" name="dossierId" th:value="${f.dossierId}">
       <div class="form-actions">
@@ -114,14 +98,24 @@
     // Après ui.js (chargé en différé) : la liste de la fonction en dépend.
     document.addEventListener('DOMContentLoaded', function () {
       var form = document.querySelector('form.pers-form');
-      var lieu = document.getElementById('lieu-affectation');
-      var actuel = lieu.dataset.actuel || '';
-      if (actuel && !Array.prototype.some.call(lieu.options, function (o) { return o.value === actuel; })) {
-        var garde = document.createElement('option');  // valeur d'avant la liste : conservée telle quelle
-        garde.value = actuel; garde.textContent = actuel + ' (saisie précédente)';
-        lieu.insertBefore(garde, lieu.options[1] || null);
+      // Personne : la liste se filtre au fil de la saisie (nom, matricule ou type).
+      var filtre = document.getElementById('personne-filtre'), liste = document.getElementById('personne-liste');
+      if (filtre) {
+        var sans = function (t) { return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+        filtre.addEventListener('input', function () {
+          var mots = sans(filtre.value).split(/\s+/).filter(Boolean), premier = null, n = 0;
+          Array.prototype.forEach.call(liste.options, function (o) {
+            if (!o.value) { return; }
+            var ok = mots.every(function (m) { return sans(o.textContent).indexOf(m) >= 0; });
+            o.hidden = !ok; o.disabled = !ok;
+            if (ok) { n++; premier = premier || o; }
+          });
+          if (liste.selectedOptions[0] && liste.selectedOptions[0].hidden) { liste.value = ''; }
+          if (mots.length && premier && (n === 1 || !liste.value)) { liste.value = premier.value; }
+          liste.size = mots.length ? Math.min(Math.max(n, 2), 8) : 0;
+          liste.options[0].textContent = n ? 'Choisir… (' + n + ' personne(s))' : 'Aucune personne ne correspond';
+        });
       }
-      lieu.value = actuel;
       // Grade : seulement pour un ordre de mission (agent ONIP).
       var type = form.querySelector('[name=type]'), gradeLigne = document.getElementById('grade-ligne');
       function grade() {

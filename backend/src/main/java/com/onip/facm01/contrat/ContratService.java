@@ -255,7 +255,18 @@ public class ContratService {
     }
 
     /** Campagne à laquelle la personne est affectée, avec la catégorie choisie à l'affectation. */
-    public record CampagneAffectee(Campagne campagne, String categorie) {
+    /**
+     * Campagne de la personne : sa catégorie, son lieu d'affectation (sa zone si elle est dans la
+     * campagne, sinon les zones de la campagne) et la ligne de la grille qui fixe sa rémunération.
+     */
+    public record CampagneAffectee(Campagne campagne, String categorie, String lieu, Bareme bareme) {
+        public String remuneration() {
+            if (bareme == null) {
+                return null;
+            }
+            String d = bareme.getDecomposition();
+            return bareme.getLisible() + (d == null ? "" : " (" + d + ")");
+        }
     }
 
     /**
@@ -272,8 +283,28 @@ public class ContratService {
                 .filter(m -> !m.getCampagne().getDateDebut().isAfter(c.getFinEffective())
                         && (m.getCampagne().getDateFin() == null || !m.getCampagne().getDateFin().isBefore(c.getDateDebut())))
                 .sorted(Comparator.comparing((CampagneMembre m) -> m.getCampagne().getDateDebut()))
-                .map(m -> new CampagneAffectee(m.getCampagne(), m.getCategorie()))
+                .map(m -> new CampagneAffectee(m.getCampagne(), m.getCategorie(), lieu(m), baremeDe(m)))
                 .toList();
+    }
+
+    private static String lieu(CampagneMembre m) {
+        com.onip.facm01.zone.Zone z = m.getAgent().getZone();
+        java.util.Set<com.onip.facm01.zone.Zone> zones = m.getCampagne().getZones();
+        if (z != null && zones.stream().anyMatch(x -> x.getId().equals(z.getId()))) {
+            return z.getLieu();
+        }
+        String toutes = zones.stream().sorted(Comparator.comparing(com.onip.facm01.zone.Zone::getLieu))
+                .map(com.onip.facm01.zone.Zone::getLieu).collect(java.util.stream.Collectors.joining(" ; "));
+        return toutes.isEmpty() ? null : toutes;
+    }
+
+    private Bareme baremeDe(CampagneMembre m) {
+        if (m.getCategorie() == null) {
+            return null;
+        }
+        String k = GrilleService.cle(m.getCategorie());
+        return grille.grille(m.getCampagne().getId()).stream()
+                .filter(b -> GrilleService.cle(b.getFonction()).equals(k)).findFirst().orElse(null);
     }
 
     void appliquer(Contrat c, Formulaire f, boolean creation) {

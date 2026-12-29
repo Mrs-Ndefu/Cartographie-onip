@@ -65,7 +65,10 @@
             <span th:if="${affectations.isEmpty()}">Pas affecté à une campagne</span></dd>
           <dt>Fonction</dt><dd th:text="${c.fonction}">-</dd>
           <th:block th:if="${c.grade != null}"><dt>Grade</dt><dd th:text="${c.grade}">-</dd></th:block>
-          <dt>Lieu d'affectation</dt><dd th:text="${c.lieuAffectation} ?: '—'">-</dd>
+          <dt>Lieu d'affectation</dt><dd>
+            <th:block th:each="af, it : ${affectations}" th:if="${af.lieu() != null}">
+              <span th:text="${af.lieu()}">zone</span><span class="text-muted" th:if="${affectations.size() > 1}" th:text="' (' + ${af.campagne().nom} + ')'"></span><br th:unless="${it.last}"></th:block>
+            <span th:if="${affectations.isEmpty()}" class="text-muted">Affiché dès que la personne est affectée à une campagne</span></dd>
           <dt>Période</dt><dd th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} + ' (' + ${c.dureeJours()} + ' jours)'">-</dd>
           <th:block th:if="${c.resilieLe != null}">
           <dt>Résilié le</dt><dd th:text="${#temporals.format(c.resilieLe, 'dd/MM/yyyy')} + ' — ' + ${c.motifResiliation}">-</dd>
@@ -77,15 +80,12 @@
       </section>
       <section class="acc-card">
         <h2>Rémunération</h2>
-        <p class="pers-remu" th:text="${c.remuneration} ?: 'Aucune rémunération prévue par ce contrat.'">-</p>
-        <p th:if="${c.modeRemuneration != null and c.modeRemuneration.name() == 'JOURNALIER' and c.montant != null}" class="small text-muted mb-1"
-           th:text="(${c.transport != null or c.prime != null} ? 'Transport ' + ${#numbers.formatDecimal(c.transport ?: 0, 1, 'WHITESPACE', 0, 'POINT')} + ' + prime ' + ${#numbers.formatDecimal(c.prime ?: 0, 1, 'WHITESPACE', 0, 'POINT')} : 'Montant ' + ${#numbers.formatDecimal(c.montant, 1, 'WHITESPACE', 0, 'POINT')})
-                    + ' + extra ' + ${#numbers.formatDecimal(c.extra, 1, 'WHITESPACE', 0, 'POINT')} + ' = ' + ${#numbers.formatDecimal(c.tauxJournalier, 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${c.devise} + ' par jour de présence'
-                    + (${c.extraMajPar != null} ? ' · extra fixé le ' + ${#temporals.format(c.extraMajLe, 'dd/MM/yyyy')} + ' par ' + ${c.extraMajPar} : '')">détail</p>
-        <p th:if="${c.modeRemuneration != null and c.modeRemuneration.name() == 'FORFAIT' and c.montant != null}" class="small text-muted mb-1"
-           th:text="(${c.transport != null or c.prime != null} ? 'Transport ' + ${#numbers.formatDecimal(c.transport ?: 0, 1, 'WHITESPACE', 0, 'POINT')} + ' + prime ' + ${#numbers.formatDecimal(c.prime ?: 0, 1, 'WHITESPACE', 0, 'POINT')} : 'Montant ' + ${#numbers.formatDecimal(c.montant, 1, 'WHITESPACE', 0, 'POINT')})
-                    + ' + extra ' + ${#numbers.formatDecimal(c.extra, 1, 'WHITESPACE', 0, 'POINT')} + ' = ' + ${#numbers.formatDecimal(c.totalMensuel, 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${c.devise} + ' par mois'
-                    + (${c.extraMajPar != null} ? ' · extra fixé le ' + ${#temporals.format(c.extraMajLe, 'dd/MM/yyyy')} + ' par ' + ${c.extraMajPar} : '')">détail</p>
+        <th:block th:each="af : ${affectations}">
+          <p class="pers-remu" th:if="${af.remuneration() != null}" th:text="${af.remuneration()}">-</p>
+          <p class="small text-muted mb-1" th:text="${af.campagne().nom} + ' · ' + (${af.categorie()} ?: 'catégorie à choisir')
+                + (${af.remuneration() == null and af.categorie() != null} ? ' : montants pas encore saisis dans la grille de la campagne' : '')">campagne</p>
+        </th:block>
+        <p class="pers-remu" th:if="${affectations.isEmpty()}">Affichée dès que la personne est affectée à une campagne : celle de sa catégorie dans la grille de la campagne.</p>
         <p th:if="${c.derogation != null}" class="grille-derog-note"><strong>Dérogation à la grille de la campagne :</strong>
           <span th:text="${c.derogation}">motif</span></p>
         <p th:if="${c.conditions != null}" class="acc-card-sub pers-obs" th:text="${c.conditions}">conditions</p>

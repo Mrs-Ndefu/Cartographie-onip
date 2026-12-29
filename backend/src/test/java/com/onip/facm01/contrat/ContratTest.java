@@ -267,4 +267,30 @@ class ContratTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(page).contains("Grille de rémunération").contains("15 000 CDF par jour de présence").doesNotContain("/grille\" method");
     }
+
+    // Le contrat affiche le lieu d'affectation et la rémunération de la campagne ; le formulaire ne les saisit plus.
+    @Test
+    void lieuEtRemunerationViennentDeLaCampagne(@Autowired com.onip.facm01.zone.ZoneRepository zones) throws Exception {
+        String v = u();
+        var z = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "C" + v, "Kinshasa", "Kinshasa", List.of("Masina")));
+        Campagne c = campagnes.creer(new CampagneService.Formulaire("Lieu " + v, null, DEBUT, DEBUT.plusDays(60),
+                BigDecimal.ZERO, List.of(z.getId())), "t");
+        grille.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.JOURNALIER, new BigDecimal("15000"), "CDF", "t");
+        Agent compte = compte(AgentRole.AGENT);
+        compte.setZone(z);
+        agentRepository.save(compte);
+        Dossier d = dossier(TypePersonnel.RECRUE_CAMPAGNE, compte);
+        Contrat ct = service.creer(f(d, TypeContrat.CONTRAT_CAMPAGNE, null, DEBUT, DEBUT.plusDays(30), null, null), "t").contrat();
+        Agent rh = compte(AgentRole.DGA_FINANCES);
+        String avant = mvc.perform(get("/dashboard/contrats/" + ct.getId()).with(user(rh.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(avant).contains("Affiché dès que la personne est affectée à une campagne");
+        campagnes.ajouter(c.getId(), List.of(compte.getId()), false, null, "t");
+        String apres = mvc.perform(get("/dashboard/contrats/" + ct.getId()).with(user(rh.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(apres).contains("Zone C" + v + " — Masina").contains("15 000 CDF par jour de présence").contains("Agent recenseur");
+        String form = mvc.perform(get("/dashboard/contrats/new").with(user(rh.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(form).contains("personne-filtre").doesNotContain("name=\"lieuAffectation\"").doesNotContain("name=\"montant\"");
+    }
 }

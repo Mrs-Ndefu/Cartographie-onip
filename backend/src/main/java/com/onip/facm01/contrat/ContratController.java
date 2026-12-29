@@ -131,7 +131,7 @@ public class ContratController {
                         Model model, RedirectAttributes ra) {
         viewer(auth, model);
         if (binding.hasErrors()) {
-            model.addAttribute("error", "Vérifiez les dates et le montant.");
+            model.addAttribute("error", "Vérifiez les dates.");
             return formulaire(model, f, null, null);
         }
         try {
@@ -182,7 +182,7 @@ public class ContratController {
         ContratService.Formulaire fixe = new ContratService.Formulaire(c.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
                 f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation(), f.grade());
         if (binding.hasErrors()) {
-            model.addAttribute("error", "Vérifiez les dates et le montant.");
+            model.addAttribute("error", "Vérifiez les dates.");
             return formulaire(model, fixe, c, null);
         }
         try {
@@ -223,7 +223,7 @@ public class ContratController {
         ContratService.Formulaire fixe = new ContratService.Formulaire(ancien.getDossier().getId(), f.type(), f.campagneId(), f.fonction(),
                 f.lieuAffectation(), f.dateDebut(), f.dateFin(), f.modeRemuneration(), f.montant(), f.devise(), f.conditions(), f.motifDerogation(), f.grade());
         if (binding.hasErrors()) {
-            model.addAttribute("error", "Vérifiez les dates et le montant.");
+            model.addAttribute("error", "Vérifiez les dates.");
             return formulaire(model, fixe, null, id);
         }
         try {
