@@ -48,7 +48,7 @@
         </table>
       </div>
     </section>
-    <section class="acc-card mt-3">
+    <section class="acc-card mt-3" th:if="${menuRole != null and menuRole.canViewBudget()}">
       <h2>Budget des campagnes</h2>
       <p class="acc-card-sub">Budget saisi sur la campagne (en CDF) face au net déjà validé pour elle.</p>
       <p th:if="${budgets.isEmpty()}" class="acc-card-sub">Aucune campagne.</p>

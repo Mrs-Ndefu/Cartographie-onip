@@ -5409,3 +5409,14 @@ label > .choix-libre { display: flex; }
 .att-prime:focus { outline: 2px solid #f0b429; border-style: solid; }
 .att-prime-on { font-size: .72rem; font-weight: 600; color: #8a5a00; }
 .att-prime.att-prime-on { border-style: solid; border-color: #f0b429; background: #fff3cd; }
+
+/* Ajout à l'équipe d'une campagne : filtres et état de chaque personne. */
+.camp-ajout-filtres { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.camp-ajout-filtres .camp-dispo { max-width: 26rem; }
+.camp-ajout-filtres .camp-filter { flex: 1; min-width: 14rem; }
+.camp-etat { font-size: .74rem; }
+.camp-etat.e-non_affecte { color: #1d6f42; }
+.camp-etat.e-libre { color: #1f5f99; }
+.camp-etat.e-pris { color: #a33a2b; }
+.camp-check.is-pris { opacity: .75; cursor: not-allowed; }
+.camp-check.is-cache { display: none !important; }

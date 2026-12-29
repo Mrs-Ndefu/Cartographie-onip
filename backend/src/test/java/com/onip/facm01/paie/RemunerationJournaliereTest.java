@@ -273,6 +273,11 @@ class RemunerationJournaliereTest {
         String detail = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(detail).contains("Prévisions et estimations").contains("Estimation INS 2026").contains("1 500");
+        // Budget prévisionnel et coût par ménage : administrateurs seulement.
+        assertThat(detail).doesNotContain("Budget prévisionnel").doesNotContain("Coût prévu par ménage");
+        String vueAdmin = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(admin)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(vueAdmin).contains("Budget prévisionnel").contains("Coût prévu par ménage");
 
         // Présences : montant dû à chacun (taux journalier × présences notées).
         var dus = remunerations.dusParCompte(List.of(agent.getId(), chef.getId(), sansCat.getId()), m.plusDays(3));

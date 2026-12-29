@@ -113,7 +113,7 @@ public class CampagneController {
         model.addAttribute("categoriesMembres", categories);
         model.addAttribute("categoriesGrille", service.categories(c.getId()));
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
-            model.addAttribute("candidats", service.candidats(c));
+            model.addAttribute("candidats", service.candidatsTous(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
         // Coût des présences à ce jour face au budget prévisionnel : pour qui voit la paie.
@@ -303,9 +303,10 @@ public class CampagneController {
     public String ajouterMembres(@PathVariable UUID id, @RequestParam(required = false) List<UUID> agents,
                                  @RequestParam(defaultValue = "false") boolean equipes,
                                  @RequestParam(required = false) String categorie,
+                                 @RequestParam(required = false) UUID zone,
                                  Authentication auth, RedirectAttributes ra) {
         try {
-            CampagneService.Ajout r = service.ajouter(id, agents, equipes, categorie, auth.getName());
+            CampagneService.Ajout r = service.ajouter(id, agents, equipes, categorie, zone, auth.getName());
             ra.addFlashAttribute("success", r.ajoutes() + " personne(s) ajoutée(s) à l'équipe."
                     + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté : "
                     + String.join(", ", r.superviseursIgnores()) + "."));

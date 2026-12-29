@@ -271,13 +271,20 @@ class CampagneTest {
         Agent horsEquipe = agent(AgentRole.AGENT, null);
         Campagne c = service.creer(new CampagneService.Formulaire("Zones " + u, null, LocalDate.now(), LocalDate.now().plusDays(30),
                 BigDecimal.ZERO, List.of(z1.getId(), z2.getId())), "test");
+        // Toutes les zones sont proposées (non affectés à une campagne).
         assertThat(service.candidats(c)).extracting(Agent::getId)
-                .contains(sup.getId(), chef.getId(), terrain.getId()).doesNotContain(ailleurs.getId(), horsEquipe.getId());
+                .contains(sup.getId(), chef.getId(), terrain.getId(), ailleurs.getId(), horsEquipe.getId());
+        assertThat(service.candidatsTous(c)).filteredOn(k -> k.agent().getId().equals(horsEquipe.getId()))
+                .singleElement().satisfies(k -> assertThat(k.etat()).isEqualTo("NON_AFFECTE"));
+        // Équipe d'un superviseur déjà dans les zones de la campagne : son membre d'une autre zone reste.
         service.ajouterMembres(c.getId(), List.of(sup.getId()), true, "test");
         assertThat(membres.findByCampagne_Id(c.getId())).extracting(m -> m.getAgent().getId())
                 .contains(sup.getId(), chef.getId(), terrain.getId()).doesNotContain(ailleurs.getId());
+        // Ajouté seul depuis une autre zone : la zone d'arrivée est demandée (deux zones), puis appliquée.
         assertThatThrownBy(() -> service.ajouterMembres(c.getId(), List.of(ailleurs.getId()), false, "test"))
-                .hasMessageContaining("affectés aux zones");
+                .hasMessageContaining("Choisissez la zone");
+        service.ajouter(c.getId(), List.of(ailleurs.getId()), false, null, z1.getId(), "test");
+        assertThat(agentRepository.findById(ailleurs.getId()).orElseThrow().getZone().getId()).isEqualTo(z1.getId());
 
         // Toute l'équipe dans la zone 1 : le superviseur garde sa zone hors campagne, le territoire repart sur toute la zone.
         assertThat(service.affecterZoneEquipe(c.getId(), sup.getId(), z1.getId())).isEqualTo(3);

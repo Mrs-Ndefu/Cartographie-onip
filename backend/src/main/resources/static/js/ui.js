@@ -266,3 +266,22 @@ window.choixLibre = (function () {
     if (e.key === 'Escape') closePopover();
   });
 })();
+
+// Ajout à l'équipe d'une campagne : filtre par disponibilité (règle des dates) et par texte.
+(function () {
+  document.querySelectorAll('form.camp-ajout').forEach(function (form) {
+    form.addEventListener('filtrer', function () {
+      var etat = form.querySelector('.camp-dispo').value;
+      var q = form.querySelector('.camp-filter').value.toLowerCase();
+      var vus = 0;
+      form.querySelectorAll('.camp-check[data-etat]').forEach(function (l) {
+        var e = l.getAttribute('data-etat');
+        var ok = (etat === 'TOUS' || e === etat || (etat === 'DISPO' && e !== 'PRIS'))
+          && l.textContent.toLowerCase().indexOf(q) >= 0;
+        l.classList.toggle('is-cache', !ok);
+        if (ok) vus++;
+      });
+      form.querySelector('.camp-vide').hidden = vus > 0;
+    });
+  });
+})();

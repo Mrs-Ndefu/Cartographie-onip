@@ -185,8 +185,9 @@ public enum AgentRole {
         return this != SUPER_SUPERVISEUR;
     }
 
+    /** Budget prévisionnel et coût par ménage des campagnes : administrateurs et super admins seulement. */
     public boolean canViewBudget() {
-        return this != SUPER_SUPERVISEUR;
+        return isAdminTier();
     }
 
     // Congés et permissions : en plus des profils ci-dessus, la Direction générale (lecture).

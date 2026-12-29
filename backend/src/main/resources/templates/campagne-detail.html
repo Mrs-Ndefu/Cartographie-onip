@@ -128,13 +128,13 @@
           <small th:if="${c.menagesEstimes != null and c.menagesEstimes > 0}"
                  th:text="${#numbers.formatDecimal(r.foyers() * 100.0 / c.menagesEstimes, 1, 1, 'COMMA')} + ' % de l\'estimation ONIP'">-</small>
         </div>
-        <div class="prev-item" th:if="${cout != null}">
+        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget()}">
           <span class="prev-label">Budget prévisionnel</span>
           <strong th:text="${c.budget != null} ? ${#numbers.formatDecimal(c.budget, 1, 'WHITESPACE', 0, 'POINT')} + ' FC' : '—'">—</strong>
           <small th:text="'Présences payées à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'
                           + (${cout.pourcentBudget(c.budget) != null} ? ' (' + ${cout.pourcentBudget(c.budget)} + ' %)' : '')">coût</small>
         </div>
-        <div class="prev-item" th:if="${cout != null and c.budget != null and c.menagesEstimes != null and c.menagesEstimes > 0}">
+        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget() and c.budget != null and c.menagesEstimes != null and c.menagesEstimes > 0}">
           <span class="prev-label">Coût prévu par ménage</span>
           <strong th:text="${#numbers.formatDecimal(c.budget.doubleValue() / c.menagesEstimes, 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">0</strong>
           <small th:if="${r.foyers() > 0}" th:text="'Réel à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf().doubleValue() / r.foyers(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">réel</small>
@@ -317,21 +317,42 @@
 
     <section class="acc-card mt-3" th:if="${candidats != null}">
       <h2>Ajouter à l'équipe</h2>
-      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs déjà affectés aux zones de la campagne et qui ne sont pas encore pris par une autre campagne à la date de début de celle-ci (une campagne qui finit avant peut les céder). Pour en ajouter un autre, changez d'abord sa zone dans le Registre des agents.</p>
-      <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible dans les zones de la campagne.</p>
-      <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post">
-        <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…" onkeydown="if(event.key==='Enter'){event.preventDefault();}"
-               oninput="var q=this.value.toLowerCase();this.form.querySelectorAll('.camp-check').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)<0?'none':''});">
+      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs, de toutes les zones. Règle des dates : une personne
+        encore prise par une autre campagne à la date de début de celle-ci (<span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')}">01/01</span>)
+        ne peut pas être ajoutée ; elle devient libre si sa campagne actuelle finit avant.
+        <th:block th:unless="${c.zones.isEmpty()}">Une personne venant d'une autre zone passe dans la zone de la campagne.</th:block></p>
+      <p th:if="${candidats.isEmpty()}" class="text-muted">Personne à proposer.</p>
+      <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post" class="camp-ajout">
+        <div class="camp-ajout-filtres">
+          <select class="form-select form-select-sm camp-dispo" aria-label="Disponibilité"
+                  onchange="this.form.dispatchEvent(new Event('filtrer'))">
+            <option value="DISPO" selected>Disponibles (non affectés et libres à la date de début)</option>
+            <option value="NON_AFFECTE">Non affectés à une campagne</option>
+            <option value="LIBRE">Libres à la date de début (campagne actuelle finie avant)</option>
+            <option value="PRIS">Encore pris par une autre campagne</option>
+            <option value="TOUS">Tous</option>
+          </select>
+          <input type="search" class="form-control form-control-sm camp-filter" placeholder="Filtrer par nom, matricule, rôle, zone ou équipe…"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();}" oninput="this.form.dispatchEvent(new Event('filtrer'))">
+        </div>
         <div class="camp-zone-list camp-candidates">
-          <label th:each="a : ${candidats}" class="camp-check">
-            <input type="checkbox" name="agents" th:value="${a.id}">
-            <span><strong th:text="${a.fullName}">Nom</strong>
-              <span class="agent-role-badge" th:text="${a.role.label()}">Agent</span>
-              <small th:text="(${a.matricule} ?: '') + (${a.zone != null} ? ' · Zone ' + ${a.zone.code} : ' · sans zone') + (${a.superviseur != null} ? ' · ' + ${a.superviseur.fullName} : '')">détails</small></span>
+          <label th:each="k : ${candidats}" class="camp-check" th:classappend="${k.selectionnable()} ? '' : 'is-pris is-cache'"
+                 th:attr="data-etat=${k.etat()}">
+            <input type="checkbox" name="agents" th:value="${k.agent().id}" th:disabled="${!k.selectionnable()}">
+            <span><strong th:text="${k.agent().fullName}">Nom</strong>
+              <span class="agent-role-badge" th:text="${k.agent().role.label()}">Agent</span>
+              <small th:text="(${k.agent().matricule} ?: '') + ' · ' + ${k.zone()} + (${k.equipe() != ''} ? ' · équipe ' + ${k.equipe()} : '')">détails</small>
+              <small class="d-block camp-etat" th:classappend="'e-' + ${#strings.toLowerCase(k.etat())}" th:text="${k.detail()}">état</small></span>
           </label>
         </div>
+        <p class="text-muted small camp-vide" hidden>Personne ne correspond au filtre.</p>
         <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true" checked>
-          <span>Ajouter aussi leurs équipes (membres affectés aux zones de la campagne) : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur</span></label>
+          <span>Ajouter aussi leurs équipes : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur.
+            L'équipe d'une personne venant d'une autre zone la suit entière.</span></label>
+        <label class="camp-categorie mt-2" th:if="${c.zones.size() > 1}">Zone d'arrivée des personnes venant d'une autre zone
+          <select name="zone" class="form-select form-select-sm">
+            <option th:each="z : ${c.zones}" th:value="${z.id}" th:text="${z.code} + ' · ' + ${z.name}">zone</option>
+          </select></label>
         <label class="camp-categorie mt-2" th:unless="${categoriesGrille.isEmpty()}">Catégorie (grille de rémunération)
           <select name="categorie" class="form-select form-select-sm" required>
             <option value="" selected disabled>Choisir la catégorie…</option>

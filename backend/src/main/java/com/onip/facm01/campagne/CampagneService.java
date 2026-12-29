@@ -386,22 +386,63 @@ public class CampagneService {
      * pris par une autre campagne ouverte qui ne finit pas avant le début de celle-ci.
      */
     @Transactional(readOnly = true)
-    public List<Agent> candidats(Campagne c) {
+    /**
+     * Personne proposée pour l'équipe, quelle que soit sa zone. État : NON_AFFECTE (dans aucune
+     * campagne ouverte), LIBRE (sa campagne actuelle finit avant le début de celle-ci) ou PRIS
+     * (encore occupée à cette date : montrée, pas sélectionnable).
+     */
+    public record Candidat(Agent agent, String etat, String detail, String zone, String equipe) {
+        public boolean selectionnable() {
+            return !"PRIS".equals(etat);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Candidat> candidatsTous(Campagne c) {
         Set<UUID> deja = new HashSet<>();
         membres.findByCampagne_Id(c.getId()).forEach(m -> deja.add(m.getAgent().getId()));
         List<Agent> tous = agentRepository.findAll().stream()
                 .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
                 .toList();
-        Set<UUID> occupes = new HashSet<>();
+        Map<UUID, List<CampagneMembre>> ailleurs = new HashMap<>();
         membres.findOuvertesForAgents(tous.stream().map(Agent::getId).toList()).stream()
-                .filter(m -> chevauche(m.getCampagne(), c))
-                .forEach(m -> occupes.add(m.getAgent().getId()));
-        Set<UUID> zones = zoneIds(c);
-        // Seuls les comptes déjà affectés à une zone de la campagne, par rôle puis par nom.
-        return tous.stream().filter(a -> !occupes.contains(a.getId()) && dansLesZones(a, zones))
-                .sorted(Comparator.comparing((Agent a) -> a.getRole().ordinal())
-                        .thenComparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+                .filter(m -> !m.getCampagne().getId().equals(c.getId()))
+                .forEach(m -> ailleurs.computeIfAbsent(m.getAgent().getId(), k -> new ArrayList<>()).add(m));
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        List<Candidat> out = new ArrayList<>();
+        for (Agent a : tous) {
+            List<CampagneMembre> siennes = ailleurs.getOrDefault(a.getId(), List.of());
+            CampagneMembre pris = siennes.stream().filter(m -> chevauche(m.getCampagne(), c)).findFirst().orElse(null);
+            String etat, detail;
+            if (siennes.isEmpty()) {
+                etat = "NON_AFFECTE";
+                detail = "Non affecté à une campagne";
+            } else if (pris != null) {
+                etat = "PRIS";
+                detail = encorePris(pris);
+            } else {
+                Campagne actuelle = siennes.get(0).getCampagne();
+                etat = "LIBRE";
+                detail = "Libre à la date de début : « " + actuelle.getNom() + " » finit le " + actuelle.getDateFin().format(f);
+            }
+            List<Zone> zs = a.getRole() == AgentRole.AGENT || a.getSupervisedZones().isEmpty()
+                    ? (a.getZone() == null ? List.of() : List.of(a.getZone())) : a.getSupervisedZones();
+            String zone = zs.isEmpty() ? "Sans zone" : "Zone " + String.join(", ", zs.stream()
+                    .map(z -> z.getCode() == null ? z.getName() : z.getCode()).toList());
+            Agent sup = superviseurDe(a);
+            out.add(new Candidat(a, etat, detail, zone, sup == null ? "" : sup.getFullName()));
+        }
+        out.sort(Comparator.comparing(Candidat::zone)
+                .thenComparing(Candidat::equipe, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(x -> x.agent().getRole().ordinal())
+                .thenComparing(x -> x.agent().getFullName(), String.CASE_INSENSITIVE_ORDER));
+        return out;
+    }
+
+    /** Personnes sélectionnables pour l'équipe : non affectées, ou libres à la date de début. */
+    @Transactional(readOnly = true)
+    public List<Agent> candidats(Campagne c) {
+        return candidatsTous(c).stream().filter(Candidat::selectionnable).map(Candidat::agent).toList();
     }
 
     /**
@@ -475,6 +516,17 @@ public class CampagneService {
     /** Avec la catégorie (ligne de la grille) donnée à toutes les personnes ajoutées. */
     @Transactional(noRollbackFor = IllegalArgumentException.class)
     public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String categorie, String par) {
+        return ajouter(id, agentIds, equipes, categorie, null, par);
+    }
+
+    /**
+     * Les personnes venant d'une autre zone (ou sans zone) passent dans une zone de la campagne :
+     * la seule, ou celle choisie (zoneId) quand la campagne en a plusieurs. L'équipe d'une personne
+     * venant d'ailleurs la suit ; celle d'une personne déjà dans les zones de la campagne ne part que
+     * pour ses membres déjà dans ces zones.
+     */
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
+    public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String categorie, UUID zoneId, String par) {
         Campagne c = get(id);
         String cat = categorieDeLaGrille(id, categorie);
         if (!c.isOuverte()) {
@@ -483,35 +535,55 @@ public class CampagneService {
         if (agentIds == null || agentIds.isEmpty()) {
             throw new IllegalArgumentException("Choisissez au moins une personne à ajouter.");
         }
+        Set<UUID> zones = zoneIds(c);
         Set<Agent> choisis = new LinkedHashSet<>(agentRepository.findAllById(agentIds));
         Set<UUID> superieurs = new HashSet<>();
+        Set<UUID> restent = new HashSet<>();
         if (equipes) {
             for (Agent a : List.copyOf(choisis)) {
+                // Venu d'une autre zone : toute son équipe le suit.
+                boolean suit = !dansLesZones(a, zones);
+                List<Agent> equipe = new ArrayList<>();
                 Agent sup = a.getRole() == AgentRole.CHEF_EQUIPE ? a.getSuperviseur() : null;
                 if (sup != null && sup.getRole() == AgentRole.SUPERVISEUR && !choisis.contains(sup)) {
-                    choisis.add(sup);
+                    equipe.add(sup);
                     superieurs.add(sup.getId());
                 }
                 for (Agent sub : agentRepository.findBySuperviseur_Id(a.getId())) {
-                    choisis.add(sub);
+                    equipe.add(sub);
                     if (sub.getRole() == AgentRole.CHEF_EQUIPE) {
-                        choisis.addAll(agentRepository.findBySuperviseur_Id(sub.getId()));
+                        equipe.addAll(agentRepository.findBySuperviseur_Id(sub.getId()));
+                    }
+                }
+                for (Agent x : equipe) {
+                    if (!choisis.contains(x)) {
+                        choisis.add(x);
+                        if (!suit && !dansLesZones(x, zones)) {
+                            restent.add(x.getId());
+                        }
                     }
                 }
             }
         }
         Set<UUID> deja = new HashSet<>();
         membres.findByCampagne_Id(id).forEach(m -> deja.add(m.getAgent().getId()));
-        // L'équipe d'un superviseur ou d'un chef ne part que pour ses membres affectés aux zones de
-        // la campagne ; les autres restent sur leur zone.
-        Set<UUID> zones = zoneIds(c);
         List<Agent> aAjouter = choisis.stream()
                 .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId())
-                        && dansLesZones(a, zones))
+                        && !restent.contains(a.getId()))
                 .toList();
         if (aAjouter.isEmpty()) {
-            throw new IllegalArgumentException("Personne à ajouter : seuls les comptes affectés aux zones de la campagne"
-                    + " peuvent rejoindre son équipe.");
+            throw new IllegalArgumentException("Personne à ajouter : ces comptes sont déjà dans l'équipe ou inactifs.");
+        }
+        // Zone d'arrivée des personnes venant d'ailleurs.
+        Zone cible = null;
+        if (!zones.isEmpty() && aAjouter.stream().anyMatch(a -> !dansLesZones(a, zones))) {
+            if (zoneId != null) {
+                cible = zoneDeLaCampagne(c, zoneId);
+            } else if (c.getZones().size() == 1) {
+                cible = c.getZones().iterator().next();
+            } else {
+                throw new IllegalArgumentException("Choisissez la zone de la campagne où vont les personnes venant d'une autre zone.");
+            }
         }
         List<CampagneMembre> ailleurs = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
                 .filter(m -> chevauche(m.getCampagne(), c))
@@ -530,7 +602,12 @@ public class CampagneService {
                     + " : affectation possible quand la campagne actuelle finit avant cette date.");
         }
         List<Agent> retenus = aAjouter.stream().filter(a -> !ignoresIds.contains(a.getId())).toList();
+        Zone z = cible;
         retenus.forEach(a -> {
+            if (z != null && !dansLesZones(a, zones)) {
+                appliquerZone(c, a, z);
+                agentRepository.save(a);
+            }
             CampagneMembre m = new CampagneMembre(c, a, par);
             m.setCategorie(cat);
             membres.save(m);
