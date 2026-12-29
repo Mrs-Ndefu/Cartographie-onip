@@ -105,7 +105,7 @@
     </section>
 
     <section class="acc-card mt-3 prev-card" id="previsions"
-             th:if="${c.menagesEstimes != null or c.estimationExterne != null or cout != null}">
+             th:if="${c.menagesEstimes != null or cout != null}">
       <div class="camp-head">
         <h2 class="mb-0">Prévisions et estimations</h2>
         <a th:if="${cout != null}" class="btn btn-sm btn-outline-primary" th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>
@@ -114,13 +114,6 @@
         <div class="prev-item">
           <span class="prev-label">Ménages estimés (ONIP)</span>
           <strong th:text="${c.menagesEstimes != null} ? ${#numbers.formatInteger(c.menagesEstimes, 1, 'WHITESPACE')} : '—'">—</strong>
-        </div>
-        <div class="prev-item">
-          <span class="prev-label" th:text="'Estimation ' + (${c.sourceEstimation} ?: 'externe')">Estimation INS</span>
-          <strong th:text="${c.estimationExterne != null} ? ${#numbers.formatInteger(c.estimationExterne, 1, 'WHITESPACE')} : '—'">—</strong>
-          <small th:if="${c.menagesEstimes != null and c.estimationExterne != null and c.estimationExterne > 0}"
-                 th:with="d=${c.menagesEstimes - c.estimationExterne}"
-                 th:text="'ONIP ' + (${d >= 0} ? '+' : '') + ${#numbers.formatInteger(d, 1, 'WHITESPACE')} + ' (' + (${d >= 0} ? '+' : '') + ${#numbers.formatDecimal(d * 100.0 / c.estimationExterne, 1, 1, 'COMMA')} + ' %)'">écart</small>
         </div>
         <div class="prev-item">
           <span class="prev-label">Ménages enregistrés</span>

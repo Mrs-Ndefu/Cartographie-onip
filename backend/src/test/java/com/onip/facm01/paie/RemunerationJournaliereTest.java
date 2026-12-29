@@ -339,7 +339,7 @@ class RemunerationJournaliereTest {
         assertThat(csv).contains("Catégorie;Transport;Prime;Extra;Par jour").contains("5000;10000;2000;17000;CDF;\"PRESENT\";17000;1;17000");
         String detail = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(detail).contains("Prévisions et estimations").contains("Estimation INS 2026").contains("1 500");
+        assertThat(detail).contains("Prévisions et estimations").doesNotContain("Estimation INS");
         // Budget prévisionnel et coût par ménage : administrateurs seulement.
         assertThat(detail).doesNotContain("Budget prévisionnel").doesNotContain("Coût prévu par ménage");
         String vueAdmin = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(admin)))

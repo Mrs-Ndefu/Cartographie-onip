@@ -51,14 +51,6 @@
           <label>Nombre estimatif de ménages
             <input type="number" name="menagesEstimes" class="form-control" min="0" step="1" th:value="${campagne?.menagesEstimes}"></label>
         </div>
-        <div class="camp-form-row">
-          <label>Estimation d'une autre structure (ménages)
-            <input type="number" name="estimationExterne" class="form-control" min="0" step="1" th:value="${campagne?.estimationExterne}"></label>
-          <label>Source de cette estimation
-            <input type="text" name="sourceEstimation" class="form-control" maxlength="120" list="sources-estimation"
-                   th:value="${campagne?.sourceEstimation}" placeholder="ex. INS 2026">
-            <datalist id="sources-estimation"><option value="INS"></datalist></label>
-        </div>
       </fieldset>
       <fieldset>
         <legend>Objectifs</legend>
