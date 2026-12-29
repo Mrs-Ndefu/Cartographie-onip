@@ -35,7 +35,8 @@
     <section class="acc-card">
       <div class="camp-head">
         <p class="acc-card-sub mb-0">Un état par mois pour tout le personnel : salaire de base des agents de l'ONIP, puis chaque contrat
-          selon son mode (jours de présence, foyers enregistrés ou forfait mensuel). Les RH le préparent, la DGA Finances le valide.</p>
+          selon son mode (jours de présence, foyers enregistrés ou forfait mensuel). Le DGA Tech le prépare et le soumet avec un commentaire, la DGA Finances et RH le valide ou le rejette ;
+          la Direction générale le consulte une fois validé.</p>
         <form th:if="${peutPreparer}" th:action="@{/dashboard/paie}" method="post" class="pers-inline">
           <label class="pers-check">Mois <input type="month" name="mois" class="form-control form-control-sm" th:value="${moisPropose}" th:max="${moisMax}" required></label>
           <button class="btn btn-sm btn-primary">Calculer l'état du mois</button>

@@ -599,51 +599,82 @@ public class PaieService {
         return l;
     }
 
+    private static final List<com.onip.facm01.agent.AgentRole> DGA_FINANCES =
+            List.of(com.onip.facm01.agent.AgentRole.DGA_FINANCES, com.onip.facm01.agent.AgentRole.GESTIONNAIRE_RH);
+    private static final List<com.onip.facm01.agent.AgentRole> DGA_TECH = List.of(com.onip.facm01.agent.AgentRole.DGA_TECH);
+    private static final List<com.onip.facm01.agent.AgentRole> DG = List.of(com.onip.facm01.agent.AgentRole.DIRECTION_GENERALE);
+
+    private static String commentaire(String c, boolean obligatoire, String manque) {
+        String t = c == null ? "" : c.trim();
+        if (t.isEmpty()) {
+            if (obligatoire) {
+                throw new IllegalArgumentException(manque);
+            }
+            return null;
+        }
+        if (t.length() > 500) {
+            throw new IllegalArgumentException("Commentaire trop long (500 caractères au plus).");
+        }
+        return t;
+    }
+
+    private String nom(String username) {
+        return comptes.findByUsername(username).map(com.onip.facm01.agent.Agent::getFullName).orElse(username);
+    }
+
+    private String resume(UUID id) {
+        List<LignePaie> ls = lignes.findByEtat_Id(id);
+        return ls.size() + " ligne(s), net à payer " + totaux(ls).stream().map(Total::netLisible).collect(Collectors.joining(" + "));
+    }
+
+    /** Le DGA Tech soumet l'état à la DGA Finances et RH, toujours avec un commentaire. */
     @Transactional
-    public EtatPaie soumettre(UUID id, String par) {
+    public EtatPaie soumettre(UUID id, String commentaire, String par) {
         EtatPaie e = get(id);
         exigerBrouillon(e);
         if (lignes.findByEtat_Id(id).isEmpty()) {
             throw new IllegalArgumentException("L'état ne contient aucune ligne.");
         }
-        e.soumettre(par);
-        noter(id, par, "Soumis à la validation de la DGA Finances");
-        // La DGA Finances (qui valide) et la Direction générale (pour information) sont prévenues.
-        List<LignePaie> ls = lignes.findByEtat_Id(id);
-        String net = totaux(ls).stream().map(Total::netLisible).collect(Collectors.joining(" + "));
-        String auteur = comptes.findByUsername(par).map(com.onip.facm01.agent.Agent::getFullName).orElse(par);
-        String detail = ls.size() + " ligne(s), net à payer " + net + ". Soumis par " + auteur + ".";
+        String c = commentaire(commentaire, true, "Ajoutez un commentaire pour la DGA Finances avant de soumettre.");
+        e.soumettre(par, c);
+        noter(id, par, "Soumis à la validation de la DGA Finances : " + c);
         String lien = "/dashboard/paie/" + id;
-        notifications.notifierRoles(List.of(com.onip.facm01.agent.AgentRole.DGA_FINANCES),
-                "État de paie de " + e.getLibelle() + " à valider", detail, lien);
-        notifications.notifierRoles(List.of(com.onip.facm01.agent.AgentRole.DIRECTION_GENERALE),
-                "État de paie de " + e.getLibelle() + " soumis à la DGA Finances", detail, lien);
+        notifications.notifierRoles(DGA_FINANCES, "État de paie de " + e.getLibelle() + " à valider",
+                resume(id) + ". Soumis par " + nom(par) + " : « " + c + " ».", lien);
+        notifications.notifierRoles(DGA_TECH, "État de paie de " + e.getLibelle() + " soumis à la DGA Finances",
+                "Soumis par " + nom(par) + ". En attente de validation.", lien);
         return e;
     }
 
+    /** La DGA Finances valide : la Direction générale le voit alors, en lecture seule. */
     @Transactional
-    public EtatPaie valider(UUID id, String par) {
+    public EtatPaie valider(UUID id, String commentaire, String par) {
         EtatPaie e = get(id);
         if (e.getStatut() != StatutPaie.SOUMIS) {
             throw new IllegalArgumentException("Seul un état soumis peut être validé.");
         }
-        e.valider(par);
-        noter(id, par, "Validé par la DGA Finances");
+        String c = commentaire(commentaire, false, null);
+        e.valider(par, c);
+        noter(id, par, "Validé par la DGA Finances" + (c != null ? " : " + c : ""));
+        String lien = "/dashboard/paie/" + id;
+        String detail = resume(id) + ". Validé par " + nom(par) + (c != null ? " : « " + c + " »" : "") + ".";
+        notifications.notifierRoles(DGA_TECH, "État de paie de " + e.getLibelle() + " validé", detail, lien);
+        notifications.notifierRoles(DG, "État de paie de " + e.getLibelle() + " validé par la DGA Finances", detail, lien);
         return e;
     }
 
+    /** La DGA Finances rejette avec un motif : l'état revient en brouillon chez le DGA Tech. */
     @Transactional
     public EtatPaie rejeter(UUID id, String motif, String par) {
         EtatPaie e = get(id);
         if (e.getStatut() != StatutPaie.SOUMIS) {
             throw new IllegalArgumentException("Seul un état soumis peut être rejeté.");
         }
-        if (motif == null || motif.isBlank()) {
-            throw new IllegalArgumentException("Indiquez le motif du rejet.");
-        }
-        String m = motif.trim().length() > 500 ? motif.trim().substring(0, 500) : motif.trim();
+        String m = commentaire(motif, true, "Indiquez le motif du rejet.");
         e.rejeter(m);
         noter(id, par, "Rejeté par la DGA Finances : " + m);
+        notifications.notifierRoles(DGA_TECH, "État de paie de " + e.getLibelle() + " rejeté",
+                "Rejeté par " + nom(par) + " : « " + m + " ». Corrigez-le puis soumettez-le à nouveau.", "/dashboard/paie/" + id);
         return e;
     }
 
@@ -655,6 +686,10 @@ public class PaieService {
         }
         e.payer(par);
         noter(id, par, "Marqué payé");
+        String lien = "/dashboard/paie/" + id;
+        String detail = resume(id) + ". Marqué payé par " + nom(par) + ".";
+        notifications.notifierRoles(List.of(com.onip.facm01.agent.AgentRole.DGA_TECH, com.onip.facm01.agent.AgentRole.DIRECTION_GENERALE),
+                "État de paie de " + e.getLibelle() + " payé", detail, lien);
         return e;
     }
 

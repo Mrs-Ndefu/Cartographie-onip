@@ -54,6 +54,14 @@ public class EtatPaie {
     @Column(name = "paye_par", length = 160)
     private String payePar;
 
+    /** Commentaire obligatoire du DGA Tech à la soumission. */
+    @Column(name = "soumis_commentaire", length = 500)
+    private String soumisCommentaire;
+
+    /** Commentaire facultatif de la DGA Finances à la validation. */
+    @Column(name = "valide_commentaire", length = 500)
+    private String valideCommentaire;
+
     /** Dernier rejet de la DGA Finances (l'état est revenu en brouillon). */
     @Column(name = "rejet_motif", length = 500)
     private String rejetMotif;
@@ -91,10 +99,12 @@ public class EtatPaie {
     public void setCalculeAt(Instant calculeAt) { this.calculeAt = calculeAt; }
     public Instant getSoumisAt() { return soumisAt; }
     public String getSoumisPar() { return soumisPar; }
-    public void soumettre(String par) { this.soumisAt = Instant.now(); this.soumisPar = par; this.statut = StatutPaie.SOUMIS; }
+    public String getSoumisCommentaire() { return soumisCommentaire; }
+    public String getValideCommentaire() { return valideCommentaire; }
+    public void soumettre(String par, String commentaire) { this.soumisAt = Instant.now(); this.soumisPar = par; this.soumisCommentaire = commentaire; this.statut = StatutPaie.SOUMIS; }
     public Instant getValideAt() { return valideAt; }
     public String getValidePar() { return validePar; }
-    public void valider(String par) { this.valideAt = Instant.now(); this.validePar = par; this.statut = StatutPaie.VALIDE; this.rejetMotif = null; }
+    public void valider(String par, String commentaire) { this.valideAt = Instant.now(); this.validePar = par; this.valideCommentaire = commentaire; this.statut = StatutPaie.VALIDE; this.rejetMotif = null; }
     public Instant getPayeAt() { return payeAt; }
     public String getPayePar() { return payePar; }
     public void payer(String par) { this.payeAt = Instant.now(); this.payePar = par; this.statut = StatutPaie.PAYE; }

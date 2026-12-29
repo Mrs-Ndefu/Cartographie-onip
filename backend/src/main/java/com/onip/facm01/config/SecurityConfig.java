@@ -114,14 +114,14 @@ public class SecurityConfig {
                 //   agents" (crée/gère les AGENT qui lui sont affectés) et son profil.
                 // - DIRECTION_GENERALE : la page de statistiques, et les fiches des foyers (et leurs
                 //   photos) en lecture, ouvertes depuis la liste des foyers de cette page ; congés, paie
-                //   et rapports en lecture ; pas de dossiers du personnel, contrats ni affectations.
-                // - GESTIONNAIRE_RH : dossiers du personnel, contrats, congés, préparation de la paie ;
+                //   (états validés seulement) et rapports en lecture ; pas de dossiers du personnel, contrats ni affectations.
+                // - GESTIONNAIRE_RH : dossiers du personnel, contrats, congés, validation de la paie ;
                 //   consulte l'accueil, les campagnes et les présences.
                 // - DGA_FINANCES (« DGA Finances et RH », GESTIONNAIRE_RH étant l'ancien nom) : personnel,
-                //   contrats, congés, paie (préparation, validation, retenues) ; comme la Direction
+                //   contrats, congés, paie (validation, rejet, retenues) ; comme la Direction
                 //   générale, la page de statistiques (fiches des foyers en lecture).
                 // - DGA_TECH : toutes les campagnes (création, équipe), zones et foyers, montants de la
-                //   grille, prime spéciale des présences ; consulte la paie et les statistiques.
+                //   grille, prime spéciale des présences ; prépare et soumet la paie ; consulte les statistiques.
                 // - ADMIN et SUPER_ADMIN (sauf le principal) : lecture seule hors gestion des comptes,
                 //   imposée par LectureSeuleFilter (les règles ci-dessous les gardent pour le principal).
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
@@ -135,14 +135,14 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES", "GESTIONNAIRE_RH", "DGA_TECH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/households/*", "/dashboard/households/*/photo/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DIRECTION_GENERALE", "DGA_FINANCES", "GESTIONNAIRE_RH", "DGA_TECH")
-                        // Paie : validation, rejet et paiement par la DGA Finances seule ; préparation par
-                        // les RH et les administrateurs ; consultation en plus par la Direction générale.
+                        // Paie : validation, rejet et paiement par la DGA Finances seule ; préparation et
+                        // soumission par le DGA Tech (et le principal) ; lecture par la Direction générale.
                         .requestMatchers(HttpMethod.POST, "/dashboard/paie/*/valider", "/dashboard/paie/*/rejeter", "/dashboard/paie/*/payer")
                         .hasAnyRole("DGA_FINANCES", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/paie/retenues", "/dashboard/paie/retenues/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_FINANCES", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/paie", "/dashboard/paie/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/paie", "/dashboard/paie/**", "/dashboard/rapports", "/dashboard/rapports/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE", "DGA_TECH")
                         // Congés et permissions : comme les dossiers du personnel.

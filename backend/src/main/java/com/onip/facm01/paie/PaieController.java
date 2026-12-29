@@ -30,8 +30,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-// Paie (SIRH) : préparée par les RH et les administrateurs, validée, rejetée ou marquée payée par la
-// DGA Finances seule ; la Direction générale consulte. Les droits sont aussi fixés dans SecurityConfig.
+// Paie (SIRH) : préparée et soumise (avec commentaire) par le DGA Tech, validée, rejetée ou marquée payée
+// par la DGA Finances et RH seule ; la Direction générale consulte en lecture seule les états validés.
+// Les droits sont aussi fixés dans SecurityConfig.
 @Controller
 public class PaieController {
 
@@ -75,10 +76,24 @@ public class PaieController {
         }
     }
 
+    /** La Direction générale ne voit un état qu'une fois validé par la DGA Finances. */
+    static boolean visible(Agent agent, EtatPaie e) {
+        return agent.getRole() != AgentRole.DIRECTION_GENERALE
+                || e.getStatut() == StatutPaie.VALIDE || e.getStatut() == StatutPaie.PAYE;
+    }
+
+    private EtatPaie etatVisible(UUID id, Agent agent) {
+        EtatPaie e = etat(id);
+        if (!visible(agent, e)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return e;
+    }
+
     @GetMapping("/dashboard/paie")
     public String liste(Authentication auth, Model model) {
-        viewer(auth, model);
-        model.addAttribute("etats", service.etats());
+        Agent agent = viewer(auth, model);
+        model.addAttribute("etats", service.etats().stream().filter(e -> visible(agent, e)).toList());
         model.addAttribute("totaux", service.totauxParEtat());
         model.addAttribute("moisPropose", YearMonth.from(PersonnelService.today()).toString());
         model.addAttribute("moisMax", YearMonth.from(PersonnelService.today()).toString());
@@ -106,8 +121,7 @@ public class PaieController {
 
     @GetMapping("/dashboard/paie/{id}")
     public String detail(@PathVariable UUID id, @RequestParam(required = false) String q, Authentication auth, Model model) {
-        viewer(auth, model);
-        EtatPaie e = etat(id);
+        EtatPaie e = etatVisible(id, viewer(auth, model));
         List<LignePaie> lignes = service.lignes(id);
         String filtre = q == null ? "" : q.trim().toLowerCase();
         List<LignePaie> affichees = filtre.isEmpty() ? lignes : lignes.stream()
@@ -175,11 +189,12 @@ public class PaieController {
     }
 
     @PostMapping("/dashboard/paie/{id}/soumettre")
-    public String soumettre(@PathVariable UUID id, Authentication auth, RedirectAttributes ra) {
+    public String soumettre(@PathVariable UUID id, @RequestParam(required = false) String commentaire,
+                            Authentication auth, RedirectAttributes ra) {
         exigerPreparation(auth);
         etat(id);
         try {
-            service.soumettre(id, auth.getName());
+            service.soumettre(id, commentaire, auth.getName());
             ra.addFlashAttribute("success", "État soumis à la DGA Finances. Il ne peut plus être modifié, sauf s'il est rejeté.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -210,12 +225,13 @@ public class PaieController {
     }
 
     @PostMapping("/dashboard/paie/{id}/valider")
-    public String valider(@PathVariable UUID id, Authentication auth, RedirectAttributes ra) {
+    public String valider(@PathVariable UUID id, @RequestParam(required = false) String commentaire,
+                          Authentication auth, RedirectAttributes ra) {
         exigerDga(auth);
         etat(id);
         try {
-            service.valider(id, auth.getName());
-            ra.addFlashAttribute("success", "État validé. Il peut être payé, puis marqué « payé ».");
+            service.valider(id, commentaire, auth.getName());
+            ra.addFlashAttribute("success", "État validé : le DGA Tech et la Direction générale sont prévenus. Il peut être payé, puis marqué « payé ».");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -228,7 +244,7 @@ public class PaieController {
         etat(id);
         try {
             service.rejeter(id, motif, auth.getName());
-            ra.addFlashAttribute("success", "État rejeté : il revient en brouillon chez les RH avec votre motif.");
+            ra.addFlashAttribute("success", "État rejeté : il revient en brouillon chez le DGA Tech, prévenu avec votre motif.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -252,8 +268,7 @@ public class PaieController {
 
     @GetMapping("/dashboard/paie/{id}/export.xlsx")
     public ResponseEntity<byte[]> export(@PathVariable UUID id, Authentication auth) {
-        viewer(auth, null);
-        EtatPaie e = etat(id);
+        EtatPaie e = etatVisible(id, viewer(auth, null));
         byte[] xlsx = PaieExport.xlsx(e, service.lignes(id));
         service.noter(id, auth.getName(), "Export Excel");
         return ResponseEntity.ok()
@@ -266,8 +281,7 @@ public class PaieController {
 
     @GetMapping("/dashboard/paie/{id}/bulletins")
     public String bulletins(@PathVariable UUID id, @RequestParam(required = false) UUID dossier, Authentication auth, Model model) {
-        viewer(auth, model);
-        EtatPaie e = etat(id);
+        EtatPaie e = etatVisible(id, viewer(auth, model));
         Map<UUID, List<LignePaie>> parPersonne = new LinkedHashMap<>();
         for (LignePaie l : service.lignes(id)) {
             if (dossier == null || dossier.equals(l.getDossier().getId())) {

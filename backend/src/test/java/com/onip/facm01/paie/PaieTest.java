@@ -273,39 +273,54 @@ class PaieTest {
         Dossier d = dossier(TypePersonnel.RECRUE_CAMPAGNE, compte(AgentRole.AGENT));
         contrat(d, c, m, m.plusMonths(1).minusDays(1), ModeRemuneration.FORFAIT, "150000");
 
-        Agent rh = compte(AgentRole.GESTIONNAIRE_RH);
+        Agent tech = compte(AgentRole.DGA_TECH);
         Agent dga = compte(AgentRole.DGA_FINANCES);
+        Agent rh = compte(AgentRole.GESTIONNAIRE_RH);
         Agent dg = compte(AgentRole.DIRECTION_GENERALE);
         Agent sup = compte(AgentRole.SUPERVISEUR);
 
-        // DGA Finances et RH (l'ancien rôle RH compris) préparent ; pas la Direction générale ni le DGA Tech.
-        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(dg)))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(compte(AgentRole.DGA_TECH))))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(rh)))
+        // Seul le DGA Tech prépare : ni la Direction générale, ni la DGA Finances (qui valide), ni l'ancien rôle RH.
+        for (Agent x : List.of(dg, dga, rh)) {
+            mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(x)))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(tech)))
                 .andExpect(status().is3xxRedirection());
         EtatPaie e = paie.etats().stream().filter(x -> x.getMois().equals(m)).findFirst().orElseThrow();
         String url = "/dashboard/paie/" + e.getId();
         LignePaie l = ligne(paie.lignes(e.getId()), d);
         assertThat(l.getMontantBase()).isEqualByComparingTo("150000");
 
-        String page = mvc.perform(get(url).with(as(rh))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page).contains("Soumettre à la DGA Finances").contains("150 000 CDF").doesNotContain("/valider");
+        String page = mvc.perform(get(url).with(as(tech))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("Soumettre à la DGA Finances").contains("name=\"commentaire\"").contains("150 000 CDF").doesNotContain("/valider");
 
-        mvc.perform(post(url + "/lignes/" + l.getId()).param("primes", "10 000").param("motif", "Heures sup.").with(csrf()).with(as(rh)))
+        mvc.perform(post(url + "/lignes/" + l.getId()).param("primes", "10 000").param("motif", "Heures sup.").with(csrf()).with(as(tech)))
                 .andExpect(status().is3xxRedirection());
         assertThat(ligne(paie.lignes(e.getId()), d).getNet()).isEqualByComparingTo("160000");
 
-        mvc.perform(post(url + "/soumettre").with(csrf()).with(as(rh))).andExpect(status().is3xxRedirection());
-        assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.SOUMIS);
+        // La Direction générale ne voit pas un brouillon (ni dans la liste, ni par son lien).
+        mvc.perform(get(url).with(as(dg))).andExpect(status().isNotFound());
+        mvc.perform(get(url + "/export.xlsx").with(as(dg))).andExpect(status().isNotFound());
+        assertThat(mvc.perform(get("/dashboard/paie").with(as(dg))).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain(url);
 
-        // Notification à la DGA Finances (à valider) et à la Direction générale (pour information), pas aux RH.
+        // Soumission toujours avec un commentaire.
+        mvc.perform(post(url + "/soumettre").with(csrf()).with(as(tech))).andExpect(status().is3xxRedirection());
+        assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.BROUILLON);
+        mvc.perform(post(url + "/soumettre").param("commentaire", "Mois complet, primes vérifiées").with(csrf()).with(as(tech)))
+                .andExpect(status().is3xxRedirection());
+        assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.SOUMIS);
+        assertThat(paie.get(e.getId()).getSoumisCommentaire()).isEqualTo("Mois complet, primes vérifiées");
+
+        // Notification à la DGA Finances (à valider, avec le commentaire) ; rien encore pour la Direction générale.
         var pourDga = notifications.nonLues(dga.getId());
         assertThat(pourDga).anyMatch(n -> n.getTitre().endsWith("à valider") && n.getLien().equals(url)
-                && n.getMessage().contains("160 000 CDF") && n.getMessage().contains(rh.getFullName()));
-        assertThat(notifications.nonLues(dg.getId())).anyMatch(n -> n.getTitre().contains("soumis à la DGA Finances"));
-        assertThat(notifications.nombreNonLues(rh.getId())).isZero();
+                && n.getMessage().contains("160 000 CDF") && n.getMessage().contains(tech.getFullName())
+                && n.getMessage().contains("primes vérifiées"));
+        assertThat(notifications.nonLues(rh.getId())).anyMatch(n -> n.getTitre().endsWith("à valider"));
+        assertThat(notifications.nonLues(tech.getId())).anyMatch(n -> n.getTitre().contains("soumis à la DGA Finances"));
+        assertThat(notifications.nonLues(dg.getId())).noneMatch(n -> url.equals(n.getLien()));
+        mvc.perform(get(url).with(as(dg))).andExpect(status().isNotFound());
         String cloche = mvc.perform(get("/dashboard/accueil").with(as(dga))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(cloche).contains("pending-notif-bell").contains(pourDga.get(0).getTitre());
@@ -314,27 +329,34 @@ class PaieTest {
         mvc.perform(get("/dashboard/notifications/" + notifDga).with(as(dg))).andExpect(redirectedUrl("/dashboard/accueil"));
         mvc.perform(get("/dashboard/notifications/" + notifDga).with(as(dga))).andExpect(redirectedUrl(url));
         assertThat(notifications.nonLues(dga.getId())).noneMatch(n -> n.getId().equals(notifDga));
-        mvc.perform(post("/dashboard/notifications/lues").with(csrf()).with(as(dg))).andExpect(status().is3xxRedirection());
-        assertThat(notifications.nombreNonLues(dg.getId())).isZero();
 
-        // La Direction générale ne valide pas.
+        // Ni la Direction générale ni le DGA Tech ne valident.
         mvc.perform(post(url + "/valider").with(csrf()).with(as(dg))).andExpect(status().isForbidden());
+        mvc.perform(post(url + "/valider").with(csrf()).with(as(tech))).andExpect(status().isForbidden());
         assertThatThrownBy(() -> paie.ajuster(e.getId(), l.getId(), BigDecimal.ONE, null, "x", "rh")).hasMessageContaining("ne peut plus");
 
-        // Rejet avec motif : retour en brouillon chez les RH.
+        // Rejet avec motif : retour en brouillon chez le DGA Tech, qui est prévenu.
         mvc.perform(post(url + "/rejeter").param("motif", "Vérifier la prime").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.BROUILLON);
         assertThat(paie.get(e.getId()).getRejetMotif()).isEqualTo("Vérifier la prime");
-        mvc.perform(post(url + "/soumettre").with(csrf()).with(as(rh))).andExpect(status().is3xxRedirection());
+        assertThat(notifications.nonLues(tech.getId())).anyMatch(n -> n.getTitre().endsWith("rejeté") && n.getMessage().contains("Vérifier la prime"));
+        mvc.perform(post(url + "/soumettre").param("commentaire", "Prime corrigée").with(csrf()).with(as(tech))).andExpect(status().is3xxRedirection());
 
         String vueDga = mvc.perform(get(url).with(as(dga))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(vueDga).contains("/valider").contains("/rejeter").doesNotContain("Recalculer");
-        mvc.perform(post(url + "/valider").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
+        assertThat(vueDga).contains("/valider").contains("/rejeter").contains("Prime corrigée").doesNotContain("Recalculer");
+        mvc.perform(post(url + "/valider").param("commentaire", "Bon pour paiement").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.VALIDE);
-        mvc.perform(post(url + "/recalculer").with(csrf()).with(as(rh))).andExpect(status().is3xxRedirection());
+        assertThat(paie.get(e.getId()).getValideCommentaire()).isEqualTo("Bon pour paiement");
+        // Validation : le DGA Tech et la Direction générale sont prévenus.
+        assertThat(notifications.nonLues(tech.getId())).anyMatch(n -> n.getTitre().endsWith("validé") && n.getMessage().contains("Bon pour paiement"));
+        assertThat(notifications.nonLues(dg.getId())).anyMatch(n -> n.getTitre().contains("validé par la DGA Finances") && url.equals(n.getLien()));
+        mvc.perform(post(url + "/recalculer").with(csrf()).with(as(tech))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.VALIDE);
         mvc.perform(post(url + "/payer").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.PAYE);
+        assertThat(notifications.nonLues(dg.getId())).anyMatch(n -> n.getTitre().endsWith("payé"));
+        mvc.perform(post("/dashboard/notifications/lues").with(csrf()).with(as(dg))).andExpect(status().is3xxRedirection());
+        assertThat(notifications.nombreNonLues(dg.getId())).isZero();
 
         // La Direction générale consulte tout, sans aucun formulaire d'action (seul celui de sa
         // cloche, « Tout marquer comme lu », peut apparaître : il ne touche que ses notifications).
@@ -358,6 +380,7 @@ class PaieTest {
             mvc.perform(get(p).with(as(sup))).andExpect(status().isForbidden());
         }
         assertThat(paie.journal(e.getId())).extracting(JournalPaie::getAction)
-                .contains("Validé par la DGA Finances", "Marqué payé", "Rejeté par la DGA Finances : Vérifier la prime");
+                .contains("Validé par la DGA Finances : Bon pour paiement", "Marqué payé", "Rejeté par la DGA Finances : Vérifier la prime",
+                        "Soumis à la validation de la DGA Finances : Prime corrigée");
     }
 }

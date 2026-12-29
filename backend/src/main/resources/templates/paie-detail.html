@@ -51,21 +51,29 @@
           <th:block th:if="${peutPreparer and brouillon}">
             <form th:action="@{/dashboard/paie/{id}/recalculer(id=${e.id})}" method="post" class="d-inline">
               <button class="btn btn-sm btn-outline-primary">Recalculer</button></form>
-            <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="d-inline"
-                  data-confirm="Soumettre cet état à la DGA Finances ?" data-confirm-texte="Il ne pourra plus être modifié, sauf rejet." data-confirm-ok="Soumettre">
-              <button class="btn btn-sm btn-primary">Soumettre à la DGA Finances</button></form>
+            <details class="d-inline-block conge-refus">
+              <summary class="btn btn-sm btn-primary">Soumettre à la DGA Finances</summary>
+              <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="pers-inline mt-1">
+                <input type="text" name="commentaire" required maxlength="500" class="form-control form-control-sm" placeholder="Commentaire pour la DGA Finances (obligatoire)">
+                <button class="btn btn-sm btn-primary">Confirmer la soumission</button>
+              </form>
+            </details>
             <form th:action="@{/dashboard/paie/{id}/supprimer(id=${e.id})}" method="post" class="d-inline"
                   data-confirm="Supprimer ce brouillon ?" data-confirm-ok="Supprimer" data-confirm-danger>
               <button class="btn btn-sm btn-link text-danger">Supprimer le brouillon</button></form>
           </th:block>
           <th:block th:if="${peutValider and e.statut.name() == 'SOUMIS'}">
-            <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="d-inline"
-                  data-confirm="Valider cet état de paie ?" data-confirm-ok="Valider">
-              <button class="btn btn-sm btn-success">Valider</button></form>
+            <details class="d-inline-block conge-refus">
+              <summary class="btn btn-sm btn-success">Valider</summary>
+              <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="pers-inline mt-1">
+                <input type="text" name="commentaire" maxlength="500" class="form-control form-control-sm" placeholder="Commentaire (facultatif)">
+                <button class="btn btn-sm btn-success">Confirmer la validation</button>
+              </form>
+            </details>
             <details class="d-inline-block conge-refus">
               <summary class="btn btn-sm btn-outline-danger">Rejeter</summary>
               <form th:action="@{/dashboard/paie/{id}/rejeter(id=${e.id})}" method="post" class="pers-inline mt-1">
-                <input type="text" name="motif" required maxlength="500" class="form-control form-control-sm" placeholder="Motif du rejet (renvoyé aux RH)">
+                <input type="text" name="motif" required maxlength="500" class="form-control form-control-sm" placeholder="Motif du rejet (renvoyé au DGA Tech)">
                 <button class="btn btn-sm btn-danger">Confirmer le rejet</button>
               </form>
             </details>
@@ -77,6 +85,10 @@
       </div>
       <div th:if="${e.rejetMotif != null and brouillon}" class="alert alert-warning py-2" th:text="'Rejeté par la DGA Finances : ' + ${e.rejetMotif}">rejet</div>
       <div th:if="${e.statut.name() == 'SOUMIS'}" class="alert alert-info py-2">En attente de la validation de la DGA Finances.</div>
+      <div th:if="${e.soumisCommentaire != null and !brouillon}" class="alert alert-light border py-2 mb-2">
+        <strong>Commentaire du DGA Tech :</strong> <span th:text="${e.soumisCommentaire}">c</span></div>
+      <div th:if="${e.valideCommentaire != null}" class="alert alert-light border py-2 mb-2">
+        <strong>Commentaire de la DGA Finances :</strong> <span th:text="${e.valideCommentaire}">c</span></div>
       <div th:if="${brouillon and onipSansSalaire > 0}" class="alert alert-warning py-2">
         <span th:text="${onipSansSalaire}">0</span> agent(s) de l'ONIP actif(s) sans salaire de base : renseignez-le dans leur dossier (section Paie), puis recalculez.</div>
 
