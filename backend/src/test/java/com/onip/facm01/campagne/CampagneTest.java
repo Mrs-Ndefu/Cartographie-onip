@@ -253,6 +253,33 @@ class CampagneTest {
         mvc.perform(get("/dashboard/campagnes").with(user("agent@test.local").roles("AGENT"))).andExpect(status().isForbidden());
     }
 
+    // Arrivée différée : la zone change toute seule le jour de l'arrivée, pas avant.
+    @Test
+    void zoneChangeeAutomatiquementALArrivee() {
+        String v = UUID.randomUUID().toString().substring(0, 3);
+        var ancienne = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "B1-" + v, "Kinshasa", "Kinshasa", List.of("Gombe")));
+        var nouvelle = zones.save(new com.onip.facm01.zone.Zone(UUID.randomUUID(), "B2-" + v, "Kinshasa", "Kinshasa", List.of("Masina")));
+        Agent a = agent(AgentRole.AGENT, null);
+        a.setZone(ancienne);
+        agentRepository.save(a);
+        LocalDate debut = LocalDate.now().plusDays(40);
+        Campagne avant = service.creer(new CampagneService.Formulaire("Avant " + v, null, debut.minusDays(10), debut.plusDays(2),
+                BigDecimal.ZERO, List.of(ancienne.getId())), "test");
+        Campagne apres = service.creer(new CampagneService.Formulaire("Après " + v, null, debut, debut.plusDays(20),
+                BigDecimal.ZERO, List.of(nouvelle.getId())), "test");
+        service.ajouterMembres(avant.getId(), List.of(a.getId()), false, "test");
+        service.ajouterMembres(apres.getId(), List.of(a.getId()), false, "test");
+        // Encore dans l'ancienne zone jusqu'à son arrivée.
+        assertThat(agentRepository.findById(a.getId()).orElseThrow().getZone().getId()).isEqualTo(ancienne.getId());
+        assertThat(service.appliquerArrivees(debut.plusDays(2))).isZero();
+        assertThat(agentRepository.findById(a.getId()).orElseThrow().getZone().getId()).isEqualTo(ancienne.getId());
+        // Le jour de l'arrivée : nouvelle zone, une seule fois.
+        assertThat(service.appliquerArrivees(debut.plusDays(3))).isEqualTo(1);
+        assertThat(agentRepository.findById(a.getId()).orElseThrow().getZone().getId()).isEqualTo(nouvelle.getId());
+        assertThat(service.appliquerArrivees(debut.plusDays(4))).isZero();
+        assertThat(membres.findByCampagne_IdAndAgent_Id(apres.getId(), a.getId()).orElseThrow().getZoneArrivee()).isNull();
+    }
+
     // Zone de l'équipe choisie depuis la fiche campagne, parmi les zones de la campagne.
     @Test
     void teamZonesAreChosenAmongCampaignZones() throws Exception {

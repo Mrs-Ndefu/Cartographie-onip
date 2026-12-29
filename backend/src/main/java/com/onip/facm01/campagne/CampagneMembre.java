@@ -54,6 +54,11 @@ public class CampagneMembre {
     @Column(name = "date_arrivee")
     private java.time.LocalDate dateArrivee;
 
+    /** Zone de la campagne où la personne passe automatiquement le jour de son arrivée (puis remis à null). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "zone_arrivee_id")
+    private com.onip.facm01.zone.Zone zoneArrivee;
+
     protected CampagneMembre() {
     }
 
@@ -76,6 +81,8 @@ public class CampagneMembre {
     public void setCategorie(String categorie) { this.categorie = categorie; }
     public java.time.LocalDate getDateArrivee() { return dateArrivee; }
     public void setDateArrivee(java.time.LocalDate dateArrivee) { this.dateArrivee = dateArrivee; }
+    public com.onip.facm01.zone.Zone getZoneArrivee() { return zoneArrivee; }
+    public void setZoneArrivee(com.onip.facm01.zone.Zone zoneArrivee) { this.zoneArrivee = zoneArrivee; }
 
     /** Premier jour où la personne compte dans la campagne : son arrivée, sinon le début de la campagne. */
     public java.time.LocalDate debutPourLui() {

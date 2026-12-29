@@ -118,7 +118,8 @@ public class StaffImportService {
         }
         if (!missingRole.isEmpty()) {
             throw new IllegalArgumentException("Le rôle est obligatoire (colonne C : "
-                    + Arrays.stream(AgentRole.values()).map(AgentRole::label).collect(Collectors.joining(", "))
+                    + Arrays.stream(AgentRole.values()).filter(x -> x != AgentRole.GESTIONNAIRE_RH)
+                    .map(AgentRole::label).collect(Collectors.joining(", "))
                     + "). À corriger : " + String.join(" ; ", missingRole.subList(0, Math.min(10, missingRole.size())))
                     + (missingRole.size() > 10 ? " … (" + missingRole.size() + " lignes en tout)" : "") + ".");
         }
@@ -142,6 +143,12 @@ public class StaffImportService {
     // Accepte le nom exact du rôle (ex. "SUPERVISEUR", insensible à la casse) ou son libellé
     // affiché dans l'application (ex. "Superviseur", cf. AgentRole.label()).
     private static AgentRole parseRole(String text) {
+        AgentRole r = parseRoleBrut(text);
+        // L'ancien rôle « Gestionnaire RH » est devenu « DGA Finances et RH ».
+        return r == AgentRole.GESTIONNAIRE_RH ? AgentRole.DGA_FINANCES : r;
+    }
+
+    private static AgentRole parseRoleBrut(String text) {
         if (text == null || text.isBlank()) {
             return null;
         }

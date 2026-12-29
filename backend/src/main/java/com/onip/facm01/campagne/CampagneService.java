@@ -426,7 +426,7 @@ public class CampagneService {
             } else {
                 Campagne actuelle = siennes.get(0).getCampagne();
                 etat = "LIBRE";
-                detail = "Libre à la date de début : « " + actuelle.getNom() + " » finit le " + actuelle.getDateFin().format(f);
+                detail = "Sa campagne « " + actuelle.getNom() + " » finit le " + actuelle.getDateFin().format(f) + ", avant le début";
             }
             List<Zone> zs = a.getRole() == AgentRole.AGENT || a.getSupervisedZones().isEmpty()
                     ? (a.getZone() == null ? List.of() : List.of(a.getZone())) : a.getSupervisedZones();
@@ -733,14 +733,18 @@ public class CampagneService {
         List<String> arrivent = new ArrayList<>();
         retenus.forEach(a -> {
             LocalDate arrivee = arrivees.get(a.getId());
-            // Celui qui finit encore sa campagne garde sa zone jusqu'à son arrivée.
-            if (z != null && arrivee == null && !dansLesZones(a, zones)) {
+            // Celui qui finit encore sa campagne garde sa zone jusqu'à son arrivée : elle change alors toute seule.
+            boolean change = z != null && !dansLesZones(a, zones);
+            if (change && arrivee == null) {
                 appliquerZone(c, a, z);
                 agentRepository.save(a);
             }
             CampagneMembre m = new CampagneMembre(c, a, par);
             m.setCategorie(cat);
             m.setDateArrivee(arrivee);
+            if (change && arrivee != null) {
+                m.setZoneArrivee(z);
+            }
             membres.save(m);
             if (arrivee != null) {
                 arrivent.add(a.getFullName() + " le " + arrivee.format(f));
@@ -788,7 +792,24 @@ public class CampagneService {
         Zone z = zoneDeLaCampagne(c, zoneId);
         CampagneMembre m = membres.findByCampagne_IdAndAgent_Id(id, agentId)
                 .orElseThrow(() -> new IllegalArgumentException("Cette personne ne fait pas partie de l'équipe de la campagne."));
+        m.setZoneArrivee(null);
         return appliquerZone(c, m.getAgent(), z);
+    }
+
+    /**
+     * Arrivées différées arrivées à échéance : la personne passe dans la zone de la campagne prévue à
+     * son ajout. Lancé chaque nuit et au démarrage. Renvoie le nombre de personnes déplacées.
+     */
+    @Transactional
+    public int appliquerArrivees(LocalDate jour) {
+        int n = 0;
+        for (CampagneMembre m : membres.findArriveesDues(jour)) {
+            if (appliquerZone(m.getCampagne(), m.getAgent(), m.getZoneArrivee())) {
+                n++;
+            }
+            m.setZoneArrivee(null);
+        }
+        return n;
     }
 
     /**
@@ -804,8 +825,11 @@ public class CampagneService {
         for (CampagneMembre m : membres.findByCampagne_Id(id)) {
             Agent sup = superviseurDe(m.getAgent());
             UUID supId = sup == null ? null : sup.getId();
-            if (java.util.Objects.equals(supId, superviseurId) && appliquerZone(c, m.getAgent(), z)) {
-                n++;
+            if (java.util.Objects.equals(supId, superviseurId)) {
+                m.setZoneArrivee(null);
+                if (appliquerZone(c, m.getAgent(), z)) {
+                    n++;
+                }
             }
         }
         return n;

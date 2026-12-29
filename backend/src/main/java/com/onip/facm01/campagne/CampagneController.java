@@ -318,7 +318,7 @@ public class CampagneController {
                     + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté : "
                     + String.join(", ", r.superviseursIgnores()) + ".")
                     + (r.arrivees().isEmpty() ? "" : " Arrivée après la fin de leur campagne actuelle : "
-                    + String.join(", ", r.arrivees()) + " (zone à changer à leur arrivée)."));
+                    + String.join(", ", r.arrivees()) + " (zone changée automatiquement ce jour-là)."));
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

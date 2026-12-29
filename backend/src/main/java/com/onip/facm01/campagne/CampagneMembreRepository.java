@@ -23,6 +23,11 @@ public interface CampagneMembreRepository extends JpaRepository<CampagneMembre, 
     @Query("select m from CampagneMembre m where m.agent.id in :agentIds and m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
     List<CampagneMembre> findOuvertesForAgents(@Param("agentIds") Collection<UUID> agentIds);
 
+    /** Arrivées différées du jour (ou passées) dont la zone n'a pas encore été changée. */
+    @Query("select m from CampagneMembre m where m.zoneArrivee is not null and m.dateArrivee <= :jour "
+            + "and m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
+    List<CampagneMembre> findArriveesDues(@Param("jour") java.time.LocalDate jour);
+
     /** Comptes membres d'au moins une campagne non clôturée. */
     @Query("select distinct m.agent.id from CampagneMembre m where m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
     java.util.Set<UUID> agentsEnCampagne();
