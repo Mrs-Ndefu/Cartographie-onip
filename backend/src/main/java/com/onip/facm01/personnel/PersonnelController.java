@@ -137,8 +137,14 @@ public class PersonnelController {
         model.addAttribute("pieces", service.pieces(id));
         model.addAttribute("journal", service.journal(id));
         model.addAttribute("campagnes", service.campagnes(d));
-        model.addAttribute("contrats", contrats.deDossier(id));
+        var lesContrats = contrats.deDossier(id);
+        model.addAttribute("contrats", lesContrats);
         model.addAttribute("today", PersonnelService.today());
+        // Situation actuelle : contrat en cours et sa campagne (catégorie, lieu et rémunération de la grille).
+        var enCours = lesContrats.stream()
+                .filter(c -> c.statut(PersonnelService.today()) == com.onip.facm01.contrat.StatutContrat.EN_COURS).findFirst().orElse(null);
+        model.addAttribute("contratEnCours", enCours);
+        model.addAttribute("affectationsEnCours", contrats.campagnesActuelles(d));
         model.addAttribute("categories", CategoriePiece.values());
         model.addAttribute("conges", conges.deDossier(id));
         model.addAttribute("profil", paie.profil(id));

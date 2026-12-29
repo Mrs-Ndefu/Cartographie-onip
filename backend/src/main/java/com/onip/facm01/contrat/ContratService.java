@@ -287,6 +287,19 @@ public class ContratService {
                 .toList();
     }
 
+    /** Campagnes non clôturées de la personne du dossier (la plus récente d'abord), avec catégorie, lieu et grille. */
+    @Transactional(readOnly = true)
+    public List<CampagneAffectee> campagnesActuelles(Dossier d) {
+        if (d.getAgent() == null) {
+            return List.of();
+        }
+        return membres.findByAgent_Id(d.getAgent().getId()).stream()
+                .filter(m -> m.getCampagne().getStatut() != CampagneStatut.CLOTUREE)
+                .sorted(Comparator.comparing((CampagneMembre m) -> m.getCampagne().getDateDebut()).reversed())
+                .map(m -> new CampagneAffectee(m.getCampagne(), m.getCategorie(), lieu(m), baremeDe(m)))
+                .toList();
+    }
+
     private static String lieu(CampagneMembre m) {
         com.onip.facm01.zone.Zone z = m.getAgent().getZone();
         java.util.Set<com.onip.facm01.zone.Zone> zones = m.getCampagne().getZones();
