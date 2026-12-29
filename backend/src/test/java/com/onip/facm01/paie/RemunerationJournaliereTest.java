@@ -44,9 +44,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Réunion avec le DGA : prévisions de la campagne (ménages estimés, estimation INS), rémunération
-// journalière (transport + prime + extra) × présences, extra fixé par le RH ou la DGA Finances,
-// état de paiement journalier et son export.
+// Rémunération des membres d'une campagne selon la catégorie choisie à leur affectation (ligne de
+// la grille) : par jour, (transport + prime + extra) × présences ; au mois, (transport + prime +
+// extra) par mois. État de paiement journalier et son export.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -95,6 +95,15 @@ class RemunerationJournaliereTest {
         presences.save(a);
     }
 
+    private Dossier dossier(Agent compte, String fonction) {
+        PersonnelService.Formulaire v = PersonnelService.Formulaire.vide();
+        Dossier d = personnel.creer(new PersonnelService.Formulaire(null, "REMU" + u(), null, "Test", "F", null, null, null, null,
+                v.nationalite(), null, null, null, null, null, null, TypePersonnel.RECRUE_CAMPAGNE, fonction, null, null,
+                StatutPersonnel.ACTIF, null, null, null, null, null), "t");
+        personnel.lier(d.getId(), compte.getId(), "t");
+        return d;
+    }
+
     @Test
     void transportPrimeEtExtraParJourDePresence() throws Exception {
         LocalDate m = YearMonth.now(KIN).minusMonths(6).atDay(1);
@@ -105,11 +114,11 @@ class RemunerationJournaliereTest {
         assertThat(relue.getEstimationExterne()).isEqualTo(1500);
         assertThat(relue.getSourceEstimation()).isEqualTo("INS 2026");
 
-        // Grille : transport + prime, le montant par jour est leur somme.
+        // Grille : transport + prime + extra de la catégorie, le montant par jour est leur somme.
         Bareme b = grilles.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.JOURNALIER, null,
-                new BigDecimal("5000"), new BigDecimal("10000"), "CDF", "rh");
-        assertThat(b.getMontant()).isEqualByComparingTo("15000");
-        assertThat(b.getDecomposition()).isEqualTo("transport 5 000 + prime 10 000");
+                new BigDecimal("5000"), new BigDecimal("10000"), new BigDecimal("2000"), "CDF", "rh");
+        assertThat(b.getMontant()).isEqualByComparingTo("17000");
+        assertThat(b.getDecomposition()).isEqualTo("transport 5 000 + prime 10 000 + extra 2 000");
         // Autres modes : pas de décomposition.
         Bareme r = grilles.enregistrer(c.getId(), null, "Superviseur", ModeRemuneration.RENDEMENT, new BigDecimal("500"),
                 new BigDecimal("1"), new BigDecimal("1"), "CDF", "rh");
@@ -118,42 +127,35 @@ class RemunerationJournaliereTest {
 
         Agent chef = compte(AgentRole.CHEF_EQUIPE);
         Agent agent = compte(AgentRole.AGENT);
-        PersonnelService.Formulaire v = PersonnelService.Formulaire.vide();
-        Dossier d = personnel.creer(new PersonnelService.Formulaire(null, "REMU" + u(), null, "Test", "F", null, null, null, null,
-                v.nationalite(), null, null, null, null, null, null, TypePersonnel.RECRUE_CAMPAGNE, "Agent recenseur", null, null,
-                StatutPersonnel.ACTIF, null, null, null, null, null), "t");
-        personnel.lier(d.getId(), agent.getId(), "t");
-        Contrat k = contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Agent recenseur", null,
-                m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, new BigDecimal("15000"), "CDF", null, null, null), "t").contrat();
-        assertThat(k.getTransport()).isEqualByComparingTo("5000");
-        assertThat(k.getPrime()).isEqualByComparingTo("10000");
-        assertThat(k.getExtra()).isEqualByComparingTo("0");
+        Agent sansCat = compte(AgentRole.AGENT);
+        Dossier d = dossier(agent, "Agent recenseur");
+        // Ancien contrat rattaché à la campagne : plus payé quand la personne a une catégorie (pas de double paiement).
+        contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Agent recenseur", null,
+                m, m.plusMonths(1).minusDays(1), ModeRemuneration.JOURNALIER, new BigDecimal("17000"), "CDF", null, null, null), "t");
+
+        // Catégorie choisie à l'affectation ; une catégorie hors grille est refusée.
+        assertThatThrownBy(() -> campagnes.fixerCategorie(c.getId(), agent.getId(), "Pilote"))
+                .hasMessageContaining("n'est pas dans la grille");
+        campagnes.fixerCategorie(c.getId(), agent.getId(), "agent  recenseur");
+        assertThat(campagnes.membres(c.getId())).filteredOn(x -> x.getAgent().getId().equals(agent.getId()))
+                .singleElement().satisfies(x -> assertThat(x.getCategorie()).isEqualTo("Agent recenseur"));
+        campagnes.ajouter(c.getId(), List.of(sansCat.getId()), false, null, "t");
+        assertThat(grilles.lignes(c.getId())).filteredOn(l -> l.bareme().getFonction().equals("Agent recenseur"))
+                .singleElement().satisfies(l -> assertThat(l.membres()).isEqualTo(1));
 
         presence(agent, m.plusDays(1), AttendanceStatus.PRESENT, chef);
         presence(agent, m.plusDays(2), AttendanceStatus.RETARD, chef);
         presence(agent, m.plusDays(3), AttendanceStatus.ABSENT, chef);
 
-        // Extra : RH, DGA Finances et super admin principal ; pas l'ADMIN ni le DG.
-        Agent dga = compte(AgentRole.DGA_FINANCES);
-        Agent admin = compte(AgentRole.ADMIN);
-        Agent dg = compte(AgentRole.DIRECTION_GENERALE);
-        String url = "/dashboard/campagnes/" + c.getId() + "/remuneration/" + k.getId() + "/extra";
-        mvc.perform(post(url).param("extra", "2000").with(csrf()).with(as(admin))).andExpect(status().isForbidden());
-        mvc.perform(post(url).param("extra", "9999").with(csrf()).with(as(dg))).andExpect(status().isForbidden());
-        mvc.perform(post(url).param("extra", "2000").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
-        Contrat apres = contratRepository.findById(k.getId()).orElseThrow();
-        assertThat(apres.getExtra()).isEqualByComparingTo("2000");
-        assertThat(apres.getExtraMajPar()).isEqualTo(dga.getUsername());
-        assertThat(apres.getTauxJournalier()).isEqualByComparingTo("17000");
-        assertThatThrownBy(() -> remunerations.fixerExtra(c.getId(), k.getId(), new BigDecimal("-1"), "rh"))
-                .hasMessageContaining("Extra invalide");
-
-        // Paie du mois : (5 000 + 10 000 + 2 000) × 2 présences.
+        // Paie du mois : (5 000 + 10 000 + 2 000) × 2 présences, une seule ligne pour la campagne.
         EtatPaie e = paie.creer(m, "rh");
-        LignePaie l = paie.lignes(e.getId()).stream().filter(x -> x.getDossier().getId().equals(d.getId())).findFirst().orElseThrow();
-        assertThat(l.getQuantite()).isEqualByComparingTo("2");
-        assertThat(l.getMontantBase()).isEqualByComparingTo("34000");
-        assertThat(l.getDetailCalcul()).contains("transport 5 000 + prime 10 000 + extra 2 000");
+        List<LignePaie> siennes = paie.lignes(e.getId()).stream().filter(x -> x.getDossier().getId().equals(d.getId())).toList();
+        assertThat(siennes).singleElement().satisfies(l -> {
+            assertThat(l.getContrat()).isNull();
+            assertThat(l.getQuantite()).isEqualByComparingTo("2");
+            assertThat(l.getMontantBase()).isEqualByComparingTo("34000");
+            assertThat(l.getDetailCalcul()).contains("2 jour(s) de présence × 17 000 CDF (transport 5 000 + prime 10 000 + extra 2 000)");
+        });
 
         // État journalier : dû le jour de présence, rien le jour d'absence, cumul de la campagne.
         Campagne cc = campagneRepository.findById(c.getId()).orElseThrow();
@@ -161,6 +163,7 @@ class RemunerationJournaliereTest {
         assertThat(jour1.lignes()).hasSize(1);
         assertThat(jour1.lignes().get(0).duJour()).isEqualByComparingTo("17000");
         assertThat(jour1.lignes().get(0).cumul()).isEqualByComparingTo("17000");
+        assertThat(jour1.sansCategorie()).containsExactly(sansCat.getFullName());
         var jour3 = remunerations.etat(cc, m.plusDays(3));
         assertThat(jour3.lignes().get(0).duJour()).isEqualByComparingTo("0");
         assertThat(jour3.lignes().get(0).statutJour()).isEqualTo("ABSENT");
@@ -168,18 +171,23 @@ class RemunerationJournaliereTest {
         assertThat(jour3.pourcentBudget(new BigDecimal("1000000"))).isEqualTo(3);
 
         // Pages : consultation comme la paie (DG compris), pas pour le chef d'équipe.
+        Agent dga = compte(AgentRole.DGA_FINANCES);
+        Agent admin = compte(AgentRole.ADMIN);
+        Agent dg = compte(AgentRole.DIRECTION_GENERALE);
         String page = "/dashboard/campagnes/" + c.getId() + "/remuneration";
-        mvc.perform(get(page).param("jour", m.plusDays(1).toString()).with(as(dg))).andExpect(status().isOk());
+        String html = mvc.perform(get(page).param("jour", m.plusDays(1).toString()).with(as(dg)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("Membres payés par jour de présence").contains("sans catégorie");
         mvc.perform(get(page).with(as(chef))).andExpect(status().isForbidden());
         String csv = mvc.perform(get(page + "/jour.csv").param("jour", m.plusDays(1).toString()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(csv).contains("Transport;Prime;Extra;Par jour").contains("5000;10000;2000;17000;CDF;\"PRESENT\";17000;1;17000");
+        assertThat(csv).contains("Catégorie;Transport;Prime;Extra;Par jour").contains("5000;10000;2000;17000;CDF;\"PRESENT\";17000;1;17000");
         String detail = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(detail).contains("Prévisions et estimations").contains("Estimation INS 2026").contains("1 500");
 
         // Présences : montant dû à chacun (taux journalier × présences notées).
-        var dus = remunerations.dusParCompte(List.of(agent.getId(), chef.getId()), m.plusDays(3));
+        var dus = remunerations.dusParCompte(List.of(agent.getId(), chef.getId(), sansCat.getId()), m.plusDays(3));
         assertThat(dus).containsOnlyKeys(agent.getId());
         assertThat(dus.get(agent.getId())).singleElement().satisfies(x -> {
             assertThat(x.devise()).isEqualTo("CDF");
@@ -197,35 +205,20 @@ class RemunerationJournaliereTest {
     }
 
     @Test
-    void salaireTransportPrimeEtExtraAuMois() throws Exception {
+    void transportPrimeEtExtraAuMois() throws Exception {
         LocalDate m = YearMonth.now(KIN).minusMonths(8).atDay(1);
         Campagne c = campagnes.creer(new CampagneService.Formulaire("Remu mois " + u(), null, m.minusMonths(1), m.plusMonths(2).minusDays(1),
                 null, List.of(), null, null, null), "t");
 
-        // Grille au mois : le montant mensuel est la somme du transport et de la prime.
+        // Grille au mois : le montant mensuel est la somme du transport, de la prime et de l'extra.
         Bareme b = grilles.enregistrer(c.getId(), null, "Superviseur", ModeRemuneration.FORFAIT, null,
-                new BigDecimal("50000"), new BigDecimal("30000"), "CDF", "rh");
-        assertThat(b.getMontant()).isEqualByComparingTo("80000");
-        assertThat(b.getTransport()).isEqualByComparingTo("50000");
-        assertThat(b.getDecomposition()).isEqualTo("transport 50 000 + prime 30 000");
+                new BigDecimal("50000"), new BigDecimal("30000"), new BigDecimal("20000"), "CDF", "rh");
+        assertThat(b.getMontant()).isEqualByComparingTo("100000");
+        assertThat(b.getDecomposition()).isEqualTo("transport 50 000 + prime 30 000 + extra 20 000");
 
         Agent agent = compte(AgentRole.SUPERVISEUR);
-        PersonnelService.Formulaire v = PersonnelService.Formulaire.vide();
-        Dossier d = personnel.creer(new PersonnelService.Formulaire(null, "REMU" + u(), null, "Mois", "F", null, null, null, null,
-                v.nationalite(), null, null, null, null, null, null, TypePersonnel.RECRUE_CAMPAGNE, "Superviseur", null, null,
-                StatutPersonnel.ACTIF, null, null, null, null, null), "t");
-        personnel.lier(d.getId(), agent.getId(), "t");
-        Contrat k = contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Superviseur", null,
-                m, m.plusMonths(1).minusDays(1), ModeRemuneration.FORFAIT, new BigDecimal("80000"), "CDF", null, null, null), "t").contrat();
-        assertThat(k.getTransport()).isEqualByComparingTo("50000");
-        assertThat(k.getPrime()).isEqualByComparingTo("30000");
-        assertThat(k.getTotalMensuel()).isEqualByComparingTo("80000");
-
-        // Extra mensuel fixé par la DGA Finances.
-        Agent dga = compte(AgentRole.DGA_FINANCES);
-        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/remuneration/" + k.getId() + "/extra")
-                .param("extra", "20000").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
-        assertThat(contratRepository.findById(k.getId()).orElseThrow().getTotalMensuel()).isEqualByComparingTo("100000");
+        Dossier d = dossier(agent, "Superviseur");
+        campagnes.ajouter(c.getId(), List.of(agent.getId()), false, "Superviseur", "t");
 
         // Paie du mois complet : 50 000 + 30 000 + 20 000.
         EtatPaie e = paie.creer(m, "rh");
@@ -233,12 +226,13 @@ class RemunerationJournaliereTest {
         assertThat(l.getMontantBase()).isEqualByComparingTo("100000");
         assertThat(l.getDetailCalcul()).contains("100 000 CDF par mois (transport 50 000 + prime 30 000 + extra 20 000)");
 
-        // Page « Rémunération des agents » : l'agent au mois y figure, avec son extra.
+        // Page « Rémunération des agents » : le membre au mois y figure.
         Campagne cc = campagneRepository.findById(c.getId()).orElseThrow();
         assertThat(remunerations.etat(cc, m.plusDays(1)).mensuels()).singleElement()
                 .satisfies(x -> assertThat(x.parMois()).isEqualByComparingTo("100000"));
+        Agent dga = compte(AgentRole.DGA_FINANCES);
         String page = mvc.perform(get("/dashboard/campagnes/" + c.getId() + "/remuneration").param("jour", m.plusDays(1).toString()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(page).contains("Agents payés au mois").contains("100 000 CDF").contains("Extra mensuel").doesNotContain(">Salaire<");
+        assertThat(page).contains("Membres payés au mois").contains("100 000 CDF");
     }
 }

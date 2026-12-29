@@ -40,7 +40,7 @@
     <form class="camp-form pers-form" method="post"
           th:action="${contrat != null} ? @{/dashboard/contrats/{id}/edit(id=${contrat.id})} : (${renouvelle != null} ? @{/dashboard/contrats/{id}/renouveler(id=${renouvelle})} : @{/dashboard/contrats})">
       <fieldset class="acc-card">
-        <legend>Personne et affectation</legend>
+        <legend>Personne</legend>
         <div class="camp-form-row">
           <label class="pers-span2">Personne *
             <select name="dossierId" class="form-select form-select-sm" required th:disabled="${contrat != null or renouvelle != null}">
@@ -52,13 +52,7 @@
               <option th:each="t : ${types}" th:value="${t}" th:text="${t.label()}" th:selected="${f.type == t}">t</option></select></label>
         </div>
         <div class="camp-form-row">
-          <label>Campagne<select name="campagneId" class="form-select form-select-sm">
-              <option value="">Aucune (prestation hors campagne)</option>
-              <option th:if="${contrat != null and contrat.campagne != null and !contrat.campagne.ouverte}" th:value="${contrat.campagne.id}"
-                      selected th:text="${contrat.campagne.nom} + ' (clôturée)'">c</option>
-              <option th:each="cp : ${campagnes}" th:value="${cp.id}" th:selected="${f.campagneId == cp.id}"
-                      th:text="${cp.nom} + ' (' + ${#temporals.format(cp.dateDebut, 'dd/MM/yyyy')} + (${cp.dateFin != null} ? ' → ' + ${#temporals.format(cp.dateFin, 'dd/MM/yyyy')} : '') + ')'">c</option>
-            </select></label>
+          <input type="hidden" name="campagneId" th:if="${contrat != null and contrat.campagne != null}" th:value="${contrat.campagne.id}">
           <label>Fonction *<span class="choix-libre" id="fonction-choix">
               <select class="form-select form-select-sm choix-liste" required aria-label="Fonction">
                 <option value="">Choisir…</option>
@@ -88,12 +82,13 @@
           <label>Début *<input type="date" name="dateDebut" class="form-control form-control-sm" required th:value="${f.dateDebut}"></label>
           <label>Fin *<input type="date" name="dateFin" class="form-control form-control-sm" required th:value="${f.dateFin}"></label>
         </div>
-        <p class="acc-card-sub">Le contrat doit tenir dans les dates de la campagne, et ne pas chevaucher un autre contrat de la même personne.
-          À l'enregistrement, le compte de la personne rejoint l'équipe de la campagne s'il n'y est pas.</p>
+        <p class="acc-card-sub">Le contrat est celui de la personne (temporaire ou agent de l'ONIP) ; il ne doit pas chevaucher un autre contrat de la même personne.
+          Quand la personne est affectée à une campagne, la campagne et sa catégorie s'affichent d'elles-mêmes sur le contrat.</p>
       </fieldset>
       <fieldset class="acc-card">
         <legend>Rémunération</legend>
-        <div class="grille-hint" id="grille-hint" hidden></div>
+        <div class="grille-hint">Les membres d'une campagne sont payés selon la grille de la campagne et la catégorie choisie à leur affectation.
+          Ne remplissez le montant que pour un paiement hors campagne (prestation, ordre de mission…).</div>
         <div class="camp-form-row" id="remu-champs">
           <label>Mode<select name="modeRemuneration" class="form-select form-select-sm">
               <option th:each="m : ${modes}" th:if="${m.proposable() or f.modeRemuneration == m}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'" th:selected="${f.modeRemuneration == m}">m</option></select></label>
@@ -101,15 +96,8 @@
           <label>Devise<select name="devise" class="form-select form-select-sm">
               <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${f.devise == dv}">CDF</option></select></label>
         </div>
-        <div class="grille-derog" id="grille-derog" hidden>
-          <label class="pers-check"><input type="checkbox" id="derog-on" th:checked="${f.motifDerogation != null}"> appliquer un autre montant que la grille (dérogation)</label>
-          <label id="derog-motif" hidden>Motif de la dérogation *
-            <input name="motifDerogation" class="form-control form-control-sm" maxlength="500" th:value="${f.motifDerogation}"
-                   placeholder="Ex. ancienneté, mission spéciale, accord de la direction…"></label>
-        </div>
         <p class="acc-card-sub">Mensuel : montant par mois. Journalier : montant × jours de présence (retards compris, absences non comptées).
-          Selon le target : montant × jours où la personne a enregistré au moins son target journalier de foyers (fixé dans la campagne).
-          Facultatif pour un ordre de mission (prime de campagne).</p>
+          Facultatif.</p>
         <label>Conditions particulières<textarea name="conditions" rows="4" maxlength="2000" class="form-control form-control-sm" th:text="${f.conditions}"
                   placeholder="Ex. : Horaires : 8 h – 16 h, du lundi au samedi.&#10;Matériel remis : téléphone, gilet, badge (à restituer en fin de contrat).&#10;Paiement : mobile money, en fin de quinzaine.&#10;Obligations : présence pointée chaque jour, confidentialité des données collectées."></textarea></label>
         <p class="acc-card-sub">Clauses propres à cet engagement, reprises sur le contrat imprimé : horaires et jours de travail, matériel remis et sa restitution,
@@ -125,48 +113,8 @@
   <script th:inline="javascript">
     // Après ui.js (chargé en différé) : la liste de la fonction en dépend.
     document.addEventListener('DOMContentLoaded', function () {
-      var grilles = /*[[${grilles}]]*/ {};
       var form = document.querySelector('form.pers-form');
-      var camp = form.querySelector('[name=campagneId]'), fonc = form.querySelector('[name=fonction]');
-      var mode = form.querySelector('[name=modeRemuneration]'), montant = form.querySelector('[name=montant]'), devise = form.querySelector('[name=devise]');
-      var hint = document.getElementById('grille-hint'), derog = document.getElementById('grille-derog');
-      var derogOn = document.getElementById('derog-on'), motif = document.getElementById('derog-motif');
-      var choix = document.getElementById('fonction-choix'), profils = /*[[${profils}]]*/ [];
-      var derniere = null;
-      // Liste de la fonction : profils, ou catégories de la grille de la campagne choisie.
-      function liste(valeurs) {
-        var cle = valeurs.join('|');
-        if (cle !== derniere) { derniere = cle; window.choixLibre.options(choix, valeurs); }
-      }
-      function norm(s) { return (s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
-      function maj() {
-        var g = grilles[camp.value] || [];
-        if (!g.length) {
-          liste(profils); hint.hidden = true; derog.hidden = true;
-          [mode, montant, devise].forEach(function (el) { el.classList.remove('is-grille'); el.style.pointerEvents = ''; el.readOnly = false; });
-          return;
-        }
-        liste(g.map(function (b) { return b.fonction; }));
-        var b = g.filter(function (x) { return norm(x.fonction) === norm(fonc.value); })[0];
-        hint.hidden = false;
-        if (!b) {
-          hint.className = 'grille-hint is-warn';
-          hint.textContent = 'Choisissez une catégorie de la grille de la campagne : ' + g.map(function (x) { return x.fonction + ' (' + x.lisible + ')'; }).join(' · ');
-          derog.hidden = true;
-          return;
-        }
-        hint.className = 'grille-hint';
-        hint.textContent = 'Montant fixé par la grille de la campagne : ' + b.fonction + ' — ' + b.lisible + '.';
-        derog.hidden = false;
-        var libre = derogOn.checked;
-        motif.hidden = !libre;
-        if (!libre) { mode.value = b.mode; montant.value = b.montant; devise.value = b.devise; }
-        [mode, montant, devise].forEach(function (el) {
-          el.classList.toggle('is-grille', !libre); el.readOnly = !libre; el.style.pointerEvents = libre ? '' : 'none';
-        });
-      }
-      // Lieu d'affectation : zones de la campagne choisie (toutes si la campagne n'en a pas).
-      var lieu = document.getElementById('lieu-affectation'), zonesCampagne = /*[[${zonesCampagne}]]*/ {};
+      var lieu = document.getElementById('lieu-affectation');
       var actuel = lieu.dataset.actuel || '';
       if (actuel && !Array.prototype.some.call(lieu.options, function (o) { return o.value === actuel; })) {
         var garde = document.createElement('option');  // valeur d'avant la liste : conservée telle quelle
@@ -174,15 +122,6 @@
         lieu.insertBefore(garde, lieu.options[1] || null);
       }
       lieu.value = actuel;
-      function lieux() {
-        var ids = zonesCampagne[camp.value] || [];
-        lieu.querySelectorAll('optgroup').forEach(function (g) {
-          var cache = ids.length > 0 && ids.indexOf(g.dataset.zone) < 0;
-          g.hidden = cache;
-          Array.prototype.forEach.call(g.children, function (o) { o.disabled = cache; });
-        });
-        if (lieu.selectedOptions[0] && lieu.selectedOptions[0].disabled) lieu.value = '';
-      }
       // Grade : seulement pour un ordre de mission (agent ONIP).
       var type = form.querySelector('[name=type]'), gradeLigne = document.getElementById('grade-ligne');
       function grade() {
@@ -191,9 +130,6 @@
         saisie.required = !gradeLigne.hidden && liste.value === '__autre';
       }
       type.addEventListener('change', grade); grade();
-      camp.addEventListener('change', lieux); lieux();
-      camp.addEventListener('change', maj); fonc.addEventListener('input', maj); fonc.addEventListener('change', maj); derogOn.addEventListener('change', maj);
-      maj();
     });
   </script>
 

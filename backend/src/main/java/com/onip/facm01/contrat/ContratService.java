@@ -254,6 +254,28 @@ public class ContratService {
         return r;
     }
 
+    /** Campagne à laquelle la personne est affectée, avec la catégorie choisie à l'affectation. */
+    public record CampagneAffectee(Campagne campagne, String categorie) {
+    }
+
+    /**
+     * Campagnes de la personne du contrat pendant sa période (affichées sur le contrat) : celles
+     * auxquelles son compte est affecté et dont les dates croisent celles du contrat.
+     */
+    @Transactional(readOnly = true)
+    public List<CampagneAffectee> campagnesDe(Contrat c) {
+        Dossier d = c.getDossier();
+        if (d.getAgent() == null) {
+            return List.of();
+        }
+        return membres.findByAgent_Id(d.getAgent().getId()).stream()
+                .filter(m -> !m.getCampagne().getDateDebut().isAfter(c.getFinEffective())
+                        && (m.getCampagne().getDateFin() == null || !m.getCampagne().getDateFin().isBefore(c.getDateDebut())))
+                .sorted(Comparator.comparing((CampagneMembre m) -> m.getCampagne().getDateDebut()))
+                .map(m -> new CampagneAffectee(m.getCampagne(), m.getCategorie()))
+                .toList();
+    }
+
     void appliquer(Contrat c, Formulaire f, boolean creation) {
         Dossier d = c.getDossier();
         TypeContrat type = f.type() == null ? TypeContrat.CONTRAT_CAMPAGNE : f.type();
@@ -290,8 +312,6 @@ public class ContratService {
             if (camp.getDateFin() != null && f.dateFin().isAfter(camp.getDateFin())) {
                 throw new IllegalArgumentException("Le contrat finit après la campagne (" + camp.getDateFin().format(JJ_MM) + ").");
             }
-        } else if (type != TypeContrat.PRESTATION) {
-            throw new IllegalArgumentException("Choisissez la campagne d'affectation.");
         }
 
         ModeRemuneration mode = f.modeRemuneration();
@@ -339,7 +359,8 @@ public class ContratService {
                 derogation = motif.substring(0, Math.min(500, motif.length()));
             }
         }
-        boolean remunerationObligatoire = type != TypeContrat.ORDRE_MISSION;
+        // Le montant est facultatif : les membres d'une campagne sont payés selon la grille et leur catégorie.
+        boolean remunerationObligatoire = false;
         if (montant == null && remunerationObligatoire) {
             throw new IllegalArgumentException("Indiquez le montant de la rémunération.");
         }

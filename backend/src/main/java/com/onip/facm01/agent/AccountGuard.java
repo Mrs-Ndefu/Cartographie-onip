@@ -53,12 +53,6 @@ public class AccountGuard {
         return agent != null && agent.getRole().canViewPaie() && !isSuperAdminRestreint(agent);
     }
 
-    /** Extra journalier d'un agent : RH, DGA Finances et super admin principal. */
-    public boolean peutFixerExtra(Agent agent) {
-        return agent != null && (agent.getRole() == AgentRole.GESTIONNAIRE_RH || agent.getRole() == AgentRole.DGA_FINANCES
-                || isPrincipal(agent));
-    }
-
     /** Montant dû à chacun sur la page des présences : Direction générale et super admin principal. */
     public boolean voitMontantsPresences(Agent agent) {
         return agent != null && (agent.getRole() == AgentRole.DIRECTION_GENERALE || isPrincipal(agent));

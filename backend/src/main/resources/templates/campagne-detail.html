@@ -150,7 +150,7 @@
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadré par</th><th>Zone</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
-            <th class="num">Objectif / jour</th><th class="num">Moyenne / jour</th><th class="num">Jours objectif atteint</th><th class="num">Présence</th><th th:if="${contrats != null}">Contrat</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
+            <th class="num">Objectif / jour</th><th class="num">Moyenne / jour</th><th class="num">Jours objectif atteint</th><th class="num">Présence</th><th>Catégorie</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
           <tbody>
             <tr th:if="${t.lignes().isEmpty()}"><td colspan="11" class="text-muted">Aucun membre pour le moment.</td></tr>
             <th:block th:each="g : ${t.groupes()}">
@@ -214,9 +214,17 @@
               <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.objectif() == 0} ? '' : (${l.moyenneAtteinte()} ? 'camp-ok' : 'camp-low')" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
               <td class="num" th:text="${l.objectif() > 0} ? ${l.joursObjectif()} : '—'">0</td>
               <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
-              <td th:if="${contrats != null}" th:with="sc=${contrats.get(l.agent().id)}">
-                <span th:if="${sc != null and #strings.startsWith(sc, 'OK ')}" class="camp-ok" th:text="${#strings.substring(sc, 3)}">CTR</span>
-                <span th:if="${sc != null and !#strings.startsWith(sc, 'OK ')}" class="camp-low" th:text="${sc}">Sans contrat</span></td>
+              <td th:with="cat=${categoriesMembres.get(l.agent().id)}">
+                <form th:if="${peutGerer and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}" class="camp-zone-form camp-cat-form"
+                      th:action="@{/dashboard/campagnes/{id}/membres/{a}/categorie(id=${c.id},a=${l.agent().id})}" method="post">
+                  <select name="categorie" class="form-select form-select-sm" onchange="this.form.submit()" th:aria-label="'Catégorie de ' + ${l.agent().fullName}"
+                          th:classappend="${cat == null} ? 'camp-cat-vide' : ''">
+                    <option value="" th:selected="${cat == null}">— Aucune —</option>
+                    <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="${g}" th:selected="${cat == g}">Catégorie</option>
+                  </select>
+                </form>
+                <span th:unless="${peutGerer and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}"
+                      th:classappend="${cat == null} ? 'camp-low' : ''" th:text="${cat} ?: 'Aucune'">—</span></td>
               <td th:if="${peutGerer and c.ouverte}">
                 <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
                       th:data-confirm="'Retirer ' + ${l.agent().fullName} + ' de l’équipe de la campagne ?'" data-confirm-ok="Retirer" data-confirm-danger>
@@ -235,15 +243,14 @@
         <h2 class="mb-0">Grille de rémunération</h2>
         <span class="camp-badge camp-prep" th:text="${grille.size()} + ' catégorie(s)'">0</span>
       </div>
-      <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
-        Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.
-        Journalier : transport + prime par jour de présence. Mensuel : transport + prime par mois.
-        L'extra (0 par défaut, par jour ou par mois selon le contrat) se fixe agent par agent
+      <p class="acc-card-sub">Montants fixés une fois par catégorie : chaque membre de l'équipe est payé selon la catégorie choisie à son affectation.
+        Journalier : (transport + prime + extra) par jour de présence. Mensuel : (transport + prime + extra) par mois.
+        Changer un montant vaut pour tous les membres de la catégorie (les états de paie déjà validés ne changent pas). Suivi des paiements
         dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</p>
-      <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>
+      <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : ajoutez-en pour payer les membres de l'équipe.</p>
       <div class="table-responsive" th:unless="${grille.isEmpty()}">
         <table class="households-table grille-table">
-          <thead><tr><th>Catégorie</th><th>Mode</th><th class="num">Montant</th><th class="num">Contrats</th>
+          <thead><tr><th>Catégorie</th><th>Mode</th><th class="num">Montant</th><th class="num">Membres</th>
             <th>Mis à jour</th><th th:if="${peutGererGrille}" class="col-actions">Actions</th></tr></thead>
           <tbody>
             <tr th:each="l : ${grille}" th:with="b=${l.bareme()}">
@@ -251,7 +258,7 @@
               <td><span class="grille-mode" th:classappend="'m-' + ${b.mode.name().toLowerCase()}" th:text="${b.mode.label()}">mode</span></td>
               <td class="num"><strong th:text="${b.lisible}">500 CDF</strong>
                 <small class="d-block text-muted" th:if="${b.decomposition != null}" th:text="${b.decomposition}">transport + prime</small></td>
-              <td class="num" th:text="${l.contrats()}">0</td>
+              <td class="num" th:text="${l.membres()}">0</td>
               <td><small th:text="${#temporals.format(b.majLe, 'dd/MM/yyyy HH:mm')} + (${b.majPar != null} ? ' · ' + ${b.majPar} : '')">date</small></td>
               <td th:if="${peutGererGrille}" class="col-actions">
                 <details class="grille-edit">
@@ -271,6 +278,8 @@
                            th:value="${b.transport != null} ? ${b.transport.stripTrailingZeros().toPlainString()} : ''">
                     <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime" aria-label="Prime"
                            th:value="${b.prime != null} ? ${b.prime.stripTrailingZeros().toPlainString()} : ''">
+                    <input name="extra" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Extra / jour" title="Extra" aria-label="Extra"
+                           th:value="${b.extra != null} ? ${b.extra.stripTrailingZeros().toPlainString()} : ''">
                     <select name="devise" class="form-select form-select-sm">
                       <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${b.devise == dv}">CDF</option></select>
                     <button class="btn btn-sm btn-primary">Enregistrer</button>
@@ -299,6 +308,7 @@
         <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" aria-label="Montant">
         <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport" aria-label="Transport">
         <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime" aria-label="Prime">
+        <input name="extra" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Extra / jour" title="Extra" aria-label="Extra">
         <select name="devise" class="form-select form-select-sm">
           <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}">CDF</option></select>
         <button class="btn btn-sm btn-primary">Ajouter</button>
@@ -322,6 +332,13 @@
         </div>
         <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true" checked>
           <span>Ajouter aussi leurs équipes (membres affectés aux zones de la campagne) : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur</span></label>
+        <label class="camp-categorie mt-2" th:unless="${categoriesGrille.isEmpty()}">Catégorie (grille de rémunération)
+          <select name="categorie" class="form-select form-select-sm" required>
+            <option value="" selected disabled>Choisir la catégorie…</option>
+            <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="${g}">Catégorie</option>
+          </select>
+          <small class="text-muted">Elle vaut pour toutes les personnes ajoutées ; elle se change ensuite personne par personne dans le tableau de l'équipe.</small></label>
+        <p th:if="${categoriesGrille.isEmpty()}" class="text-muted small mt-2">La grille de rémunération n'a pas encore de catégorie : les personnes ajoutées n'en auront pas (à choisir ensuite).</p>
         <button type="submit" class="btn btn-primary mt-2">Ajouter à l'équipe</button>
       </form>
     </section>

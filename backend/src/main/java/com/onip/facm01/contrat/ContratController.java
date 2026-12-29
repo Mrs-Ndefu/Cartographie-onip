@@ -154,13 +154,16 @@ public class ContratController {
         model.addAttribute("today", ContratService.today());
         model.addAttribute("autres", service.deDossier(c.getDossier().getId()).stream().filter(x -> !x.getId().equals(id)).toList());
         model.addAttribute("renouvele", c.getRenouvelleId() == null ? null : service.get(c.getRenouvelleId()));
+        model.addAttribute("affectations", service.campagnesDe(c));
         return "contrat-detail";
     }
 
     @GetMapping("/dashboard/contrats/{id}/imprimer")
     public String imprimer(@PathVariable UUID id, Authentication auth, Model model) {
         viewer(auth, model);
-        model.addAttribute("c", contrat(id));
+        Contrat c = contrat(id);
+        model.addAttribute("c", c);
+        model.addAttribute("affectations", service.campagnesDe(c));
         return "contrat-imprimer";
     }
 

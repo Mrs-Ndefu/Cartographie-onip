@@ -52,6 +52,11 @@ public class Bareme {
     @Column(precision = 14, scale = 2)
     private BigDecimal prime;
 
+    // Extra de la catégorie (par jour ou par mois selon le mode), le même pour tous ses membres ;
+    // compris dans le montant.
+    @Column(precision = 14, scale = 2)
+    private BigDecimal extra;
+
     @Column(name = "maj_le", nullable = false)
     private Instant majLe;
 
@@ -71,9 +76,13 @@ public class Bareme {
         return PaieService.montant(montant) + " " + devise + " " + mode.unite();
     }
 
-    /** « transport 5 000 + prime 10 000 » ; null sans décomposition. */
+    /** « transport 5 000 + prime 10 000 + extra 2 000 » ; null sans décomposition. */
     public String getDecomposition() {
-        return decomposition(transport, prime);
+        String base = decomposition(transport, prime);
+        if (base == null || extra == null || extra.signum() == 0) {
+            return base;
+        }
+        return base + " + extra " + PaieService.montant(extra);
     }
 
     public static String decomposition(BigDecimal transport, BigDecimal prime) {
@@ -88,6 +97,8 @@ public class Bareme {
     public void setTransport(BigDecimal transport) { this.transport = transport; }
     public BigDecimal getPrime() { return prime; }
     public void setPrime(BigDecimal prime) { this.prime = prime; }
+    public BigDecimal getExtra() { return extra; }
+    public void setExtra(BigDecimal extra) { this.extra = extra; }
 
     public UUID getId() { return id; }
     public Campagne getCampagne() { return campagne; }

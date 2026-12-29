@@ -156,7 +156,7 @@ window.addEventListener('load', function () {
     var unite = jour ? ' / jour' : ' / mois';
     form.querySelectorAll('.grille-jour').forEach(function (i) {
       i.hidden = !(jour || mois);
-      i.placeholder = (i.name === 'prime' ? 'Prime' : 'Transport') + unite;
+      i.placeholder = (i.name === 'prime' ? 'Prime' : i.name === 'extra' ? 'Extra' : 'Transport') + unite;
     });
     form.querySelectorAll('.grille-autre').forEach(function (i) {
       i.hidden = jour || mois;

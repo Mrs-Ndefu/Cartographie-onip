@@ -93,12 +93,17 @@ public class PaieService {
     private final ObjectifJournalierService objectifs;
     private final com.onip.facm01.notification.NotificationService notifications;
     private final com.onip.facm01.agent.AgentRepository comptes;
+    private final com.onip.facm01.campagne.CampagneMembreRepository membres;
+    private final com.onip.facm01.contrat.BaremeRepository baremes;
 
     public PaieService(EtatPaieRepository etats, LignePaieRepository lignes, RetenueRepository retenues,
                        ProfilPaieRepository profils, JournalPaieRepository journal, DossierRepository dossiers,
                        ContratRepository contrats, AttendanceRepository presences, CongeService conges,
                        NamedParameterJdbcTemplate jdbc, ObjectifJournalierService objectifs,
-                       com.onip.facm01.notification.NotificationService notifications, com.onip.facm01.agent.AgentRepository comptes) {
+                       com.onip.facm01.notification.NotificationService notifications, com.onip.facm01.agent.AgentRepository comptes,
+                       com.onip.facm01.campagne.CampagneMembreRepository membres, com.onip.facm01.contrat.BaremeRepository baremes) {
+        this.membres = membres;
+        this.baremes = baremes;
         this.etats = etats;
         this.lignes = lignes;
         this.retenues = retenues;
@@ -286,6 +291,12 @@ public class PaieService {
         Map<UUID, ProfilPaie> profilsParDossier = profils.findAll().stream().collect(Collectors.toMap(ProfilPaie::getDossierId, p -> p));
         Map<UUID, List<Contrat>> contratsParDossier = contrats.findAll().stream()
                 .collect(Collectors.groupingBy(c -> c.getDossier().getId()));
+        // Membres d'une campagne avec une catégorie : payés selon la grille de la campagne.
+        Map<UUID, List<com.onip.facm01.campagne.CampagneMembre>> membresParCompte = membres.findAll().stream()
+                .filter(m -> m.getCategorie() != null)
+                .collect(Collectors.groupingBy(m -> m.getAgent().getId()));
+        Map<UUID, List<com.onip.facm01.contrat.Bareme>> grilles = baremes.findAll().stream()
+                .collect(Collectors.groupingBy(b -> b.getCampagne().getId()));
 
         List<LignePaie> nouvelles = new ArrayList<>();
         for (Dossier d : dossiers.findAll()) {
@@ -309,9 +320,36 @@ public class PaieService {
                 nouvelles.add(finir(l, d, paiement, anciennes, actives));
             }
 
-            // Contrats du mois.
+            // Campagnes du mois : catégorie choisie à l'affectation × grille de la campagne.
+            Set<UUID> payeesParCampagne = new HashSet<>();
+            UUID compteDossier = d.getAgent() == null ? null : d.getAgent().getId();
+            for (com.onip.facm01.campagne.CampagneMembre m : compteDossier == null ? List.<com.onip.facm01.campagne.CampagneMembre>of()
+                    : membresParCompte.getOrDefault(compteDossier, List.of())) {
+                com.onip.facm01.campagne.Campagne camp = m.getCampagne();
+                com.onip.facm01.contrat.Bareme bar = grilles.getOrDefault(camp.getId(), List.of()).stream()
+                        .filter(x -> com.onip.facm01.contrat.GrilleService.cle(x.getFonction())
+                                .equals(com.onip.facm01.contrat.GrilleService.cle(m.getCategorie())))
+                        .findFirst().orElse(null);
+                if (bar == null) {
+                    continue;
+                }
+                payeesParCampagne.add(camp.getId());
+                LocalDate a = max(max(camp.getDateDebut(), debut), entree);
+                LocalDate b = min(camp.getDateFin() == null ? fin : min(camp.getDateFin(), fin), sortie);
+                if (b.isBefore(a)) {
+                    continue;
+                }
+                LignePaie l = new LignePaie(e, d, null, camp, camp.getNom() + " · " + bar.getFonction(), bar.getDevise());
+                ligneCampagne(l, m, bar, compteDossier, d, a, b, joursMois);
+                nouvelles.add(finir(l, d, paiement, anciennes, actives));
+            }
+
+            // Contrats du mois (sauf ceux d'une campagne déjà payée par la catégorie de la personne).
             for (Contrat c : contratsParDossier.getOrDefault(d.getId(), List.of())) {
                 if (c.getMontant() == null || c.getModeRemuneration() == null) {
+                    continue;
+                }
+                if (c.getCampagne() != null && payeesParCampagne.contains(c.getCampagne().getId())) {
                     continue;
                 }
                 LocalDate a = c.getDateDebut().isAfter(debut) ? c.getDateDebut() : debut;
@@ -430,6 +468,85 @@ public class PaieService {
         }
         l.setRetenuesLegales(total);
         l.setDetailRetenues(detail.isEmpty() ? null : String.join(" ; ", detail));
+    }
+
+    private static LocalDate max(LocalDate x, LocalDate y) {
+        return x.isAfter(y) ? x : y;
+    }
+
+    private static LocalDate min(LocalDate x, LocalDate y) {
+        return x.isBefore(y) ? x : y;
+    }
+
+    /** Jours payés par présence : présences notées (présent, en retard) et congés payés approuvés, hors dimanches. */
+    private int[] joursPayes(Dossier d, UUID compte, LocalDate a, LocalDate b) {
+        Set<LocalDate> jours = new HashSet<>();
+        if (compte != null) {
+            presences.findForAgents(List.of(compte), a, b).stream()
+                    .filter(x -> x.getStatus().venu()).map(Attendance::getJour).forEach(jours::add);
+        }
+        int presents = jours.size();
+        for (Conge cg : conges.payesApprouves(d.getId(), a, b)) {
+            for (LocalDate j = cg.getDateDebut().isBefore(a) ? a : cg.getDateDebut();
+                 !j.isAfter(b) && !j.isAfter(cg.getDateFin()); j = j.plusDays(1)) {
+                if (j.getDayOfWeek() != DayOfWeek.SUNDAY) {
+                    jours.add(j);
+                }
+            }
+        }
+        return new int[]{presents, jours.size() - presents};
+    }
+
+    /** Ligne payée selon la catégorie d'un membre de campagne, du jour a au jour b. */
+    private void ligneCampagne(LignePaie l, com.onip.facm01.campagne.CampagneMembre m, com.onip.facm01.contrat.Bareme bar,
+                               UUID compte, Dossier d, LocalDate a, LocalDate b, int joursMois) {
+        BigDecimal taux = bar.getMontant();
+        String devise = bar.getDevise();
+        String detail = bar.getDecomposition() == null ? "" : " (" + bar.getDecomposition() + ")";
+        l.setTaux(taux);
+        switch (bar.getMode()) {
+            case JOURNALIER -> {
+                int[] j = joursPayes(d, compte, a, b);
+                int n = j[0] + j[1];
+                l.setQuantite(BigDecimal.valueOf(n));
+                l.setMontantBase(arrondi(taux.multiply(BigDecimal.valueOf(n))));
+                l.setDetailCalcul(j[0] + " jour(s) de présence" + (j[1] > 0 ? " + " + j[1] + " jour(s) de congé payé" : "")
+                        + " × " + montant(taux) + " " + devise + detail);
+            }
+            case FORFAIT -> {
+                long jours = ChronoUnit.DAYS.between(a, b) + 1;
+                l.setQuantite(BigDecimal.valueOf(jours));
+                l.setMontantBase(arrondi(taux.multiply(BigDecimal.valueOf(jours))
+                        .divide(BigDecimal.valueOf(joursMois), 6, RoundingMode.HALF_UP)));
+                l.setDetailCalcul(montant(taux) + " " + devise + " par mois" + detail
+                        + (jours < joursMois ? " × " + jours + "/" + joursMois + " jours" : ""));
+            }
+            case OBJECTIF -> {
+                int objectif = m.objectifEffectif(m.getCampagne().getObjectifJour());
+                int atteints = 0, total = 0;
+                if (compte != null) {
+                    for (Map.Entry<LocalDate, Integer> x : objectifs.foyersParJour(compte, a, b).entrySet()) {
+                        total += x.getValue();
+                        if (objectif > 0 && x.getValue() >= objectif) {
+                            atteints++;
+                        }
+                    }
+                }
+                l.setQuantite(BigDecimal.valueOf(atteints));
+                l.setMontantBase(arrondi(taux.multiply(BigDecimal.valueOf(atteints))));
+                l.setDetailCalcul(atteints + " jour(s) avec le target atteint (" + objectif + " foyers par jour ; "
+                        + total + " foyer(s) sur la période) × " + montant(taux) + " " + devise);
+                if (objectif <= 0) {
+                    l.setAlerte("Target journalier inconnu : aucun jour ne peut être compté");
+                }
+            }
+            case RENDEMENT -> {
+                int foyers = compte == null ? 0 : foyers(compte, a, b);
+                l.setQuantite(BigDecimal.valueOf(foyers));
+                l.setMontantBase(arrondi(taux.multiply(BigDecimal.valueOf(foyers))));
+                l.setDetailCalcul(foyers + " foyer(s) enregistré(s) × " + montant(taux) + " " + devise);
+            }
+        }
     }
 
     private int foyers(UUID agentId, LocalDate a, LocalDate b) {

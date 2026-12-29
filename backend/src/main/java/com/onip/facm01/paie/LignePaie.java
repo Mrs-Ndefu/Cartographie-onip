@@ -100,7 +100,8 @@ public class LignePaie {
 
     /** Clé qui retrouve la même ligne d'un calcul à l'autre (pour garder primes et retenues saisies). */
     public String cle() {
-        return dossier.getId() + "|" + (contrat == null ? "base" : contrat.getId().toString());
+        return dossier.getId() + "|" + (contrat != null ? contrat.getId().toString()
+                : campagne != null ? "campagne:" + campagne.getId() : "base");
     }
 
     public BigDecimal getBrut() {

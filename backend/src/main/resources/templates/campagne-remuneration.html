@@ -37,8 +37,8 @@
           <a class="btn btn-sm btn-outline-primary" th:href="@{/dashboard/campagnes/{id}/remuneration/jour.csv(id=${c.id},jour=${e.jour()})}">Exporter CSV</a>
         </form>
       </div>
-      <p class="acc-card-sub">Montant dû = (transport + prime + extra) × présences notées <em>présent</em> ou <em>en retard</em> par l'encadrement.
-        Les agents payés au mois sont listés plus bas ; congés payés, retenues et ajustements restent dans l'état de paie mensuel.</p>
+      <p class="acc-card-sub">Montant dû = (transport + prime + extra de la catégorie) × présences notées <em>présent</em> ou <em>en retard</em> par l'encadrement.
+        Les membres payés au mois sont listés plus bas ; congés payés, retenues et ajustements restent dans l'état de paie mensuel.</p>
 
       <section class="acc-kpis remu-kpis">
         <th:block th:each="t : ${e.totaux()}">
@@ -61,42 +61,31 @@
           <span class="acc-kpi-sub" th:text="${pct} + ' % consommé par les présences (CDF)'">-</span>
         </div>
       </section>
-      <p th:if="${e.lignes().isEmpty()}" class="text-muted mt-3">Aucun contrat payé par jour de présence dans cette campagne.</p>
+      <p th:if="${e.lignes().isEmpty()}" class="text-muted mt-3">Aucun membre payé par jour de présence dans cette campagne.</p>
       <p th:if="${!e.mensuels().isEmpty()}" class="text-muted small mt-2">
-        <a href="#mensuels" th:text="${e.mensuels().size()} + ' agent(s) payé(s) au mois'">agents au mois</a> : transport, prime et extra mensuels, plus bas.</p>
+        <a href="#mensuels" th:text="${e.mensuels().size()} + ' membre(s) payé(s) au mois'">au mois</a> : transport, prime et extra mensuels, plus bas.</p>
       <p th:if="${e.autresContrats() > 0}" class="text-muted small mt-2"
-         th:text="${e.autresContrats()} + ' autre(s) contrat(s) de la campagne (target, rendement ou sans rémunération) sont payés par l\'état de paie mensuel.'">-</p>
+         th:text="${e.autresContrats()} + ' autre(s) membre(s) (target ou rendement) sont payés par l\'état de paie mensuel.'">-</p>
+      <p th:if="${!e.sansCategorie().isEmpty()}" class="camp-low small mt-2"
+         th:text="${e.sansCategorie().size()} + ' membre(s) sans catégorie, donc non payé(s) par la campagne : ' + ${#strings.listJoin(e.sansCategorie(), ', ')} + '. Choisissez leur catégorie dans l\'équipe de la campagne.'">-</p>
     </section>
 
     <section class="acc-card mt-3" id="agents" th:unless="${e.lignes().isEmpty()}">
-      <h2>Agents payés par jour de présence</h2>
-      <p class="acc-card-sub">Transport et prime viennent de la grille de la campagne. L'extra journalier (0 par défaut) se fixe agent par agent,
-        selon notamment son rendement<span th:if="${peutFixerExtra}"> ; il s'applique à tous les jours du contrat non encore payés</span>.</p>
+      <h2>Membres payés par jour de présence</h2>
+      <p class="acc-card-sub">Transport, prime et extra viennent de la grille de la campagne, selon la catégorie de chacun.</p>
       <div class="table-scroll">
         <table class="households-table remu-table">
-          <thead><tr><th>Agent</th><th>Fonction</th><th class="num">Transport</th><th class="num">Prime</th><th class="num">Extra</th>
+          <thead><tr><th>Agent</th><th>Catégorie</th><th class="num">Transport</th><th class="num">Prime</th><th class="num">Extra</th>
             <th class="num">Par jour</th><th>Le <span th:text="${#temporals.format(e.jour(), 'dd/MM')}">jour</span></th><th class="num">Dû ce jour</th>
             <th class="num">Présences</th><th class="num">Cumul dû</th></tr></thead>
           <tbody>
-            <tr th:each="l : ${e.lignes()}" th:with="k=${l.contrat()}" th:classappend="${l.venuLeJour()} ? '' : 'is-muted'">
-              <td><strong th:text="${l.nom()}">Nom</strong><small class="d-block text-muted" th:text="(${l.matricule()} ?: '') + ' · ' + ${k.numero}">matricule</small></td>
-              <td th:text="${k.fonction}">Agent recenseur</td>
-              <td class="num" th:text="${k.transport != null} ? ${#numbers.formatDecimal(k.transport, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
-              <td class="num" th:text="${k.prime != null} ? ${#numbers.formatDecimal(k.prime, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
-              <td class="num">
-                <form th:if="${peutFixerExtra}" class="remu-extra" method="post"
-                      th:action="@{/dashboard/campagnes/{id}/remuneration/{k}/extra(id=${c.id},k=${k.id})}"
-                      th:attr="data-confirm='Fixer l\'extra journalier de ' + ${l.nom()} + ' à {extra} ' + ${k.devise} + ' ?'"
-                      data-confirm-texte="Il s'ajoute au transport et à la prime pour chaque jour de présence." data-confirm-ok="Enregistrer">
-                  <input type="hidden" name="jour" th:value="${e.jour()}">
-                  <input type="number" name="extra" min="0" step="0.01" class="form-control form-control-sm"
-                         th:value="${k.extra.stripTrailingZeros().toPlainString()}" aria-label="Extra journalier">
-                  <button class="btn btn-sm btn-outline-primary">OK</button>
-                </form>
-                <span th:unless="${peutFixerExtra}" th:text="${#numbers.formatDecimal(k.extra, 1, 'WHITESPACE', 0, 'POINT')}">0</span>
-                <small class="d-block text-muted" th:if="${k.extraMajPar != null}" th:text="${#temporals.format(k.extraMajLe, 'dd/MM/yyyy')} + ' · ' + ${k.extraMajPar}">maj</small>
-              </td>
-              <td class="num"><strong th:text="${#numbers.formatDecimal(l.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${k.devise}">0</strong></td>
+            <tr th:each="l : ${e.lignes()}" th:with="b=${l.bareme()}" th:classappend="${l.venuLeJour()} ? '' : 'is-muted'">
+              <td><strong th:text="${l.nom()}">Nom</strong><small class="d-block text-muted" th:text="${l.matricule()} ?: ''">matricule</small></td>
+              <td th:text="${b.fonction}">Agent recenseur</td>
+              <td class="num" th:text="${b.transport != null} ? ${#numbers.formatDecimal(b.transport, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num" th:text="${b.prime != null} ? ${#numbers.formatDecimal(b.prime, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num" th:text="${b.extra != null} ? ${#numbers.formatDecimal(b.extra, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num"><strong th:text="${#numbers.formatDecimal(l.parJour(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${b.devise}">0</strong></td>
               <td><span class="remu-statut" th:classappend="'s-' + ${#strings.toLowerCase(#strings.replace(l.statutJour(), ' ', '-'))}"
                         th:text="${l.statutJour() == 'PRESENT'} ? 'Présent' : (${l.statutJour() == 'RETARD'} ? 'En retard' : (${l.statutJour() == 'ABSENT'} ? 'Absent' : (${l.statutJour() == 'EXCUSE'} ? 'Excusé' : ${l.statutJour()})))">statut</span></td>
               <td class="num" th:text="${#numbers.formatDecimal(l.duJour(), 1, 'WHITESPACE', 0, 'POINT')}">0</td>
@@ -109,34 +98,21 @@
     </section>
 
     <section class="acc-card mt-3" id="mensuels" th:unless="${e.mensuels().isEmpty()}">
-      <h2>Agents payés au mois</h2>
-      <p class="acc-card-sub">Transport et prime du mois viennent de la grille de la campagne. L'extra mensuel (0 par défaut) se fixe agent par agent,
-        selon notamment son rendement. Total par mois = transport + prime + extra, au prorata si le mois n'est pas complet ;
+      <h2>Membres payés au mois</h2>
+      <p class="acc-card-sub">Total par mois = transport + prime + extra de la catégorie, au prorata si le mois n'est pas complet ;
         le paiement passe par l'état de paie mensuel.</p>
       <div class="table-scroll">
         <table class="households-table remu-table">
-          <thead><tr><th>Agent</th><th>Fonction</th><th class="num">Transport</th><th class="num">Prime</th>
+          <thead><tr><th>Agent</th><th>Catégorie</th><th class="num">Transport</th><th class="num">Prime</th>
             <th class="num">Extra</th><th class="num">Total par mois</th></tr></thead>
           <tbody>
-            <tr th:each="l : ${e.mensuels()}" th:with="k=${l.contrat()}">
-              <td><strong th:text="${l.nom()}">Nom</strong><small class="d-block text-muted" th:text="(${l.matricule()} ?: '') + ' · ' + ${k.numero}">matricule</small></td>
-              <td th:text="${k.fonction}">Superviseur</td>
-              <td class="num" th:text="${k.transport != null} ? ${#numbers.formatDecimal(k.transport, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
-              <td class="num" th:text="${k.prime != null} ? ${#numbers.formatDecimal(k.prime, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
-              <td class="num">
-                <form th:if="${peutFixerExtra}" class="remu-extra" method="post"
-                      th:action="@{/dashboard/campagnes/{id}/remuneration/{k}/extra(id=${c.id},k=${k.id})}"
-                      th:attr="data-confirm='Fixer l\'extra mensuel de ' + ${l.nom()} + ' à {extra} ' + ${k.devise} + ' ?'"
-                      data-confirm-texte="Il s'ajoute au transport et à la prime de chaque mois non encore payé." data-confirm-ok="Enregistrer">
-                  <input type="hidden" name="jour" th:value="${e.jour()}">
-                  <input type="number" name="extra" min="0" step="0.01" class="form-control form-control-sm"
-                         th:value="${k.extra.stripTrailingZeros().toPlainString()}" aria-label="Extra mensuel">
-                  <button class="btn btn-sm btn-outline-primary">OK</button>
-                </form>
-                <span th:unless="${peutFixerExtra}" th:text="${#numbers.formatDecimal(k.extra, 1, 'WHITESPACE', 0, 'POINT')}">0</span>
-                <small class="d-block text-muted" th:if="${k.extraMajPar != null}" th:text="${#temporals.format(k.extraMajLe, 'dd/MM/yyyy')} + ' · ' + ${k.extraMajPar}">maj</small>
-              </td>
-              <td class="num"><strong th:text="${#numbers.formatDecimal(l.parMois(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${k.devise}">0</strong></td>
+            <tr th:each="l : ${e.mensuels()}" th:with="b=${l.bareme()}">
+              <td><strong th:text="${l.nom()}">Nom</strong><small class="d-block text-muted" th:text="${l.matricule()} ?: ''">matricule</small></td>
+              <td th:text="${b.fonction}">Superviseur</td>
+              <td class="num" th:text="${b.transport != null} ? ${#numbers.formatDecimal(b.transport, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num" th:text="${b.prime != null} ? ${#numbers.formatDecimal(b.prime, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num" th:text="${b.extra != null} ? ${#numbers.formatDecimal(b.extra, 1, 'WHITESPACE', 0, 'POINT')} : '—'">0</td>
+              <td class="num"><strong th:text="${#numbers.formatDecimal(l.parMois(), 1, 'WHITESPACE', 0, 'POINT')} + ' ' + ${b.devise}">0</strong></td>
             </tr>
           </tbody>
         </table>

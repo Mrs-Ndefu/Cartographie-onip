@@ -170,9 +170,12 @@ public class CampagneService {
     private final AttendanceRepository attendanceRepository;
     private final NamedParameterJdbcTemplate jdbc;
 
+    private final com.onip.facm01.contrat.BaremeRepository baremes;
+
     public CampagneService(CampagneRepository repository, CampagneMembreRepository membres, AgentRepository agentRepository,
                            ZoneRepository zoneRepository, AttendanceRepository attendanceRepository,
-                           NamedParameterJdbcTemplate jdbc) {
+                           NamedParameterJdbcTemplate jdbc, com.onip.facm01.contrat.BaremeRepository baremes) {
+        this.baremes = baremes;
         this.repository = repository;
         this.membres = membres;
         this.agentRepository = agentRepository;
@@ -326,6 +329,42 @@ public class CampagneService {
 
     // ---------------------------------------------------------------- équipe
 
+    @Transactional(readOnly = true)
+    public List<CampagneMembre> membres(UUID campagneId) {
+        return membres.findByCampagne_Id(campagneId);
+    }
+
+    /** Catégories de la grille de rémunération de la campagne, dans l'ordre alphabétique. */
+    @Transactional(readOnly = true)
+    public List<String> categories(UUID campagneId) {
+        return baremes.findByCampagne_IdOrderByFonctionAsc(campagneId).stream()
+                .map(com.onip.facm01.contrat.Bareme::getFonction).toList();
+    }
+
+    /** Catégorie de la grille au libellé exact (null si vide) ; refusée si elle n'est pas dans la grille. */
+    private String categorieDeLaGrille(UUID campagneId, String categorie) {
+        if (categorie == null || categorie.isBlank()) {
+            return null;
+        }
+        String k = com.onip.facm01.contrat.GrilleService.cle(categorie);
+        return categories(campagneId).stream().filter(x -> com.onip.facm01.contrat.GrilleService.cle(x).equals(k)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("La catégorie « " + categorie.trim()
+                        + " » n'est pas dans la grille de rémunération de la campagne."));
+    }
+
+    /** Catégorie d'une personne de l'équipe (ligne de la grille selon laquelle elle est payée) ; vide = aucune. */
+    @Transactional
+    public CampagneMembre fixerCategorie(UUID campagneId, UUID agentId, String categorie) {
+        Campagne c = get(campagneId);
+        if (c.getStatut() == CampagneStatut.CLOTUREE) {
+            throw new IllegalArgumentException("La campagne est clôturée : les catégories ne changent plus.");
+        }
+        CampagneMembre m = membres.findByCampagne_IdAndAgent_Id(campagneId, agentId)
+                .orElseThrow(() -> new IllegalArgumentException("Cette personne n'est pas dans l'équipe de la campagne."));
+        m.setCategorie(categorieDeLaGrille(campagneId, categorie));
+        return membres.save(m);
+    }
+
     /** Objectif journalier d'une personne de l'équipe ; null = revenir à l'objectif par défaut. */
     @Transactional
     public CampagneMembre fixerObjectif(UUID campagneId, UUID agentId, Integer objectif) {
@@ -430,7 +469,14 @@ public class CampagneService {
      */
     @Transactional(noRollbackFor = IllegalArgumentException.class)
     public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String par) {
+        return ajouter(id, agentIds, equipes, null, par);
+    }
+
+    /** Avec la catégorie (ligne de la grille) donnée à toutes les personnes ajoutées. */
+    @Transactional(noRollbackFor = IllegalArgumentException.class)
+    public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String categorie, String par) {
         Campagne c = get(id);
+        String cat = categorieDeLaGrille(id, categorie);
         if (!c.isOuverte()) {
             throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer d'équipe.");
         }
@@ -484,7 +530,11 @@ public class CampagneService {
                     + " : affectation possible quand la campagne actuelle finit avant cette date.");
         }
         List<Agent> retenus = aAjouter.stream().filter(a -> !ignoresIds.contains(a.getId())).toList();
-        retenus.forEach(a -> membres.save(new CampagneMembre(c, a, par)));
+        retenus.forEach(a -> {
+            CampagneMembre m = new CampagneMembre(c, a, par);
+            m.setCategorie(cat);
+            membres.save(m);
+        });
         return new Ajout(retenus.size(), ignores);
     }
 

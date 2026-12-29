@@ -24,8 +24,8 @@ import java.util.UUID;
 @Service
 public class GrilleService {
 
-    /** Ligne affichée : la catégorie et le nombre de contrats de la campagne dans cette catégorie. */
-    public record Ligne(Bareme bareme, long contrats) {
+    /** Ligne de la grille et nombre de membres de l'équipe classés dans cette catégorie. */
+    public record Ligne(Bareme bareme, long membres) {
     }
 
     /** Profils proposés pour les catégories de la grille et la fonction des contrats (« Autre » reste possible). */
@@ -35,11 +35,14 @@ public class GrilleService {
     private final BaremeRepository repository;
     private final CampagneRepository campagnes;
     private final ContratRepository contrats;
+    private final com.onip.facm01.campagne.CampagneMembreRepository membres;
 
-    public GrilleService(BaremeRepository repository, CampagneRepository campagnes, ContratRepository contrats) {
+    public GrilleService(BaremeRepository repository, CampagneRepository campagnes, ContratRepository contrats,
+                         com.onip.facm01.campagne.CampagneMembreRepository membres) {
         this.repository = repository;
         this.campagnes = campagnes;
         this.contrats = contrats;
+        this.membres = membres;
     }
 
     /** Remplir la grille : RH et administrateurs (ceux qui préparent la paie). */
@@ -47,7 +50,7 @@ public class GrilleService {
         return role.canPreparePaie();
     }
 
-    static String cle(String fonction) {
+    public static String cle(String fonction) {
         return fonction == null ? "" : fonction.trim().replaceAll("\\s+", " ").toLowerCase(Locale.FRENCH);
     }
 
@@ -61,9 +64,9 @@ public class GrilleService {
     }
 
     public List<Ligne> lignes(UUID campagneId) {
-        List<Contrat> deCampagne = contrats.findByCampagne_Id(campagneId);
+        List<com.onip.facm01.campagne.CampagneMembre> equipe = membres.findByCampagne_Id(campagneId);
         return grille(campagneId).stream()
-                .map(b -> new Ligne(b, deCampagne.stream().filter(c -> cle(c.getFonction()).equals(cle(b.getFonction()))).count()))
+                .map(b -> new Ligne(b, equipe.stream().filter(m -> cle(m.getCategorie()).equals(cle(b.getFonction()))).count()))
                 .toList();
     }
 
@@ -92,9 +95,15 @@ public class GrilleService {
      * propre à chaque agent, s'ajoute sur son contrat). Mode mensuel : de même, transport et prime du
      * mois, le montant mensuel étant leur somme. Autres modes : le montant seul.
      */
-    @Transactional
     public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
                               BigDecimal transport, BigDecimal prime, String devise, String par) {
+        return enregistrer(campagneId, baremeId, fonction, mode, montant, transport, prime, null, devise, par);
+    }
+
+    /** Avec l'extra de la catégorie (journalier ou mensuel), compris dans le montant. */
+    @Transactional
+    public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
+                              BigDecimal transport, BigDecimal prime, BigDecimal extra, String devise, String par) {
         Campagne camp = campagnes.findById(campagneId).orElseThrow(() -> new IllegalArgumentException("Campagne introuvable."));
         if (camp.getStatut() == CampagneStatut.CLOTUREE) {
             throw new IllegalArgumentException("La campagne est clôturée : sa grille ne change plus.");
@@ -110,20 +119,23 @@ public class GrilleService {
             throw new IllegalArgumentException("Choisissez le mode de rémunération.");
         }
         boolean decompose = (mode == ModeRemuneration.JOURNALIER || mode == ModeRemuneration.FORFAIT)
-                && (transport != null || prime != null);
+                && (transport != null || prime != null || extra != null && extra.signum() > 0);
         if (decompose) {
-            for (BigDecimal v : new BigDecimal[]{transport, prime}) {
+            for (BigDecimal v : new BigDecimal[]{transport, prime, extra}) {
                 if (v != null && (v.signum() < 0 || v.scale() > 2 || v.compareTo(new BigDecimal("1000000000")) > 0)) {
-                    throw new IllegalArgumentException("Transport ou prime invalide.");
+                    throw new IllegalArgumentException("Transport, prime ou extra invalide.");
                 }
             }
-            montant = (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime);
+            extra = extra == null || extra.signum() == 0 ? null : extra;
+            montant = (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime)
+                    .add(extra == null ? BigDecimal.ZERO : extra);
         } else {
             transport = null;
             prime = null;
+            extra = null;
         }
         if (montant == null || montant.signum() <= 0) {
-            throw new IllegalArgumentException(decompose ? "Transport + prime doit être positif." : "Le montant doit être positif.");
+            throw new IllegalArgumentException(decompose ? "Transport + prime + extra doit être positif." : "Le montant doit être positif.");
         }
         if (montant.compareTo(new BigDecimal("1000000000")) > 0 || montant.scale() > 2) {
             throw new IllegalArgumentException("Montant invalide.");
@@ -144,6 +156,7 @@ public class GrilleService {
         b.setMontant(montant);
         b.setTransport(transport);
         b.setPrime(prime);
+        b.setExtra(extra);
         b.setDevise(dv);
         b.setMajLe(Instant.now());
         b.setMajPar(par);

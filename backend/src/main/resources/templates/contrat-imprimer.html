@@ -37,7 +37,7 @@
     <tr th:if="${c.dossier.telephone != null}"><th>Téléphone</th><td th:text="${c.dossier.telephone}">-</td></tr>
   </table>
   <table>
-    <tr><th>Campagne</th><td th:text="${c.campagne != null} ? ${c.campagne.nom} : '—'">-</td></tr>
+    <tr><th>Campagne</th><td th:text="${affectations.isEmpty()} ? '—' : ${#strings.listJoin(affectations.![campagne().nom + (categorie() != null ? ' (' + categorie() + ')' : '')], ', ')}">-</td></tr>
     <tr><th>Fonction</th><td th:text="${c.fonction}">-</td></tr>
     <tr th:if="${c.grade != null}"><th>Grade</th><td th:text="${c.grade}">-</td></tr>
     <tr th:if="${c.lieuAffectation != null}"><th>Lieu d'affectation</th><td th:text="${c.lieuAffectation}">-</td></tr>

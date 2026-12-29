@@ -103,8 +103,15 @@ public class CampagneController {
         }
         model.addAttribute("t", service.tableau(c));
         model.addAttribute("c", c);
-        // Situation contractuelle de chaque membre : seulement pour qui voit les dossiers du personnel.
-        model.addAttribute("contrats", accountGuard.voitPersonnel(viewer) ? contrats.situationParCompte(c.getId()) : null);
+        // Catégorie de chaque membre (ligne de la grille selon laquelle il est payé).
+        java.util.Map<UUID, String> categories = new java.util.HashMap<>();
+        service.membres(c.getId()).forEach(m -> {
+            if (m.getCategorie() != null) {
+                categories.put(m.getAgent().getId(), m.getCategorie());
+            }
+        });
+        model.addAttribute("categoriesMembres", categories);
+        model.addAttribute("categoriesGrille", service.categories(c.getId()));
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidats(c));
         }
@@ -132,13 +139,14 @@ public class CampagneController {
                                     @RequestParam(required = false) com.onip.facm01.contrat.ModeRemuneration mode,
                                     @RequestParam(required = false) String montant, @RequestParam(required = false) String devise,
                                     @RequestParam(required = false) String transport, @RequestParam(required = false) String prime,
+                                    @RequestParam(required = false) String extra,
                                     Authentication auth, RedirectAttributes ra) {
         exigerGrille(auth);
         try {
             com.onip.facm01.contrat.Bareme b = grilles.enregistrer(id, rid, fonction, mode, nombre(montant, "Montant"),
-                    nombre(transport, "Transport"), nombre(prime, "Prime"), devise, auth.getName());
+                    nombre(transport, "Transport"), nombre(prime, "Prime"), nombre(extra, "Extra"), devise, auth.getName());
             ra.addFlashAttribute("success", "Grille : « " + b.getFonction() + " » à " + b.getLisible()
-                    + ". Les nouveaux contrats de cette catégorie prennent ce montant ; les contrats déjà enregistrés gardent le leur.");
+                    + ". Tous les membres de l'équipe classés dans cette catégorie sont payés ainsi (les états de paie déjà validés ne changent pas).");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -167,7 +175,6 @@ public class CampagneController {
         Campagne c = pourRemuneration(id, viewer);
         model.addAttribute("c", c);
         model.addAttribute("e", remunerations.etat(c, jourOuAujourdhui(jour)));
-        model.addAttribute("peutFixerExtra", accountGuard.peutFixerExtra(viewer) && c.isOuverte());
         return "campagne-remuneration";
     }
 
@@ -179,13 +186,13 @@ public class CampagneController {
         Campagne c = pourRemuneration(id, viewer);
         com.onip.facm01.paie.RemunerationCampagneService.Etat e = remunerations.etat(c, jourOuAujourdhui(jour));
         StringBuilder out = new StringBuilder("\uFEFF");
-        out.append("Matricule;Nom;Fonction;Contrat;Transport;Prime;Extra;Par jour;Devise;Présence du jour;Dû le ")
+        out.append("Matricule;Nom;Catégorie;Transport;Prime;Extra;Par jour;Devise;Présence du jour;Dû le ")
                 .append(e.jour()).append(";Présences cumulées;Cumul dû\n");
         for (var l : e.lignes()) {
-            var k = l.contrat();
-            out.append(csv(l.matricule())).append(';').append(csv(l.nom())).append(';').append(csv(k.getFonction())).append(';')
-                    .append(csv(k.getNumero())).append(';').append(n(k.getTransport())).append(';').append(n(k.getPrime())).append(';')
-                    .append(n(k.getExtra())).append(';').append(n(l.parJour())).append(';').append(k.getDevise()).append(';')
+            var b = l.bareme();
+            out.append(csv(l.matricule())).append(';').append(csv(l.nom())).append(';').append(csv(b.getFonction())).append(';')
+                    .append(n(b.getTransport())).append(';').append(n(b.getPrime())).append(';')
+                    .append(n(b.getExtra())).append(';').append(n(l.parJour())).append(';').append(b.getDevise()).append(';')
                     .append(csv(l.statutJour())).append(';').append(n(l.duJour())).append(';').append(l.presences()).append(';')
                     .append(n(l.cumul())).append('\n');
         }
@@ -211,33 +218,6 @@ public class CampagneController {
             t = "'" + t;
         }
         return "\"" + t + "\"";
-    }
-
-    @PostMapping("/{id}/remuneration/{contratId}/extra")
-    public String fixerExtra(@PathVariable UUID id, @PathVariable UUID contratId,
-                             @RequestParam(required = false) String extra,
-                             @RequestParam(required = false) String jour,
-                             Authentication auth, Model model, RedirectAttributes ra) {
-        Agent viewer = viewer(auth, model);
-        pourRemuneration(id, viewer);
-        if (!accountGuard.peutFixerExtra(viewer)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        String ancre = "#agents";
-        try {
-            var k = remunerations.fixerExtra(id, contratId, nombre(extra, "Extra"), auth.getName());
-            boolean mensuel = k.getModeRemuneration() == com.onip.facm01.contrat.ModeRemuneration.FORFAIT;
-            ra.addFlashAttribute("success", "Extra " + (mensuel ? "mensuel" : "journalier") + " de " + k.getDossier().getNomComplet() + " : "
-                    + com.onip.facm01.paie.PaieService.montant(k.getExtra()) + " " + k.getDevise() + (mensuel ? " par mois" : " par jour")
-                    + ". Les états de paie déjà validés ne changent pas.");
-            if (mensuel) {
-                ancre = "#mensuels";
-            }
-        } catch (IllegalArgumentException e) {
-            ra.addFlashAttribute("error", e.getMessage());
-        }
-        String q = jour != null && jour.matches("\\d{4}-\\d{2}-\\d{2}") ? "?jour=" + jour : "";
-        return "redirect:/dashboard/campagnes/" + id + "/remuneration" + q + ancre;
     }
 
     static BigDecimal nombre(String v, String champ) {
@@ -322,9 +302,10 @@ public class CampagneController {
     @PostMapping("/{id}/membres")
     public String ajouterMembres(@PathVariable UUID id, @RequestParam(required = false) List<UUID> agents,
                                  @RequestParam(defaultValue = "false") boolean equipes,
+                                 @RequestParam(required = false) String categorie,
                                  Authentication auth, RedirectAttributes ra) {
         try {
-            CampagneService.Ajout r = service.ajouter(id, agents, equipes, auth.getName());
+            CampagneService.Ajout r = service.ajouter(id, agents, equipes, categorie, auth.getName());
             ra.addFlashAttribute("success", r.ajoutes() + " personne(s) ajoutée(s) à l'équipe."
                     + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté : "
                     + String.join(", ", r.superviseursIgnores()) + "."));
@@ -347,6 +328,19 @@ public class CampagneController {
 
     // Objectif journalier d'une personne de l'équipe ; vide = objectif par défaut de la campagne
     // (administrateurs, cf. SecurityConfig : POST /dashboard/campagnes/**).
+    @PostMapping("/{id}/membres/{agentId}/categorie")
+    public String categorieMembre(@PathVariable UUID id, @PathVariable UUID agentId,
+                                  @RequestParam(required = false) String categorie, RedirectAttributes ra) {
+        try {
+            CampagneMembre m = service.fixerCategorie(id, agentId, categorie);
+            ra.addFlashAttribute("success", "Catégorie de " + m.getAgent().getFullName() + " : "
+                    + (m.getCategorie() == null ? "aucune (pas payé par la campagne)." : m.getCategorie() + "."));
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/campagnes/" + id + "#equipe";
+    }
+
     @PostMapping("/{id}/membres/{agentId}/objectif")
     public String objectifMembre(@PathVariable UUID id, @PathVariable UUID agentId,
                                  @RequestParam(required = false) Integer objectif, RedirectAttributes ra) {

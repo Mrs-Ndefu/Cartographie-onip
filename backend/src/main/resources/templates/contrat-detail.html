@@ -45,7 +45,7 @@
           <span class="camp-badge" th:classappend="${statutContrat.css()}" th:text="${statutContrat.label()}">st</span>
           <span class="det-chip" th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">période</span>
           <span class="det-chip" th:text="${c.fonction}">fonction</span>
-          <span class="det-chip" th:if="${c.campagne != null}" th:text="${c.campagne.nom}">campagne</span>
+          <span class="det-chip" th:each="af : ${affectations}" th:text="${af.campagne().nom}">campagne</span>
         </div>
       </div>
       <div class="det-hero-actions">
@@ -59,8 +59,10 @@
         <dl class="pers-dl">
           <dt>Personne</dt><dd><a th:href="@{/dashboard/personnel/{id}(id=${c.dossier.id})}" th:text="${c.dossier.nomComplet}">Nom</a>
             <span class="text-muted" th:text="' · ' + ${c.dossier.matricule}">MAT</span></dd>
-          <dt>Campagne</dt><dd><a th:if="${c.campagne != null}" th:href="@{/dashboard/campagnes/{id}(id=${c.campagne.id})}" th:text="${c.campagne.nom}">c</a>
-            <span th:unless="${c.campagne != null}">—</span></dd>
+          <dt>Campagne</dt><dd><th:block th:each="af, it : ${affectations}">
+              <a th:href="@{/dashboard/campagnes/{id}(id=${af.campagne().id})}" th:text="${af.campagne().nom}">c</a>
+              <span class="text-muted" th:text="' · ' + (${af.categorie()} ?: 'catégorie à choisir')">cat</span><br th:unless="${it.last}"></th:block>
+            <span th:if="${affectations.isEmpty()}">Pas affecté à une campagne</span></dd>
           <dt>Fonction</dt><dd th:text="${c.fonction}">-</dd>
           <th:block th:if="${c.grade != null}"><dt>Grade</dt><dd th:text="${c.grade}">-</dd></th:block>
           <dt>Lieu d'affectation</dt><dd th:text="${c.lieuAffectation} ?: '—'">-</dd>

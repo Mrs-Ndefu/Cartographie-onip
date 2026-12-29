@@ -2,7 +2,7 @@ package com.onip.facm01.contrat;
 
 /** Nature de l'engagement. L'ordre de mission concerne un agent de l'ONIP affecté à une campagne. */
 public enum TypeContrat {
-    CONTRAT_CAMPAGNE("Contrat de campagne"),
+    CONTRAT_CAMPAGNE("Contrat temporaire"),
     PRESTATION("Contrat de prestation"),
     ORDRE_MISSION("Ordre de mission (agent ONIP)");
 

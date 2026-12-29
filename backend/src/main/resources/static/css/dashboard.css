@@ -5395,3 +5395,8 @@ label > .choix-libre { display: flex; }
 .notif-date { display: block; margin-bottom: 0.4rem; font-size: 0.7rem; color: var(--bs-secondary-color, #6b7280); }
 .notif-tout-lire { margin: 0.2rem 0 0.4rem; }
 .notif-popover { max-height: 70vh; overflow-y: auto; }
+
+/* Catégorie (ligne de la grille) de chaque membre de l'équipe, et choix à l'ajout. */
+.camp-cat-form select { min-width: 10.5rem; }
+.camp-cat-form select.camp-cat-vide { border-color: #f59e0b; background-color: #fffbeb; }
+.camp-categorie { display: flex; flex-direction: column; gap: 0.25rem; max-width: 26rem; font-size: 0.8rem; font-weight: 600; }

@@ -98,10 +98,7 @@ class ContratTest {
                 .hasMessageContaining("avant la campagne");
         assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(61), ModeRemuneration.JOURNALIER, "10000"), "t"))
                 .hasMessageContaining("après la campagne");
-        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(10), ModeRemuneration.JOURNALIER, null), "t"))
-                .hasMessageContaining("montant");
-        assertThatThrownBy(() -> service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, null, DEBUT, DEBUT.plusDays(10), ModeRemuneration.JOURNALIER, "10000"), "t"))
-                .hasMessageContaining("campagne");
+        // Montant et campagne facultatifs : les membres d'une campagne sont payés selon la grille et leur catégorie.
 
         // Contrat valide : le compte de la personne rejoint l'équipe de la campagne.
         ContratService.Creation r = service.creer(f(recrue, TypeContrat.CONTRAT_CAMPAGNE, c, DEBUT, DEBUT.plusDays(30), ModeRemuneration.RENDEMENT, "500"), "t");

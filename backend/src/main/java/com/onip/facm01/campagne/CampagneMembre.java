@@ -39,6 +39,14 @@ public class CampagneMembre {
     @Column(name = "objectif_jour")
     private Integer objectifJour;
 
+    /**
+     * Catégorie choisie à l'affectation (ligne de la grille de rémunération de la campagne) : la
+     * personne est payée selon cette ligne. Null : pas encore de catégorie, rien n'est payé par la
+     * campagne.
+     */
+    @Column(length = 120)
+    private String categorie;
+
     protected CampagneMembre() {
     }
 
@@ -57,6 +65,8 @@ public class CampagneMembre {
     public String getAjoutePar() { return ajoutePar; }
     public Integer getObjectifJour() { return objectifJour; }
     public void setObjectifJour(Integer objectifJour) { this.objectifJour = objectifJour; }
+    public String getCategorie() { return categorie; }
+    public void setCategorie(String categorie) { this.categorie = categorie; }
 
     /**
      * Objectif journalier retenu (target) : celui saisi pour la personne, sinon l'objectif par
