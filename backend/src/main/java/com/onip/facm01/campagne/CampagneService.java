@@ -419,7 +419,7 @@ public class CampagneService {
                 detail = "Non affecté à une campagne";
             } else if (pris != null) {
                 etat = "PRIS";
-                detail = encorePris(pris);
+                detail = resteDans(pris.getCampagne());
             } else {
                 Campagne actuelle = siennes.get(0).getCampagne();
                 etat = "LIBRE";
@@ -452,6 +452,18 @@ public class CampagneService {
     static boolean chevauche(Campagne actuelle, Campagne nouvelle) {
         return !actuelle.getId().equals(nouvelle.getId())
                 && (actuelle.getDateFin() == null || !actuelle.getDateFin().isBefore(nouvelle.getDateDebut()));
+    }
+
+    /** « Il lui reste 12 jour(s) dans « Y » (jusqu'au 31/01/2027) », pour la liste des personnes à ajouter. */
+    static String resteDans(Campagne a) {
+        if (a.getDateFin() == null) {
+            return "Pris par « " + a.getNom() + " », sans date de fin";
+        }
+        LocalDate auj = com.onip.facm01.attendance.AttendanceService.today();
+        LocalDate depuis = a.getDateDebut().isAfter(auj) ? a.getDateDebut() : auj;
+        long jours = java.time.temporal.ChronoUnit.DAYS.between(depuis, a.getDateFin()) + 1;
+        return "Il lui reste " + Math.max(jours, 0) + " jour(s) dans « " + a.getNom() + " » (jusqu'au "
+                + a.getDateFin().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")";
     }
 
     /** « X a encore 12 jour(s) dans sa campagne actuelle « Y » (jusqu'au 31/01/2027) ». */
