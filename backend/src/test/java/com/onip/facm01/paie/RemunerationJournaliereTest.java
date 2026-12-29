@@ -193,6 +193,62 @@ class RemunerationJournaliereTest {
     }
 
     @Test
+    void arriveeApresLaFinDeSaCampagneActuelle() {
+        LocalDate m = YearMonth.now(KIN).minusMonths(9).atDay(10);
+        Campagne formation = campagnes.creer(new CampagneService.Formulaire("Formation " + u(), null, m.minusDays(5), m.plusDays(2),
+                null, List.of(), 100, null, null), "t");
+        Campagne masina = campagnes.creer(new CampagneService.Formulaire("Masina " + u(), null, m, m.plusDays(25),
+                null, List.of(), 100, null, null), "t");
+        Campagne longue = campagnes.creer(new CampagneService.Formulaire("Longue " + u(), null, m.minusDays(5), m.plusDays(9),
+                null, List.of(), 100, null, null), "t");
+        grilles.enregistrer(formation.getId(), null, "Agent", ModeRemuneration.JOURNALIER, new BigDecimal("10000"), null, null, null, "CDF", "t");
+        grilles.enregistrer(masina.getId(), null, "Agent", ModeRemuneration.JOURNALIER, new BigDecimal("20000"), null, null, null, "CDF", "t");
+        grilles.enregistrer(longue.getId(), null, "Agent", ModeRemuneration.JOURNALIER, new BigDecimal("10000"), null, null, null, "CDF", "t");
+        Agent chef = compte(AgentRole.CHEF_EQUIPE);
+        Agent agent = compte(AgentRole.AGENT);
+        Agent occupe = compte(AgentRole.AGENT);
+        Dossier d = dossier(agent, "Agent");
+        campagnes.ajouter(formation.getId(), List.of(agent.getId()), false, "Agent", "t");
+        campagnes.ajouter(longue.getId(), List.of(occupe.getId()), false, "Agent", "t");
+
+        // 3 jours restants : proposé, arrivée le lendemain de sa fin. 10 jours restants : encore pris.
+        var cands = campagnes.candidatsTous(masina);
+        assertThat(cands).filteredOn(k -> k.agent().getId().equals(agent.getId())).singleElement().satisfies(k -> {
+            assertThat(k.etat()).isEqualTo("BIENTOT");
+            assertThat(k.selectionnable()).isTrue();
+            assertThat(k.detail()).contains("arrivée le " + m.plusDays(3).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        });
+        assertThat(cands).filteredOn(k -> k.agent().getId().equals(occupe.getId())).singleElement()
+                .satisfies(k -> assertThat(k.etat()).isEqualTo("PRIS"));
+        assertThatThrownBy(() -> campagnes.ajouter(masina.getId(), List.of(occupe.getId()), false, "Agent", "t"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("moins de 7 jours");
+        CampagneService.Ajout r = campagnes.ajouter(masina.getId(), List.of(agent.getId()), false, "Agent", "t");
+        assertThat(r.arrivees()).singleElement().asString().contains(agent.getFullName());
+
+        for (int i = 0; i < 6; i++) {
+            presence(agent, m.plusDays(i), AttendanceStatus.PRESENT, chef);
+        }
+        // Jours 0-2 payés par la formation, jours 3-5 par Masina : jamais deux fois.
+        Campagne f = campagneRepository.findById(formation.getId()).orElseThrow();
+        Campagne ms = campagneRepository.findById(masina.getId()).orElseThrow();
+        var avant = remunerations.etat(ms, m.plusDays(1));
+        assertThat(avant.lignes().get(0).statutJour()).startsWith("arrive le");
+        assertThat(avant.lignes().get(0).duJour()).isEqualByComparingTo("0");
+        assertThat(remunerations.etat(ms, m.plusDays(5)).lignes().get(0).cumul()).isEqualByComparingTo("60000");
+        assertThat(remunerations.etat(f, m.plusDays(5)).lignes().get(0).cumul()).isEqualByComparingTo("30000");
+        assertThat(remunerations.dusParCompte(List.of(agent.getId()), m.plusDays(5)).get(agent.getId()))
+                .singleElement().satisfies(x -> assertThat(x.cumul()).isEqualByComparingTo("90000"));
+        assertThat(campagnes.tableau(ms).groupes()).flatExtracting(g -> g.lignes())
+                .filteredOn(l -> l.agent().getId().equals(agent.getId())).singleElement()
+                .satisfies(l -> assertThat(l.arrivee()).isEqualTo(m.plusDays(3)));
+
+        EtatPaie e = paie.creer(m, "rh");
+        assertThat(paie.lignes(e.getId())).filteredOn(x -> x.getDossier().getId().equals(d.getId()) && x.getCampagne() != null)
+                .extracting(x -> x.getCampagne().getId(), x -> x.getMontantBase().intValue())
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple(f.getId(), 30000), org.assertj.core.groups.Tuple.tuple(ms.getId(), 60000));
+    }
+
+    @Test
     void transportPrimeEtExtraParJourDePresence() throws Exception {
         LocalDate m = YearMonth.now(KIN).minusMonths(6).atDay(1);
         Campagne c = campagnes.creer(new CampagneService.Formulaire("Remu " + u(), null, m.minusMonths(1), m.plusMonths(2).minusDays(1),

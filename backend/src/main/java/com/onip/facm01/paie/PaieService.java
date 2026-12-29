@@ -334,7 +334,7 @@ public class PaieService {
                     continue;
                 }
                 payeesParCampagne.add(camp.getId());
-                LocalDate a = max(max(camp.getDateDebut(), debut), entree);
+                LocalDate a = max(max(m.debutPourLui(), debut), entree);
                 LocalDate b = min(camp.getDateFin() == null ? fin : min(camp.getDateFin(), fin), sortie);
                 if (b.isBefore(a)) {
                     continue;

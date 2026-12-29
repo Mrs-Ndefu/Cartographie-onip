@@ -216,7 +216,9 @@
             <tr th:each="l : ${g.lignes()}" th:class="'camp-role-' + ${#strings.toLowerCase(l.agent().role.name())}">
               <td><a th:href="@{/dashboard/presences/{id}(id=${l.agent().id})}" th:text="${l.agent().fullName}" th:if="${l.agent().role.name() == 'AGENT' and menuRole != null and menuRole.canViewPresences()}">Nom</a>
                   <span th:unless="${l.agent().role.name() == 'AGENT' and menuRole != null and menuRole.canViewPresences()}" th:text="${l.agent().fullName}">Nom</span>
-                  <small class="d-block text-muted" th:text="${l.agent().matricule}">ONIP-0001</small></td>
+                  <small class="d-block text-muted" th:text="${l.agent().matricule}">ONIP-0001</small>
+                  <small th:if="${l.arrivee() != null and l.arrivee().isAfter(c.dateDebut)}" class="d-block camp-arrivee"
+                         th:text="'Arrive le ' + ${#temporals.format(l.arrivee(), 'dd/MM/yyyy')} + ' (fin de sa campagne précédente)'">Arrive le</small></td>
               <td><span class="agent-role-badge" th:text="${l.agent().role.label()}">Agent</span></td>
               <td th:text="${l.encadrant()}">Chef</td>
               <td th:with="zm=${zonesEquipe.get(l.agent().id)}">
@@ -359,9 +361,10 @@
         <div class="camp-ajout-filtres">
           <select class="form-select form-select-sm camp-dispo" aria-label="Disponibilité"
                   onchange="this.form.dispatchEvent(new Event('filtrer'))">
-            <option value="DISPO" selected>Disponibles (non affectés et libres à la date de début)</option>
+            <option value="DISPO" selected>Disponibles (non affectés, libres ou finissant bientôt)</option>
             <option value="NON_AFFECTE">Non affectés à une campagne</option>
             <option value="LIBRE">Libres à la date de début (campagne actuelle finie avant)</option>
+            <option value="BIENTOT">Finissent une autre campagne dans moins de 7 jours (arrivée différée)</option>
             <option value="PRIS">Encore pris par une autre campagne</option>
             <option value="TOUS">Tous</option>
           </select>

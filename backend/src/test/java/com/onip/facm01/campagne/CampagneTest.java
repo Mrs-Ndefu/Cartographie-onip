@@ -71,7 +71,7 @@ class CampagneTest {
         Campagne b = campagne("B");
         assertThatThrownBy(() -> service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("jour(s) dans sa campagne actuelle")
-                .hasMessageContaining("affectation possible quand la campagne actuelle finit avant");
+                .hasMessageContaining("affectation possible quand la campagne actuelle finit moins de 7 jours");
         // Une campagne qui commence après la fin de la sienne : l'affectation passe.
         LocalDate apres = a.getDateFin().plusDays(1);
         Campagne suivante = service.creer(new CampagneService.Formulaire("Suite " + UUID.randomUUID().toString().substring(0, 6), null,

@@ -19,7 +19,7 @@ public interface CampagneMembreRepository extends JpaRepository<CampagneMembre, 
 
     boolean existsByAgent_Id(UUID agentId);
 
-    /** Appartenances à une campagne non clôturée (au plus une par agent). */
+    /** Appartenances à une campagne non clôturée (deux possibles quand la personne finit une campagne en arrivant dans une autre). */
     @Query("select m from CampagneMembre m where m.agent.id in :agentIds and m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
     List<CampagneMembre> findOuvertesForAgents(@Param("agentIds") Collection<UUID> agentIds);
 

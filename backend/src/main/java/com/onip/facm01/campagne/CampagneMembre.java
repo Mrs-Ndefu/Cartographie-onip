@@ -47,6 +47,13 @@ public class CampagneMembre {
     @Column(length = 120)
     private String categorie;
 
+    /**
+     * Jour d'arrivée dans la campagne quand la personne finissait encore une autre campagne au
+     * début de celle-ci (lendemain de la fin de l'autre). Null : présente dès le début.
+     */
+    @Column(name = "date_arrivee")
+    private java.time.LocalDate dateArrivee;
+
     protected CampagneMembre() {
     }
 
@@ -67,6 +74,19 @@ public class CampagneMembre {
     public void setObjectifJour(Integer objectifJour) { this.objectifJour = objectifJour; }
     public String getCategorie() { return categorie; }
     public void setCategorie(String categorie) { this.categorie = categorie; }
+    public java.time.LocalDate getDateArrivee() { return dateArrivee; }
+    public void setDateArrivee(java.time.LocalDate dateArrivee) { this.dateArrivee = dateArrivee; }
+
+    /** Premier jour où la personne compte dans la campagne : son arrivée, sinon le début de la campagne. */
+    public java.time.LocalDate debutPourLui() {
+        java.time.LocalDate d = campagne.getDateDebut();
+        return dateArrivee != null && dateArrivee.isAfter(d) ? dateArrivee : d;
+    }
+
+    /** Le jour compte pour cette personne dans la campagne (entre son arrivée et la fin). */
+    public boolean couvre(java.time.LocalDate j) {
+        return !j.isBefore(debutPourLui()) && (campagne.getDateFin() == null || !j.isAfter(campagne.getDateFin()));
+    }
 
     /**
      * Objectif journalier retenu (target) : celui saisi pour la personne, sinon l'objectif par

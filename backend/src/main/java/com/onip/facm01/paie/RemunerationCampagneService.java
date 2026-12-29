@@ -146,15 +146,17 @@ public class RemunerationCampagneService {
             BigDecimal ps = BigDecimal.ZERO;
             for (Map.Entry<LocalDate, Attendance> e : siens.entrySet()) {
                 LocalDate j = e.getKey();
-                if (!j.isBefore(debut) && !j.isAfter(fin) && e.getValue().getStatus().venu()) {
+                if (m.couvre(j) && !j.isAfter(fin) && e.getValue().getStatus().venu()) {
                     n++;
                     ps = ps.add(e.getValue().primeSpeciale());
                 }
             }
             Attendance duJour = siens.get(jour);
-            boolean dedans = dansCampagne(c, jour);
+            boolean dedans = m.couvre(jour);
             boolean paye = duJour != null && duJour.getStatus().venu() && dedans;
-            String statut = !dedans ? "hors campagne" : duJour == null ? "non noté" : duJour.getStatus().name();
+            String statut = dansCampagne(c, jour) && jour.isBefore(m.debutPourLui())
+                    ? "arrive le " + m.debutPourLui().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    : !dedans ? "hors campagne" : duJour == null ? "non noté" : duJour.getStatus().name();
             BigDecimal cumul = parJour.multiply(BigDecimal.valueOf(n)).add(ps);
             BigDecimal du = paye ? parJour.add(duJour.primeSpeciale()) : BigDecimal.ZERO;
             lignes.add(new Ligne(m, b, m.getAgent().getFullName(), m.getAgent().getMatricule(), parJour, n, cumul, statut, du, ps));
@@ -224,14 +226,14 @@ public class RemunerationCampagneService {
                 BigDecimal speciale = BigDecimal.ZERO;
                 if (b.getMode() == ModeRemuneration.OBJECTIF) {
                     int objectif = m.objectifEffectif(c.getObjectifJour());
-                    for (Integer f : objectifs.foyersParJour(compte, c.getDateDebut(), fin).values()) {
+                    for (Integer f : objectifs.foyersParJour(compte, m.debutPourLui(), fin).values()) {
                         if (objectif > 0 && f >= objectif) {
                             n++;
                         }
                     }
                 } else {
                     for (Attendance a : venues.getOrDefault(compte, List.of())) {
-                        if (dansCampagne(c, a.getJour()) && !a.getJour().isAfter(fin)) {
+                        if (m.couvre(a.getJour()) && !a.getJour().isAfter(fin)) {
                             n++;
                             speciale = speciale.add(a.primeSpeciale());
                         }

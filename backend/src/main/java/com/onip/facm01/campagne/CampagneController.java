@@ -316,7 +316,9 @@ public class CampagneController {
             CampagneService.Ajout r = service.ajouter(id, agents, equipes, categorie, zone, auth.getName());
             ra.addFlashAttribute("success", r.ajoutes() + " personne(s) ajoutée(s) à l'équipe."
                     + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté : "
-                    + String.join(", ", r.superviseursIgnores()) + "."));
+                    + String.join(", ", r.superviseursIgnores()) + ".")
+                    + (r.arrivees().isEmpty() ? "" : " Arrivée après la fin de leur campagne actuelle : "
+                    + String.join(", ", r.arrivees()) + " (zone à changer à leur arrivée)."));
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

@@ -5418,6 +5418,8 @@ label > .choix-libre { display: flex; }
 .camp-etat.e-non_affecte { color: #1d6f42; }
 .camp-etat.e-libre { color: #1f5f99; }
 .camp-etat.e-pris { color: #a33a2b; }
+.camp-etat.e-bientot { color: #9a5b00; }
+.camp-arrivee { color: #9a5b00; font-size: .74rem; }
 .camp-check.is-pris { opacity: .75; cursor: not-allowed; }
 .camp-check.is-cache { display: none !important; }
 

@@ -69,6 +69,7 @@ sans risque) :
 | `migrations/2026-12-29-categorie-membre.sql` | Paie par catégorie : catégorie choisie à l'affectation à une campagne, extra par catégorie dans la grille |
 | `migrations/2026-12-29b-roles-dga.sql` | Rôles : les comptes Gestionnaire RH passent « DGA Finances et RH » ; rôle DGA Tech |
 | `migrations/2026-12-29c-prime-speciale.sql` | Prime spéciale : montant saisi par le DGA Tech, personne par personne, sur un jour de présence |
+| `migrations/2026-12-29d-date-arrivee.sql` | Arrivée différée dans une campagne (personne qui finit encore une autre campagne) |
 
 ```bash
 cd deploy && ./backup.sh
@@ -90,6 +91,8 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-29b-roles-dga.sql
 docker compose -f docker-compose.prod.yml exec -T postgres \
   psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-29c-prime-speciale.sql
+docker compose -f docker-compose.prod.yml exec -T postgres \
+  psql -U facm01 -d carto_onip_rdc -v ON_ERROR_STOP=1 < migrations/2026-12-29d-date-arrivee.sql
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 

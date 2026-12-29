@@ -59,7 +59,7 @@ public class CampagneService {
      */
     public record Ligne(Agent agent, String encadrant, int foyers, int joursTravailles, Integer moyenne,
                         int joursObjectif, Integer tauxPresence, UUID superviseurId, String superviseurNom, UUID chefId,
-                        int objectif, boolean objectifPropre) {
+                        int objectif, boolean objectifPropre, LocalDate arrivee) {
         /** La moyenne atteint-elle l'objectif journalier de la personne ? */
         public boolean moyenneAtteinte() {
             return moyenne != null && objectif > 0 && moyenne >= objectif;
@@ -388,8 +388,10 @@ public class CampagneService {
     @Transactional(readOnly = true)
     /**
      * Personne proposée pour l'équipe, quelle que soit sa zone. État : NON_AFFECTE (dans aucune
-     * campagne ouverte), LIBRE (sa campagne actuelle finit avant le début de celle-ci) ou PRIS
-     * (encore occupée à cette date : montrée, pas sélectionnable).
+     * campagne ouverte), LIBRE (sa campagne actuelle finit avant le début de celle-ci), BIENTOT (sa
+     * campagne actuelle déborde sur le début de celle-ci mais finit avant sa fin : ajoutée tout de
+     * suite, elle n'y compte qu'à partir du lendemain) ou PRIS (occupée jusqu'à la fin ou sans date
+     * de fin : montrée, pas sélectionnable).
      */
     public record Candidat(Agent agent, String etat, String detail, String zone, String equipe) {
         public boolean selectionnable() {
@@ -418,8 +420,9 @@ public class CampagneService {
                 etat = "NON_AFFECTE";
                 detail = "Non affecté à une campagne";
             } else if (pris != null) {
-                etat = "PRIS";
-                detail = resteDans(pris.getCampagne());
+                LocalDate arrivee = arrivee(siennes, c);
+                etat = arrivee == null ? "PRIS" : "BIENTOT";
+                detail = resteDans(pris.getCampagne()) + (arrivee == null ? "" : " : arrivée le " + arrivee.format(f));
             } else {
                 Campagne actuelle = siennes.get(0).getCampagne();
                 etat = "LIBRE";
@@ -518,6 +521,38 @@ public class CampagneService {
                 && (actuelle.getDateFin() == null || !actuelle.getDateFin().isBefore(nouvelle.getDateDebut()));
     }
 
+    /**
+     * Jour d'arrivée dans la nouvelle campagne d'une personne encore prise ailleurs à son début :
+     * lendemain de la fin de ses autres campagnes, si elles ont toutes une date de fin, qu'il lui
+     * reste moins de {@value #JOURS_FIN_PROCHE} jours à y faire au début de la nouvelle, et que ce
+     * jour tombe avant la fin de la nouvelle. Null : la personne reste prise.
+     */
+    /** Une personne qui finit sa campagne moins de 7 jours après le début de la nouvelle peut y être ajoutée. */
+    static final int JOURS_FIN_PROCHE = 7;
+
+    static LocalDate arrivee(Collection<CampagneMembre> siennes, Campagne nouvelle) {
+        LocalDate fin = null;
+        for (CampagneMembre m : siennes) {
+            Campagne a = m.getCampagne();
+            if (!chevauche(a, nouvelle)) {
+                continue;
+            }
+            if (a.getDateFin() == null) {
+                return null;
+            }
+            fin = fin == null || a.getDateFin().isAfter(fin) ? a.getDateFin() : fin;
+        }
+        if (fin == null) {
+            return null;
+        }
+        long reste = java.time.temporal.ChronoUnit.DAYS.between(nouvelle.getDateDebut(), fin) + 1;
+        if (reste >= JOURS_FIN_PROCHE) {
+            return null;
+        }
+        LocalDate j = fin.plusDays(1);
+        return nouvelle.getDateFin() != null && j.isAfter(nouvelle.getDateFin()) ? null : j;
+    }
+
     /** « Il lui reste 12 jour(s) dans « Y » (jusqu'au 31/01/2027) », pour la liste des personnes à ajouter. */
     static String resteDans(Campagne a) {
         if (a.getDateFin() == null) {
@@ -565,7 +600,10 @@ public class CampagneService {
     }
 
     /** Résultat d'un ajout : nombre de personnes ajoutées, superviseurs laissés de côté (déjà ailleurs). */
-    public record Ajout(int ajoutes, List<String> superviseursIgnores) {
+    public record Ajout(int ajoutes, List<String> superviseursIgnores, List<String> arrivees) {
+        public Ajout(int ajoutes, List<String> superviseursIgnores) {
+            this(ajoutes, superviseursIgnores, List.of());
+        }
     }
 
     /** Comme {@link #ajouter}, en ne rendant que le nombre de comptes ajoutés. */
@@ -661,9 +699,20 @@ public class CampagneService {
                 throw new IllegalArgumentException("Choisissez la zone de la campagne où vont les personnes venant d'une autre zone.");
             }
         }
-        List<CampagneMembre> ailleurs = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
+        List<CampagneMembre> touts = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
                 .filter(m -> chevauche(m.getCampagne(), c))
                 .toList();
+        // Encore pris au début mais libre avant la fin : ajouté, il arrive le lendemain de sa fin.
+        Map<UUID, LocalDate> arrivees = new HashMap<>();
+        Map<UUID, List<CampagneMembre>> parAgent = new HashMap<>();
+        touts.forEach(m -> parAgent.computeIfAbsent(m.getAgent().getId(), k -> new ArrayList<>()).add(m));
+        parAgent.forEach((agentId, liste) -> {
+            LocalDate j = arrivee(liste, c);
+            if (j != null) {
+                arrivees.put(agentId, j);
+            }
+        });
+        List<CampagneMembre> ailleurs = touts.stream().filter(m -> !arrivees.containsKey(m.getAgent().getId())).toList();
         // Superviseur ajouté d'office avec une équipe mais déjà pris ailleurs : on le laisse de côté.
         List<String> ignores = ailleurs.stream().filter(m -> superieurs.contains(m.getAgent().getId()))
                 .map(CampagneService::encorePris).distinct().toList();
@@ -675,20 +724,29 @@ public class CampagneService {
         if (!conflits.isEmpty()) {
             throw new IllegalArgumentException(String.join(" ; ", conflits) + ". La nouvelle campagne commence le "
                     + c.getDateDebut().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                    + " : affectation possible quand la campagne actuelle finit avant cette date.");
+                    + " : affectation possible quand la campagne actuelle finit moins de " + JOURS_FIN_PROCHE
+                    + " jours après ce début (la personne arrive alors le lendemain de sa fin).");
         }
         List<Agent> retenus = aAjouter.stream().filter(a -> !ignoresIds.contains(a.getId())).toList();
         Zone z = cible;
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        List<String> arrivent = new ArrayList<>();
         retenus.forEach(a -> {
-            if (z != null && !dansLesZones(a, zones)) {
+            LocalDate arrivee = arrivees.get(a.getId());
+            // Celui qui finit encore sa campagne garde sa zone jusqu'à son arrivée.
+            if (z != null && arrivee == null && !dansLesZones(a, zones)) {
                 appliquerZone(c, a, z);
                 agentRepository.save(a);
             }
             CampagneMembre m = new CampagneMembre(c, a, par);
             m.setCategorie(cat);
+            m.setDateArrivee(arrivee);
             membres.save(m);
+            if (arrivee != null) {
+                arrivent.add(a.getFullName() + " le " + arrivee.format(f));
+            }
         });
-        return new Ajout(retenus.size(), ignores);
+        return new Ajout(retenus.size(), ignores, arrivent);
     }
 
     @Transactional
@@ -856,6 +914,9 @@ public class CampagneService {
                 .toList();
         Map<UUID, Agent> byId = new HashMap<>();
         equipe.forEach(m -> byId.put(m.getAgent().getId(), m.getAgent()));
+        // Arrivée différée (personne qui finissait une autre campagne) : rien ne compte avant.
+        Map<UUID, LocalDate> arriveeDe = new HashMap<>();
+        equipe.forEach(m -> arriveeDe.put(m.getAgent().getId(), m.debutPourLui()));
         int agentsTerrain = (int) equipe.stream().filter(m -> m.getAgent().getRole() == AgentRole.AGENT).count();
         Integer joursPrevus = c.getDateFin() == null ? null : joursOuvrables(debut, c.getDateFin());
         int jourCourant = commencee ? joursOuvrables(debut, fin) : 0;
@@ -876,6 +937,7 @@ public class CampagneService {
             for (Map<String, Object> r : jdbc.queryForList("select agent_id, created_at, quartier from households "
                     + "where archived = false and agent_id in (:ids) and created_at >= :from and created_at < :to", p)) {
                 LocalDate d = DashboardService.jour(r.get("created_at"));
+                if (d.isBefore(arriveeDe.getOrDefault((UUID) r.get("agent_id"), debut))) continue;
                 int i = (int) (d.toEpochDay() - debut.toEpochDay());
                 if (i >= 0 && i < nbJours) {
                     parAgent.computeIfAbsent((UUID) r.get("agent_id"), k -> new int[nbJours])[i]++;
@@ -901,7 +963,8 @@ public class CampagneService {
         Map<UUID, int[]> presences = new HashMap<>(); // [venus, comptés]
         if (commencee && !byId.isEmpty()) {
             for (Attendance a : attendanceRepository.findForAgents(byId.keySet(), debut, fin)) {
-                if (a.getStatus() == AttendanceStatus.EXCUSE) continue;
+                if (a.getStatus() == AttendanceStatus.EXCUSE
+                        || a.getJour().isBefore(arriveeDe.getOrDefault(a.getAgent().getId(), debut))) continue;
                 int[] v = presences.computeIfAbsent(a.getAgent().getId(), k -> new int[2]);
                 v[1]++;
                 if (a.getStatus().venu()) v[0]++;
@@ -933,7 +996,7 @@ public class CampagneService {
             lignes.add(new Ligne(a, a.getSuperviseur() == null ? "" : a.getSuperviseur().getFullName(), f, travailles,
                     travailles == 0 ? null : Math.round((float) f / travailles), atteints, taux,
                     sup == null ? null : sup.getId(), sup == null ? null : sup.getFullName(), chef == null ? null : chef.getId(),
-                    obj, m.getObjectifJour() != null));
+                    obj, m.getObjectifJour() != null, m.getDateArrivee()));
         }
         int quartiersPrevus = (int) c.getZones().stream().flatMap(z -> z.getQuartiers().stream())
                 .map(q -> q.strip().toUpperCase(Locale.ROOT)).distinct().count();
