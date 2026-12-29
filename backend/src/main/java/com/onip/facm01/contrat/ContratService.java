@@ -394,9 +394,10 @@ public class ContratService {
         c.setMontant(montant);
         c.setDevise(devise);
         c.setDerogation(montant == null ? null : derogation);
-        boolean journalier = montant != null && mode == ModeRemuneration.JOURNALIER;
-        c.setTransport(journalier ? transport : null);
-        c.setPrime(journalier ? prime : null);
+        // Transport et prime : par jour (journalier) ou par mois (mensuel), repris de la grille.
+        boolean decompose = montant != null && (mode == ModeRemuneration.JOURNALIER || mode == ModeRemuneration.FORFAIT);
+        c.setTransport(decompose ? transport : null);
+        c.setPrime(decompose ? prime : null);
         String cond = f.conditions() == null || f.conditions().isBlank() ? null : f.conditions().trim();
         if (cond != null && cond.length() > 2000) {
             throw new IllegalArgumentException("Les conditions sont trop longues (2000 caractères au plus).");

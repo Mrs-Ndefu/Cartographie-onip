@@ -237,7 +237,8 @@
       </div>
       <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
         Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.
-        Par jour de présence : transport + prime journaliers ; l'extra journalier (0 par défaut) se fixe agent par agent
+        Journalier : transport + prime par jour de présence. Mensuel : salaire + transport + prime du mois.
+        L'extra (0 par défaut, par jour ou par mois selon le contrat) se fixe agent par agent
         dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</p>
       <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>
       <div class="table-responsive" th:unless="${grille.isEmpty()}">
@@ -265,10 +266,10 @@
                       <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" placeholder="Catégorie à saisir" th:value="${b.fonction}"></span>
                     <select name="mode" class="form-select form-select-sm">
                       <option th:each="m : ${modes}" th:if="${m.proposable() or b.mode == m}" th:value="${m}" th:text="${m.label()}" th:selected="${b.mode == m}">m</option></select>
-                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" th:value="${b.montant.stripTrailingZeros().toPlainString()}">
-                    <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport journalier"
+                    <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" aria-label="Montant" th:value="${b.montant.stripTrailingZeros().toPlainString()}">
+                    <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport" aria-label="Transport"
                            th:value="${b.transport != null} ? ${b.transport.stripTrailingZeros().toPlainString()} : ''">
-                    <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime journalière"
+                    <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime" aria-label="Prime"
                            th:value="${b.prime != null} ? ${b.prime.stripTrailingZeros().toPlainString()} : ''">
                     <select name="devise" class="form-select form-select-sm">
                       <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${b.devise == dv}">CDF</option></select>
@@ -295,9 +296,9 @@
                       <input name="fonction" class="form-control form-control-sm choix-saisie" maxlength="120" placeholder="Catégorie à saisir"></span>
         <select name="mode" class="form-select form-select-sm">
           <option th:each="m : ${modes}" th:if="${m.proposable()}" th:value="${m}" th:text="${m.label()} + ' (' + ${m.unite()} + ')'">m</option></select>
-        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant">
-        <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport journalier">
-        <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime journalière">
+        <input name="montant" type="number" min="0" step="0.01" class="form-control form-control-sm grille-autre" required placeholder="Montant" aria-label="Montant">
+        <input name="transport" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Transport / jour" title="Transport" aria-label="Transport">
+        <input name="prime" type="number" min="0" step="0.01" class="form-control form-control-sm grille-jour" placeholder="Prime / jour" title="Prime" aria-label="Prime">
         <select name="devise" class="form-select form-select-sm">
           <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}">CDF</option></select>
         <button class="btn btn-sm btn-primary">Ajouter</button>

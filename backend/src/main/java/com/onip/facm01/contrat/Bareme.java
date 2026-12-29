@@ -44,8 +44,9 @@ public class Bareme {
     @Column(nullable = false, length = 3)
     private String devise;
 
-    // Mode journalier : le montant par jour est la somme du transport et de la prime journaliers
-    // (null pour les autres modes et les lignes saisies avant cette décomposition).
+    // Mode journalier : le montant par jour est la somme du transport et de la prime journaliers.
+    // Mode mensuel : transport et prime du mois, en plus du salaire (le montant). Null pour les
+    // autres modes et les lignes saisies avant cette décomposition.
     @Column(precision = 14, scale = 2)
     private BigDecimal transport;
 
@@ -71,9 +72,33 @@ public class Bareme {
         return PaieService.montant(montant) + " " + devise + " " + mode.unite();
     }
 
-    /** « transport 5 000 + prime 10 000 » ; null sans décomposition. */
+    /** « transport 5 000 + prime 10 000 » ; au mois, « salaire … + transport … + prime … = … » ; null sans décomposition. */
     public String getDecomposition() {
+        if (mode == ModeRemuneration.FORFAIT) {
+            return decompositionMensuelle(montant, transport, prime, null);
+        }
         return decomposition(transport, prime);
+    }
+
+    /** « salaire 300 000 + transport 50 000 + prime 30 000 (+ extra) = 400 000 » ; null sans complément. */
+    public static String decompositionMensuelle(BigDecimal salaire, BigDecimal transport, BigDecimal prime, BigDecimal extra) {
+        BigDecimal t = transport == null ? BigDecimal.ZERO : transport;
+        BigDecimal p = prime == null ? BigDecimal.ZERO : prime;
+        BigDecimal x = extra == null ? BigDecimal.ZERO : extra;
+        if (salaire == null || t.signum() == 0 && p.signum() == 0 && x.signum() == 0) {
+            return null;
+        }
+        StringBuilder s = new StringBuilder("salaire ").append(PaieService.montant(salaire));
+        if (t.signum() > 0) {
+            s.append(" + transport ").append(PaieService.montant(t));
+        }
+        if (p.signum() > 0) {
+            s.append(" + prime ").append(PaieService.montant(p));
+        }
+        if (x.signum() > 0) {
+            s.append(" + extra ").append(PaieService.montant(x));
+        }
+        return s.append(" = ").append(PaieService.montant(salaire.add(t).add(p).add(x))).toString();
     }
 
     public static String decomposition(BigDecimal transport, BigDecimal prime) {

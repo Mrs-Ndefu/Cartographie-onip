@@ -378,11 +378,16 @@ public class PaieService {
                         }
                     }
                     case FORFAIT -> {
+                        // (Salaire + transport + prime + extra) du mois, au prorata des jours couverts.
                         long jours = ChronoUnit.DAYS.between(a, b) + 1;
+                        BigDecimal parMois = c.getTotalMensuel();
+                        String detail = com.onip.facm01.contrat.Bareme.decompositionMensuelle(c.getMontant(), c.getTransport(), c.getPrime(), c.getExtra());
+                        l.setTaux(parMois);
                         l.setQuantite(BigDecimal.valueOf(jours));
-                        l.setMontantBase(arrondi(c.getMontant().multiply(BigDecimal.valueOf(jours))
+                        l.setMontantBase(arrondi(parMois.multiply(BigDecimal.valueOf(jours))
                                 .divide(BigDecimal.valueOf(joursMois), 6, RoundingMode.HALF_UP)));
-                        l.setDetailCalcul(montant(c.getMontant()) + " " + c.getDevise() + " par mois" + (jours < joursMois ? " × " + jours + "/" + joursMois + " jours" : ""));
+                        l.setDetailCalcul(montant(parMois) + " " + c.getDevise() + " par mois" + (detail == null ? "" : " (" + detail + ")")
+                                + (jours < joursMois ? " × " + jours + "/" + joursMois + " jours" : ""));
                     }
                 }
                 nouvelles.add(finir(l, d, paiement, anciennes, actives));

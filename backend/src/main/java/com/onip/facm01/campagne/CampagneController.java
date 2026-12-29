@@ -223,16 +223,21 @@ public class CampagneController {
         if (!accountGuard.peutFixerExtra(viewer)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+        String ancre = "#agents";
         try {
             var k = remunerations.fixerExtra(id, contratId, nombre(extra, "Extra"), auth.getName());
-            ra.addFlashAttribute("success", "Extra journalier de " + k.getDossier().getNomComplet() + " : "
-                    + com.onip.facm01.paie.PaieService.montant(k.getExtra()) + " " + k.getDevise()
+            boolean mensuel = k.getModeRemuneration() == com.onip.facm01.contrat.ModeRemuneration.FORFAIT;
+            ra.addFlashAttribute("success", "Extra " + (mensuel ? "mensuel" : "journalier") + " de " + k.getDossier().getNomComplet() + " : "
+                    + com.onip.facm01.paie.PaieService.montant(k.getExtra()) + " " + k.getDevise() + (mensuel ? " par mois" : " par jour")
                     + ". Les états de paie déjà validés ne changent pas.");
+            if (mensuel) {
+                ancre = "#mensuels";
+            }
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
         String q = jour != null && jour.matches("\\d{4}-\\d{2}-\\d{2}") ? "?jour=" + jour : "";
-        return "redirect:/dashboard/campagnes/" + id + "/remuneration" + q + "#agents";
+        return "redirect:/dashboard/campagnes/" + id + "/remuneration" + q + ancre;
     }
 
     static BigDecimal nombre(String v, String champ) {

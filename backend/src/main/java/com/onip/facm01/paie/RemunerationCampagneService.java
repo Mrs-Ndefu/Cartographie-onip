@@ -43,8 +43,12 @@ public class RemunerationCampagneService {
     public record Total(String devise, BigDecimal jour, BigDecimal cumul, long payesJour) {
     }
 
+    /** Un agent payé au mois : salaire, transport, prime et extra mensuels. */
+    public record LigneMensuelle(Contrat contrat, String nom, String matricule, BigDecimal parMois) {
+    }
+
     public record Etat(LocalDate jour, LocalDate debut, LocalDate fin, List<Ligne> lignes, List<Total> totaux,
-                       long autresContrats) {
+                       long autresContrats, List<LigneMensuelle> mensuels) {
         /** Coût cumulé en CDF (le budget est en francs congolais). */
         public BigDecimal cumulCdf() {
             return totaux.stream().filter(t -> "CDF".equals(t.devise())).map(Total::cumul).findFirst().orElse(BigDecimal.ZERO);
@@ -134,7 +138,12 @@ public class RemunerationCampagneService {
         List<Total> totaux = parDevise.entrySet().stream()
                 .map(e -> new Total(e.getKey(), e.getValue()[0], e.getValue()[1], payesJour.getOrDefault(e.getKey(), 0L)))
                 .toList();
-        return new Etat(jour, debut, fin, lignes, totaux, deCampagne.size() - journaliers.size());
+        List<LigneMensuelle> mensuels = deCampagne.stream()
+                .filter(x -> x.getModeRemuneration() == ModeRemuneration.FORFAIT && x.getMontant() != null)
+                .map(x -> new LigneMensuelle(x, x.getDossier().getNomComplet(), x.getDossier().getMatricule(), x.getTotalMensuel()))
+                .sorted(Comparator.comparing(LigneMensuelle::nom, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        return new Etat(jour, debut, fin, lignes, totaux, deCampagne.size() - journaliers.size() - mensuels.size(), mensuels);
     }
 
     /**
@@ -204,14 +213,14 @@ public class RemunerationCampagneService {
         return c == null || (!j.isBefore(c.getDateDebut()) && (c.getDateFin() == null || !j.isAfter(c.getDateFin())));
     }
 
-    /** Extra journalier d'un agent (0 par défaut), selon notamment son rendement. */
+    /** Extra d'un agent (0 par défaut), par jour ou par mois selon son contrat, selon notamment son rendement. */
     @Transactional
     public Contrat fixerExtra(UUID campagneId, UUID contratId, BigDecimal extra, String par) {
         Contrat c = contrats.findById(contratId)
                 .filter(x -> x.getCampagne() != null && x.getCampagne().getId().equals(campagneId))
                 .orElseThrow(() -> new IllegalArgumentException("Contrat introuvable dans cette campagne."));
-        if (c.getModeRemuneration() != ModeRemuneration.JOURNALIER || c.getMontant() == null) {
-            throw new IllegalArgumentException("L'extra journalier ne concerne que les contrats payés par jour de présence.");
+        if (!c.isAvecExtra()) {
+            throw new IllegalArgumentException("L'extra ne concerne que les contrats payés par jour de présence ou au mois.");
         }
         if (!c.getCampagne().isOuverte()) {
             throw new IllegalArgumentException("La campagne est clôturée : l'extra ne change plus.");

@@ -89,7 +89,8 @@ public class GrilleService {
 
     /**
      * Mode journalier : transport et prime journaliers, le montant par jour étant leur somme (l'extra,
-     * propre à chaque agent, s'ajoute sur son contrat). Autres modes : le montant seul.
+     * propre à chaque agent, s'ajoute sur son contrat). Mode mensuel : le montant est le salaire du
+     * mois, transport et prime mensuels s'y ajoutent. Autres modes : le montant seul.
      */
     @Transactional
     public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
@@ -109,13 +110,19 @@ public class GrilleService {
             throw new IllegalArgumentException("Choisissez le mode de rémunération.");
         }
         boolean decompose = mode == ModeRemuneration.JOURNALIER && (transport != null || prime != null);
-        if (decompose) {
+        boolean mensuel = mode == ModeRemuneration.FORFAIT;
+        if (decompose || mensuel) {
             for (BigDecimal v : new BigDecimal[]{transport, prime}) {
                 if (v != null && (v.signum() < 0 || v.scale() > 2 || v.compareTo(new BigDecimal("1000000000")) > 0)) {
                     throw new IllegalArgumentException("Transport ou prime invalide.");
                 }
             }
+        }
+        if (decompose) {
             montant = (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime);
+        } else if (mensuel) {
+            transport = transport == null || transport.signum() == 0 ? null : transport;
+            prime = prime == null || prime.signum() == 0 ? null : prime;
         } else {
             transport = null;
             prime = null;

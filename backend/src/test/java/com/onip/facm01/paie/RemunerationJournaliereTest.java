@@ -195,4 +195,50 @@ class RemunerationJournaliereTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(presAdmin).doesNotContain("Montant dû");
     }
+
+    @Test
+    void salaireTransportPrimeEtExtraAuMois() throws Exception {
+        LocalDate m = YearMonth.now(KIN).minusMonths(8).atDay(1);
+        Campagne c = campagnes.creer(new CampagneService.Formulaire("Remu mois " + u(), null, m.minusMonths(1), m.plusMonths(2).minusDays(1),
+                null, List.of(), null, null, null), "t");
+
+        // Grille au mois : le montant est le salaire, transport et prime s'y ajoutent.
+        Bareme b = grilles.enregistrer(c.getId(), null, "Superviseur", ModeRemuneration.FORFAIT, new BigDecimal("300000"),
+                new BigDecimal("50000"), new BigDecimal("30000"), "CDF", "rh");
+        assertThat(b.getMontant()).isEqualByComparingTo("300000");
+        assertThat(b.getTransport()).isEqualByComparingTo("50000");
+        assertThat(b.getDecomposition()).isEqualTo("salaire 300 000 + transport 50 000 + prime 30 000 = 380 000");
+
+        Agent agent = compte(AgentRole.SUPERVISEUR);
+        PersonnelService.Formulaire v = PersonnelService.Formulaire.vide();
+        Dossier d = personnel.creer(new PersonnelService.Formulaire(null, "REMU" + u(), null, "Mois", "F", null, null, null, null,
+                v.nationalite(), null, null, null, null, null, null, TypePersonnel.RECRUE_CAMPAGNE, "Superviseur", null, null,
+                StatutPersonnel.ACTIF, null, null, null, null, null), "t");
+        personnel.lier(d.getId(), agent.getId(), "t");
+        Contrat k = contrats.creer(new ContratService.Formulaire(d.getId(), TypeContrat.CONTRAT_CAMPAGNE, c.getId(), "Superviseur", null,
+                m, m.plusMonths(1).minusDays(1), ModeRemuneration.FORFAIT, new BigDecimal("300000"), "CDF", null, null, null), "t").contrat();
+        assertThat(k.getTransport()).isEqualByComparingTo("50000");
+        assertThat(k.getPrime()).isEqualByComparingTo("30000");
+        assertThat(k.getTotalMensuel()).isEqualByComparingTo("380000");
+
+        // Extra mensuel fixé par la DGA Finances.
+        Agent dga = compte(AgentRole.DGA_FINANCES);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/remuneration/" + k.getId() + "/extra")
+                .param("extra", "20000").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
+        assertThat(contratRepository.findById(k.getId()).orElseThrow().getTotalMensuel()).isEqualByComparingTo("400000");
+
+        // Paie du mois complet : 300 000 + 50 000 + 30 000 + 20 000.
+        EtatPaie e = paie.creer(m, "rh");
+        LignePaie l = paie.lignes(e.getId()).stream().filter(x -> x.getDossier().getId().equals(d.getId())).findFirst().orElseThrow();
+        assertThat(l.getMontantBase()).isEqualByComparingTo("400000");
+        assertThat(l.getDetailCalcul()).contains("salaire 300 000 + transport 50 000 + prime 30 000 + extra 20 000 = 400 000");
+
+        // Page « Rémunération des agents » : l'agent au mois y figure, avec son extra.
+        Campagne cc = campagneRepository.findById(c.getId()).orElseThrow();
+        assertThat(remunerations.etat(cc, m.plusDays(1)).mensuels()).singleElement()
+                .satisfies(x -> assertThat(x.parMois()).isEqualByComparingTo("400000"));
+        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId() + "/remuneration").param("jour", m.plusDays(1).toString()).with(as(dga)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page).contains("Agents payés au mois").contains("400 000 CDF").contains("Extra mensuel");
+    }
 }
