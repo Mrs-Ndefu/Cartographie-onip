@@ -73,6 +73,12 @@ class PrincipalAccesRhTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post("/dashboard/personnel").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
+        // Sauf les zones : l'administrateur et le super admin non principal en créent (formulaire visible).
+        for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
+            mvc.perform(post("/dashboard/zones").param("province", "KINSHASA").param("ville", "KINSHASA")
+                    .with(user(compte[0]).roles(compte[1])).with(csrf())).andExpect(status().is3xxRedirection());
+            assertThat(page("/dashboard/zones", compte[0], compte[1])).contains("action=\"/dashboard/zones\"").doesNotContain("lecture-seule-bandeau");
+        }
 
         // Menu : les dossiers du personnel oui ; contrats, affectations, paie et rapports non.
         for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
