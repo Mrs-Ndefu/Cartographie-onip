@@ -204,7 +204,7 @@ public enum AgentRole {
         return canViewPersonnel() || this == DIRECTION_GENERALE;
     }
 
-    // Paie : préparée et soumise par le DGA Tech (et le super admin principal), validée ou rejetée par
+    // Paie : préparée par le DGA Tech ou la DGA Finances et RH (et le super admin principal), validée ou rejetée par
     // la DGA Finances et RH seule, consultée en lecture par la Direction générale une fois validée
     // (cf. PaieService, PaieController, SecurityConfig). Pas le super-superviseur : montants individuels.
     public boolean canViewPaie() {
@@ -212,7 +212,7 @@ public enum AgentRole {
     }
 
     public boolean canPreparePaie() {
-        return isAdminTier() || this == DGA_TECH;
+        return isAdminTier() || this == DGA_TECH || isDgaFinances();
     }
 
     public boolean canValidatePaie() {

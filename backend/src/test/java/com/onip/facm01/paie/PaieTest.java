@@ -279,15 +279,17 @@ class PaieTest {
         Agent dg = compte(AgentRole.DIRECTION_GENERALE);
         Agent sup = compte(AgentRole.SUPERVISEUR);
 
-        // Seul le DGA Tech prépare : ni la Direction générale, ni la DGA Finances (qui valide), ni l'ancien rôle RH.
-        for (Agent x : List.of(dg, dga, rh)) {
-            mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(x)))
-                    .andExpect(status().isForbidden());
-        }
+        // Le DGA Tech et la DGA Finances et RH préparent ; pas la Direction générale.
+        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(dg)))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(tech)))
                 .andExpect(status().is3xxRedirection());
         EtatPaie e = paie.etats().stream().filter(x -> x.getMois().equals(m)).findFirst().orElseThrow();
         String url = "/dashboard/paie/" + e.getId();
+        // La DGA Finances (et l'ancien rôle RH) peut aussi préparer : recalcul et page avec « Soumettre ».
+        mvc.perform(post(url + "/recalculer").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());
+        assertThat(mvc.perform(get(url).with(as(rh))).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("Soumettre à la DGA Finances").contains("Recalculer");
         LignePaie l = ligne(paie.lignes(e.getId()), d);
         assertThat(l.getMontantBase()).isEqualByComparingTo("150000");
 
