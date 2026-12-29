@@ -141,10 +141,13 @@ class ApkImportTest {
         var latest = tracker.latest();
         assertThat(latest.versionName()).isEqualTo("3.0");
         assertThat(latest.downloadUrl()).startsWith("https://").endsWith("/telecharger/application");
-        // Bouton sur l'accueil : administrateurs et super admins seulement ; rien sur la page de connexion.
+        // Bouton sur l'accueil : administrateurs, super admins et superviseurs ; rien sur la page de connexion.
         assertThat(mvc.perform(get("/login")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .doesNotContain("/telecharger/application");
         assertThat(mvc.perform(get("/dashboard/accueil").with(user(admin.getUsername()).roles("ADMIN")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("/telecharger/application");
+        Agent sup = compte(AgentRole.SUPERVISEUR);
+        assertThat(mvc.perform(get("/dashboard/accueil").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("/telecharger/application");
         assertThat(mvc.perform(get("/dashboard/accueil").with(user(tech.getUsername()).roles("DGA_TECH")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).doesNotContain("/telecharger/application");
