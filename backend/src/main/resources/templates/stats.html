@@ -706,7 +706,7 @@
       anonymous: /*[[${mapAnonymous}]]*/ true
     };
     const geoRows = /*[[${geo.rows}]]*/ [];
-    const BRAND = '#0f766e';
+    const BRAND = '#1d4f8c';
     const AXIS = { grid: { color: '#eef0f3' }, ticks: { color: '#5b6673', precision: 0, callback: function (v) { return window.formatCompact ? window.formatCompact(v) : v; } }, beginAtZero: true };
     const shown = geoRows.filter(function (r) { return r.foyers > 0; }).slice(0, 15);
     if (shown.length) {
@@ -767,7 +767,7 @@
     if (demo) {
       var series = [
         { label: 'Hommes', key: 'hommes', color: '#1e3a8a' },
-        { label: 'Femmes', key: 'femmes', color: '#c2410c' }
+        { label: 'Femmes', key: 'femmes', color: '#7aa7d9' }
       ].filter(function (s) {
         return demo.groups.some(function (g) { return g[s.key] > 0; });
       });

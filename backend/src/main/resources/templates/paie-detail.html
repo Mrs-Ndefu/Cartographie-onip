@@ -31,119 +31,174 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
-    <section class="acc-card">
-      <div class="camp-head">
-        <div>
-          <a th:href="@{/dashboard/paie}" class="small">← États de paie</a>
-          <h2 class="mb-0"><span th:text="${e.libelle}">mois</span>
-            <span class="camp-badge" th:classappend="${e.statut.css()}" th:text="${e.statut.label()}">st</span></h2>
-          <p class="acc-card-sub mb-0">
-            <span th:if="${e.calculeAt != null}" th:text="'Calculé le ' + ${#temporals.format(e.calculeAt, 'dd/MM/yyyy HH:mm')}">c</span>
-            <span th:if="${e.soumisAt != null}" th:text="' · soumis par ' + ${e.soumisPar}">s</span>
-            <span th:if="${e.valideAt != null}" th:text="' · validé par ' + ${e.validePar} + ' le ' + ${#temporals.format(e.valideAt, 'dd/MM/yyyy HH:mm')}">v</span>
-            <span th:if="${e.payeAt != null}" th:text="' · payé le ' + ${#temporals.format(e.payeAt, 'dd/MM/yyyy')}">p</span>
-          </p>
-        </div>
-        <div class="pers-actl">
-          <a th:href="@{/dashboard/paie/{id}/export.xlsx(id=${e.id})}" class="btn btn-sm btn-outline-secondary">Exporter (Excel)</a>
-          <a th:href="@{/dashboard/paie/{id}/bulletins(id=${e.id})}" class="btn btn-sm btn-outline-secondary" target="_blank">Bulletins de paie</a>
-          <th:block th:if="${peutPreparer and brouillon}">
-            <form th:action="@{/dashboard/paie/{id}/recalculer(id=${e.id})}" method="post" class="d-inline">
-              <button class="btn btn-sm btn-outline-primary">Recalculer</button></form>
-            <details class="d-inline-block conge-refus">
-              <summary class="btn btn-sm btn-primary">Soumettre à la DGA Finances</summary>
-              <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="pers-inline mt-1">
-                <input type="text" name="commentaire" required maxlength="500" class="form-control form-control-sm" placeholder="Commentaire pour la DGA Finances (obligatoire)">
-                <button class="btn btn-sm btn-primary">Confirmer la soumission</button>
-              </form>
-            </details>
-            <form th:action="@{/dashboard/paie/{id}/supprimer(id=${e.id})}" method="post" class="d-inline"
-                  data-confirm="Supprimer ce brouillon ?" data-confirm-ok="Supprimer" data-confirm-danger>
-              <button class="btn btn-sm btn-link text-danger">Supprimer le brouillon</button></form>
-          </th:block>
-          <th:block th:if="${peutValider and e.statut.name() == 'SOUMIS'}">
-            <details class="d-inline-block conge-refus">
-              <summary class="btn btn-sm btn-success">Valider</summary>
-              <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="pers-inline mt-1">
-                <input type="text" name="commentaire" maxlength="500" class="form-control form-control-sm" placeholder="Commentaire (facultatif)">
-                <button class="btn btn-sm btn-success">Confirmer la validation</button>
-              </form>
-            </details>
-            <details class="d-inline-block conge-refus">
-              <summary class="btn btn-sm btn-outline-danger">Rejeter</summary>
-              <form th:action="@{/dashboard/paie/{id}/rejeter(id=${e.id})}" method="post" class="pers-inline mt-1">
-                <input type="text" name="motif" required maxlength="500" class="form-control form-control-sm" placeholder="Motif du rejet (renvoyé au DGA Tech)">
-                <button class="btn btn-sm btn-danger">Confirmer le rejet</button>
-              </form>
-            </details>
-          </th:block>
-          <form th:if="${peutValider and e.statut.name() == 'VALIDE'}" th:action="@{/dashboard/paie/{id}/payer(id=${e.id})}" method="post" class="d-inline"
-                data-confirm="Confirmer que cet état a été payé ?" data-confirm-ok="Marquer comme payé">
-            <button class="btn btn-sm btn-success">Marquer payé</button></form>
-        </div>
+  <main class="acc-main ep" th:with="st=${e.statut.name()}, rejete=${e.rejetMotif != null and brouillon}">
+
+    <!-- En-tête : mois, statut, net à payer et actions du circuit. -->
+    <section class="ep-hero">
+      <div class="ep-hero-id">
+        <a th:href="@{/dashboard/paie}" class="ep-back">← États de paie</a>
+        <p class="ep-eyebrow">État de paie</p>
+        <h2><span th:text="${e.libelle}">mois</span>
+          <span class="ep-badge" th:classappend="'ep-badge-' + ${#strings.toLowerCase(st)}" th:text="${e.statut.label()}">st</span></h2>
+        <p class="ep-hero-sub">
+          <span th:text="${nbLignes} + ' ligne(s)'">0</span>
+          <span th:if="${nbAlertes > 0}" th:text="' · ' + ${nbAlertes} + ' à vérifier'">-</span>
+          <span th:if="${e.calculeAt != null}" th:text="' · calculé le ' + ${#temporals.format(e.calculeAt, 'dd/MM/yyyy HH:mm')}">c</span>
+        </p>
       </div>
-      <div th:if="${e.rejetMotif != null and brouillon}" class="alert alert-warning py-2" th:text="'Rejeté par la DGA Finances : ' + ${e.rejetMotif}">rejet</div>
-      <div th:if="${e.statut.name() == 'SOUMIS'}" class="alert alert-info py-2">En attente de la validation de la DGA Finances.</div>
-      <div th:if="${e.soumisCommentaire != null and !brouillon}" class="alert alert-light border py-2 mb-2">
-        <strong>Commentaire du DGA Tech :</strong> <span th:text="${e.soumisCommentaire}">c</span></div>
-      <div th:if="${e.valideCommentaire != null}" class="alert alert-light border py-2 mb-2">
-        <strong>Commentaire de la DGA Finances :</strong> <span th:text="${e.valideCommentaire}">c</span></div>
-      <div th:if="${brouillon and onipSansSalaire > 0}" class="alert alert-warning py-2">
-        <span th:text="${onipSansSalaire}">0</span> agent(s) de l'ONIP actif(s) sans salaire de base : renseignez-le dans leur dossier (section Paie), puis recalculez.</div>
+      <div class="ep-hero-net">
+        <th:block th:each="t : ${totaux}">
+          <span class="ep-net-label" th:text="'Net à payer · ' + ${t.devise()}">Net</span>
+          <strong class="ep-net" th:text="${t.netLisible()}">0</strong>
+          <span class="ep-net-sub" th:text="'Brut ' + ${t.brutLisible()} + ' · retenues ' + ${t.retenuesLisible()}">-</span>
+        </th:block>
+        <th:block th:if="${totaux.isEmpty()}"><span class="ep-net-label">Net à payer</span><strong class="ep-net">—</strong></th:block>
+      </div>
+      <div class="ep-hero-actions">
+        <a th:href="@{/dashboard/paie/{id}/export.xlsx(id=${e.id})}" class="ep-btn">Exporter (Excel)</a>
+        <a th:href="@{/dashboard/paie/{id}/bulletins(id=${e.id})}" class="ep-btn" target="_blank">Bulletins de paie</a>
+        <span class="ep-spacer"></span>
+        <th:block th:if="${peutPreparer and brouillon}">
+          <form th:action="@{/dashboard/paie/{id}/supprimer(id=${e.id})}" method="post" class="d-inline"
+                data-confirm="Supprimer ce brouillon ?" data-confirm-ok="Supprimer" data-confirm-danger>
+            <button class="ep-btn ep-btn-link">Supprimer le brouillon</button></form>
+          <form th:action="@{/dashboard/paie/{id}/recalculer(id=${e.id})}" method="post" class="d-inline">
+            <button class="ep-btn">Recalculer</button></form>
+          <details class="ep-pop">
+            <summary class="ep-btn ep-btn-primary">Soumettre à la DGA Finances</summary>
+            <form th:action="@{/dashboard/paie/{id}/soumettre(id=${e.id})}" method="post" class="ep-pop-card">
+              <label for="ep-com-soumettre">Commentaire pour la DGA Finances <em>obligatoire</em></label>
+              <textarea id="ep-com-soumettre" name="commentaire" required maxlength="500" rows="3" class="form-control form-control-sm"
+                        placeholder="Ex. : mois complet, primes vérifiées"></textarea>
+              <button class="btn btn-sm btn-primary">Confirmer la soumission</button>
+            </form>
+          </details>
+        </th:block>
+        <th:block th:if="${peutValider and st == 'SOUMIS'}">
+          <details class="ep-pop">
+            <summary class="ep-btn ep-btn-danger">Rejeter</summary>
+            <form th:action="@{/dashboard/paie/{id}/rejeter(id=${e.id})}" method="post" class="ep-pop-card">
+              <label for="ep-motif">Motif du rejet <em>renvoyé au DGA Tech</em></label>
+              <textarea id="ep-motif" name="motif" required maxlength="500" rows="3" class="form-control form-control-sm"></textarea>
+              <button class="btn btn-sm btn-danger">Confirmer le rejet</button>
+            </form>
+          </details>
+          <details class="ep-pop">
+            <summary class="ep-btn ep-btn-success">Valider</summary>
+            <form th:action="@{/dashboard/paie/{id}/valider(id=${e.id})}" method="post" class="ep-pop-card">
+              <label for="ep-com-valider">Commentaire <em>facultatif</em></label>
+              <textarea id="ep-com-valider" name="commentaire" maxlength="500" rows="3" class="form-control form-control-sm"></textarea>
+              <button class="btn btn-sm btn-success">Confirmer la validation</button>
+            </form>
+          </details>
+        </th:block>
+        <form th:if="${peutValider and st == 'VALIDE'}" th:action="@{/dashboard/paie/{id}/payer(id=${e.id})}" method="post" class="d-inline"
+              data-confirm="Confirmer que cet état a été payé ?" data-confirm-ok="Marquer comme payé">
+          <button class="ep-btn ep-btn-success">Marquer payé</button></form>
+      </div>
+    </section>
 
-      <section class="acc-kpis">
-        <div class="acc-kpi"><span class="acc-kpi-label">Lignes</span><span class="acc-kpi-value" th:text="${nbLignes}">0</span>
-          <span class="acc-kpi-sub" th:text="${nbAlertes} + ' à vérifier'">-</span></div>
-        <div class="acc-kpi" th:each="t : ${totaux}">
-          <span class="acc-kpi-label" th:text="'Net à payer ' + ${t.devise()}">Net</span>
-          <span class="acc-kpi-value acc-kpi-money" th:text="${t.netLisible()}">0</span>
-          <span class="acc-kpi-sub" th:text="'brut ' + ${t.brutLisible()} + ' · retenues ' + ${t.retenuesLisible()}">-</span></div>
+    <!-- Circuit : préparation, soumission, validation, paiement. -->
+    <ol class="ep-steps">
+      <li class="ep-step done">
+        <span class="ep-dot">1</span>
+        <div><strong>Préparation</strong>
+          <small th:if="${e.createdBy != null}" th:text="${noms.get(e.createdBy) ?: e.createdBy}">qui</small>
+          <small th:if="${e.calculeAt != null}" th:text="${#temporals.format(e.calculeAt, 'dd/MM/yyyy HH:mm')}">quand</small></div>
+      </li>
+      <li class="ep-step" th:classappend="${rejete} ? 'rejet' : (${e.soumisAt != null} ? 'done' : 'current')">
+        <span class="ep-dot">2</span>
+        <div><strong th:text="${rejete} ? 'Rejeté — à resoumettre' : 'Soumission'">Soumission</strong>
+          <small th:if="${e.soumisAt != null}" th:text="${noms.get(e.soumisPar) ?: e.soumisPar}">qui</small>
+          <small th:if="${e.soumisAt != null}" th:text="${#temporals.format(e.soumisAt, 'dd/MM/yyyy HH:mm')}">quand</small>
+          <small th:if="${e.soumisAt == null and !rejete}">par le DGA Tech</small></div>
+      </li>
+      <li class="ep-step" th:classappend="${e.valideAt != null} ? 'done' : (${st == 'SOUMIS'} ? 'current' : '')">
+        <span class="ep-dot">3</span>
+        <div><strong>Validation</strong>
+          <small th:if="${e.valideAt != null}" th:text="${noms.get(e.validePar) ?: e.validePar}">qui</small>
+          <small th:if="${e.valideAt != null}" th:text="${#temporals.format(e.valideAt, 'dd/MM/yyyy HH:mm')}">quand</small>
+          <small th:if="${e.valideAt == null}">DGA Finances et RH</small></div>
+      </li>
+      <li class="ep-step" th:classappend="${e.payeAt != null} ? 'done' : (${st == 'VALIDE'} ? 'current' : '')">
+        <span class="ep-dot">4</span>
+        <div><strong>Paiement</strong>
+          <small th:if="${e.payeAt != null}" th:text="${noms.get(e.payePar) ?: e.payePar}">qui</small>
+          <small th:if="${e.payeAt != null}" th:text="${#temporals.format(e.payeAt, 'dd/MM/yyyy')}">quand</small>
+          <small th:if="${e.payeAt == null}">après validation</small></div>
+      </li>
+    </ol>
+
+    <div th:if="${rejete}" class="ep-note ep-note-danger">
+      <span class="ep-note-who">Rejeté par la DGA Finances</span><p th:text="${e.rejetMotif}">motif</p></div>
+    <div th:if="${brouillon and onipSansSalaire > 0}" class="ep-note ep-note-warn">
+      <span class="ep-note-who">À compléter</span>
+      <p><span th:text="${onipSansSalaire}">0</span> agent(s) de l'ONIP actif(s) sans salaire de base : renseignez-le dans leur dossier (section Paie), puis recalculez.</p></div>
+    <div class="ep-notes" th:if="${(e.soumisCommentaire != null and !brouillon) or e.valideCommentaire != null}">
+      <div th:if="${e.soumisCommentaire != null and !brouillon}" class="ep-note">
+        <span class="ep-note-who" th:text="'Commentaire du DGA Tech · ' + ${noms.get(e.soumisPar) ?: e.soumisPar}">DGA Tech</span>
+        <p th:text="${e.soumisCommentaire}">c</p></div>
+      <div th:if="${e.valideCommentaire != null}" class="ep-note ep-note-ok">
+        <span class="ep-note-who" th:text="'Commentaire de la DGA Finances · ' + ${noms.get(e.validePar) ?: e.validePar}">DGA</span>
+        <p th:text="${e.valideCommentaire}">c</p></div>
+    </div>
+
+    <div class="ep-grid">
+      <!-- Répartition par campagne : part du net total. -->
+      <section class="acc-card ep-card" th:unless="${parCampagne.isEmpty()}">
+        <h2>Par campagne</h2>
+        <ul class="ep-parts">
+          <li th:each="pc : ${parCampagne}">
+            <div class="ep-part-head">
+              <span class="ep-part-nom" th:text="${pc.key}">c</span>
+              <span class="ep-part-net"><th:block th:each="t, it : ${pc.value}"><span th:text="${t.netLisible()}">-</span><span th:unless="${it.last}"> + </span></th:block></span>
+            </div>
+            <div class="ep-bar"><span th:style="'width:' + ${parts.get(pc.key)} + '%'"></span></div>
+            <small th:text="${#aggregates.sum(pc.value.![lignes()])} + ' ligne(s) · ' + ${parts.get(pc.key)} + ' % du net'">-</small>
+          </li>
+        </ul>
       </section>
-    </section>
 
-    <section class="acc-card mt-3" th:unless="${parCampagne.isEmpty()}">
-      <h2>Par campagne</h2>
-      <table class="households-table camp-table">
-        <thead><tr><th>Campagne</th><th>Lignes</th><th>Brut</th><th>Net</th></tr></thead>
-        <tbody>
-          <tr th:each="pc : ${parCampagne}">
-            <td th:text="${pc.key}">c</td>
-            <td th:text="${#aggregates.sum(pc.value.![lignes()])}">0</td>
-            <td><span th:each="t : ${pc.value}" class="d-block" th:text="${t.brutLisible()}">-</span></td>
-            <td><strong th:each="t : ${pc.value}" class="d-block" th:text="${t.netLisible()}">-</strong></td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+      <!-- Journal de l'état. -->
+      <section class="acc-card ep-card">
+        <h2>Journal</h2>
+        <p th:if="${journal.isEmpty()}" class="acc-card-sub">Rien pour l'instant.</p>
+        <ol th:unless="${journal.isEmpty()}" class="ep-journal">
+          <li th:each="j : ${journal}">
+            <span class="ep-journal-action" th:text="${j.action}">action</span>
+            <small th:text="${noms.get(j.par) ?: j.par} + ' · ' + ${#temporals.format(j.at, 'dd/MM/yyyy HH:mm')}">quand</small>
+          </li>
+        </ol>
+      </section>
+    </div>
 
-    <section class="acc-card mt-3">
-      <div class="camp-head"><h2 class="mb-0">Détail</h2>
+    <section class="acc-card ep-card">
+      <div class="ep-card-head"><h2>Détail des lignes</h2>
         <form class="pers-filtres" method="get" th:action="@{/dashboard/paie/{id}(id=${e.id})}">
           <input type="search" name="q" class="form-control form-control-sm" placeholder="Nom, matricule, contrat, campagne…" th:value="${q}">
           <button class="btn btn-sm btn-outline-primary">Filtrer</button>
         </form></div>
       <p th:if="${lignes.isEmpty()}" class="acc-card-sub">Aucune ligne. Le personnel sans salaire de base ni contrat rémunéré sur le mois n'apparaît pas.</p>
       <div class="table-responsive" th:unless="${lignes.isEmpty()}">
-        <table class="households-table camp-table paie-table">
-          <thead><tr><th>Personne</th><th>Élément</th><th>Calcul</th><th>Base</th><th>Primes</th><th>Retenues</th><th>Net</th><th>Paiement</th></tr></thead>
+        <table class="ep-table">
+          <thead><tr><th>Personne</th><th>Élément</th><th>Calcul</th><th class="num">Base</th><th class="num">Primes</th><th class="num">Retenues</th><th class="num">Net</th><th>Paiement</th></tr></thead>
           <tbody>
             <tr th:each="l : ${lignes}" th:id="'l-' + ${l.id}" th:classappend="${l.alerte != null} ? 'paie-alerte'">
-              <td><a th:if="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:href="@{/dashboard/personnel/{id}(id=${l.dossier.id})}" th:text="${l.dossier.nomComplet}">Nom</a><span th:unless="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:text="${l.dossier.nomComplet}">Nom</span>
-                <small class="d-block text-muted" th:text="${l.dossier.matricule}">MAT</small></td>
+              <td><div class="ep-person">
+                <span class="ep-initiale" th:text="${#strings.substring(l.dossier.nomComplet,0,1)}">A</span>
+                <div><a th:if="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:href="@{/dashboard/personnel/{id}(id=${l.dossier.id})}" th:text="${l.dossier.nomComplet}">Nom</a><span th:unless="${currentAgent != null and currentAgent.role.canViewPersonnel()}" th:text="${l.dossier.nomComplet}">Nom</span>
+                  <small th:text="${l.dossier.matricule}">MAT</small></div></div></td>
               <td><span th:text="${l.libelle}">e</span>
-                <small th:if="${l.campagne != null}" class="d-block text-muted" th:text="${l.campagne.nom}">c</small></td>
-              <td class="small" th:text="${l.detailCalcul}">calc</td>
-              <td th:text="${l.montantBaseLisible}">0</td>
-              <td>
-                <span th:text="${l.primesLisible}">0</span>
-                <small th:if="${l.motifAjustement != null}" class="d-block text-muted" th:text="${l.motifAjustement}">m</small>
-              </td>
-              <td><span th:text="${l.retenuesLisible}">0</span>
-                <small th:if="${l.detailRetenues != null}" class="d-block text-muted" th:text="${l.detailRetenues}">d</small></td>
-              <td><strong th:text="${l.netLisible}">0</strong></td>
-              <td class="small"><span th:text="${l.paiement} ?: '—'">p</span>
-                <span th:if="${l.alerte != null}" class="d-block text-danger" th:text="'⚠ ' + ${l.alerte}">a</span>
+                <small th:if="${l.campagne != null}" th:text="${l.campagne.nom}">c</small></td>
+              <td class="ep-calc" th:text="${l.detailCalcul}">calc</td>
+              <td class="num" th:text="${l.montantBaseLisible}">0</td>
+              <td class="num"><span th:text="${l.primesLisible}">0</span>
+                <small th:if="${l.motifAjustement != null}" th:text="${l.motifAjustement}">m</small></td>
+              <td class="num"><span th:text="${l.retenuesLisible}">0</span>
+                <small th:if="${l.detailRetenues != null}" th:text="${l.detailRetenues}">d</small></td>
+              <td class="num"><strong class="ep-net-ligne" th:text="${l.netLisible}">0</strong></td>
+              <td><span th:text="${l.paiement} ?: '—'">p</span>
+                <span th:if="${l.alerte != null}" class="ep-alerte" th:text="${l.alerte}">a</span>
                 <details th:if="${peutPreparer and brouillon}" class="paie-ajuster">
                   <summary class="btn btn-sm btn-outline-primary btn-icon" title="Ajuster : prime, retenue, motif" aria-label="Ajuster"><svg class="act-ico" aria-hidden="true"><use href="#si-pencil"/></svg></summary>
                   <form th:action="@{/dashboard/paie/{id}/lignes/{l}(id=${e.id},l=${l.id})}" method="post">
@@ -158,15 +213,6 @@
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section class="acc-card mt-3">
-      <h2>Journal</h2>
-      <p th:if="${journal.isEmpty()}" class="acc-card-sub">Rien pour l'instant.</p>
-      <ul th:unless="${journal.isEmpty()}" class="pers-list">
-        <li th:each="j : ${journal}"><small class="text-muted" th:text="${#temporals.format(j.at, 'dd/MM/yyyy HH:mm')} + ' · ' + ${j.par}">quand</small>
-          — <span th:text="${j.action}">action</span></li>
-      </ul>
     </section>
   </main>
 </body>

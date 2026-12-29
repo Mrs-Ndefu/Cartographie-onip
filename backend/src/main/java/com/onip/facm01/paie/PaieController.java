@@ -139,7 +139,23 @@ public class PaieController {
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("totaux", PaieService.totaux(lignes));
         model.addAttribute("parCampagne", parCampagne);
-        model.addAttribute("journal", service.journal(id));
+        List<JournalPaie> journal = service.journal(id);
+        model.addAttribute("journal", journal);
+        // Noms complets des auteurs (le journal et l'état ne gardent que l'identifiant de connexion).
+        Map<String, String> noms = new java.util.HashMap<>();
+        java.util.stream.Stream.concat(journal.stream().map(JournalPaie::getPar),
+                        java.util.stream.Stream.of(e.getCreatedBy(), e.getSoumisPar(), e.getValidePar(), e.getPayePar()))
+                .filter(java.util.Objects::nonNull).distinct()
+                .forEach(u -> noms.put(u, agentRepository.findByUsername(u).map(Agent::getFullName).orElse(u)));
+        model.addAttribute("noms", noms);
+        // Part de chaque campagne dans le net total (barres de la répartition).
+        BigDecimal netTotal = PaieService.totaux(lignes).stream().map(PaieService.Total::net).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, Integer> parts = new LinkedHashMap<>();
+        parCampagne.forEach((k, v) -> {
+            BigDecimal n = v.stream().map(PaieService.Total::net).reduce(BigDecimal.ZERO, BigDecimal::add);
+            parts.put(k, netTotal.signum() == 0 ? 0 : n.multiply(BigDecimal.valueOf(100)).divide(netTotal, 0, java.math.RoundingMode.HALF_UP).intValue());
+        });
+        model.addAttribute("parts", parts);
         model.addAttribute("brouillon", e.getStatut() == StatutPaie.BROUILLON);
         model.addAttribute("onipSansSalaire", service.onipSansSalaire());
         return "paie-detail";
