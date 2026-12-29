@@ -66,6 +66,11 @@
             <option value="avec" th:selected="${compte == 'avec'}">Avec compte</option>
             <option value="sans" th:selected="${compte == 'sans'}">Sans compte</option>
           </select>
+          <select name="campagne" class="form-select form-select-sm" aria-label="Campagne">
+            <option value="">Affectés ou non à une campagne</option>
+            <option value="affecte" th:selected="${campagne == 'affecte'}">Affectés à une campagne</option>
+            <option value="non" th:selected="${campagne == 'non'}">Non affectés</option>
+          </select>
           <button class="btn btn-sm btn-outline-primary">Filtrer</button>
         </form>
         <div th:if="${peutGerer}" class="pers-actions">
@@ -99,10 +104,10 @@
       <nav th:if="${resultat.pages() > 1}" class="mt-2">
         <ul class="pagination pagination-sm mb-1">
           <li class="page-item" th:classappend="${resultat.page() == 0} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/personnel(page=${resultat.page() - 1}, q=${q}, type=${type}, statut=${statut}, compte=${compte})}">Précédent</a></li>
+            <a class="page-link" th:href="@{/dashboard/personnel(page=${resultat.page() - 1}, q=${q}, type=${type}, statut=${statut}, compte=${compte}, campagne=${campagne})}">Précédent</a></li>
           <li class="page-item disabled"><span class="page-link" th:text="'Page ' + ${resultat.page() + 1} + ' / ' + ${resultat.pages()}">1</span></li>
           <li class="page-item" th:classappend="${resultat.page() + 1 >= resultat.pages()} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/personnel(page=${resultat.page() + 1}, q=${q}, type=${type}, statut=${statut}, compte=${compte})}">Suivant</a></li>
+            <a class="page-link" th:href="@{/dashboard/personnel(page=${resultat.page() + 1}, q=${q}, type=${type}, statut=${statut}, compte=${compte}, campagne=${campagne})}">Suivant</a></li>
         </ul>
       </nav>
     </section>

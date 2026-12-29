@@ -307,7 +307,7 @@
 
     <section class="acc-card mt-3" th:if="${candidats != null}">
       <h2>Ajouter à l'équipe</h2>
-      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs déjà affectés aux zones de la campagne et qui ne sont pas dans une autre campagne en cours ou en préparation. Pour en ajouter un autre, changez d'abord sa zone dans le Registre des agents.</p>
+      <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs déjà affectés aux zones de la campagne et qui ne sont pas encore pris par une autre campagne à la date de début de celle-ci (une campagne qui finit avant peut les céder). Pour en ajouter un autre, changez d'abord sa zone dans le Registre des agents.</p>
       <p th:if="${candidats.isEmpty()}" class="text-muted">Personne de disponible dans les zones de la campagne.</p>
       <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post">
         <input type="search" class="form-control mb-2 camp-filter" placeholder="Filtrer par nom, matricule, rôle ou zone…" onkeydown="if(event.key==='Enter'){event.preventDefault();}"

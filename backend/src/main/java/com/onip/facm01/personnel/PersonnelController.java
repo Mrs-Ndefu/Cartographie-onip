@@ -77,15 +77,17 @@ public class PersonnelController {
     @GetMapping
     public String liste(@RequestParam(required = false) String q, @RequestParam(required = false) TypePersonnel type,
                         @RequestParam(required = false) StatutPersonnel statut, @RequestParam(required = false) String compte,
+                        @RequestParam(required = false) String campagne,
                         @RequestParam(defaultValue = "0") int page, Authentication auth, Model model) {
         viewer(auth, model);
-        model.addAttribute("resultat", service.rechercher(q, type, statut, compte, page));
+        model.addAttribute("resultat", service.rechercher(q, type, statut, compte, campagne, page));
         model.addAttribute("effectifs", service.effectifs());
         model.addAttribute("comptesSansDossier", service.comptesSansDossier().size());
         model.addAttribute("q", q == null ? "" : q);
         model.addAttribute("type", type);
         model.addAttribute("statut", statut);
         model.addAttribute("compte", compte == null ? "" : compte);
+        model.addAttribute("campagne", campagne == null ? "" : campagne);
         model.addAttribute("types", TypePersonnel.values());
         model.addAttribute("grades", PersonnelService.GRADES_ONIP);
         model.addAttribute("statuts", StatutPersonnel.values());

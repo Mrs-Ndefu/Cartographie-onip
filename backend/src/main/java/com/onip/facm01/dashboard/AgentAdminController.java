@@ -84,19 +84,21 @@ public class AgentAdminController {
     public String list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) String campagne,
             Authentication authentication,
             Model model) {
         Agent actor = actor(authentication);
         AgentRole actorRole = actor.getRole();
+        String filtreCampagne = "affecte".equals(campagne) || "non".equals(campagne) ? campagne : "";
         PageRequest pageRequest = PageRequest.of(page, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
         String searchTerm = Identifiers.searchTerm(search);
         // withGeneratedPassword (pas from) : cette liste est la seule page où un ADMIN doit
         // pouvoir consulter le dernier mot de passe généré automatiquement pour un AUTRE compte
         // (cf. "Gérer" dans agents.html) — cf. le commentaire sur AgentDto.generatedPassword.
         Page<Agent> rawPage = switch (actorRole) {
-            case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), searchTerm, pageRequest);
-            case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, pageRequest);
-            default -> agentService.listAgents(searchTerm, accountGuard.hiddenUsernameFor(actor), pageRequest);
+            case SUPERVISEUR -> agentService.listTeamOf(actor.getId(), searchTerm, filtreCampagne, pageRequest);
+            case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, filtreCampagne, pageRequest);
+            default -> agentService.listAgents(searchTerm, accountGuard.hiddenUsernameFor(actor), filtreCampagne, pageRequest);
         };
         Page<AgentDto> agentPage = rawPage.map(a -> accountGuard.canManage(actor, a)
                 ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
@@ -134,6 +136,7 @@ public class AgentAdminController {
         model.addAttribute("agents", agentPage.getContent());
         model.addAttribute("page", agentPage);
         model.addAttribute("search", search);
+        model.addAttribute("campagne", filtreCampagne);
 
         model.addAttribute("actorRole", actorRole);
         model.addAttribute("actorId", actor.getId());

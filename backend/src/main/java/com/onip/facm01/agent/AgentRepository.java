@@ -87,8 +87,13 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
                OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
               AND (:hidden = '' OR LOWER(a.username) <> :hidden)
+              AND (:campagne = ''
+                   OR (:campagne = 'affecte' AND EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE))
+                   OR (:campagne = 'non' AND NOT EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE)))
             """)
-    Page<Agent> search(@Param("search") String search, @Param("hidden") String hidden, Pageable pageable);
+    Page<Agent> search(@Param("search") String search, @Param("hidden") String hidden, @Param("campagne") String campagne, Pageable pageable);
 
     @Query("""
             SELECT a FROM Agent a
@@ -97,8 +102,13 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
                    OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:campagne = ''
+                   OR (:campagne = 'affecte' AND EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE))
+                   OR (:campagne = 'non' AND NOT EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE)))
             """)
-    Page<Agent> searchBySuperviseur(@Param("superviseurId") UUID superviseurId, @Param("search") String search, Pageable pageable);
+    Page<Agent> searchBySuperviseur(@Param("superviseurId") UUID superviseurId, @Param("search") String search, @Param("campagne") String campagne, Pageable pageable);
 
     // Équipe complète d'un superviseur : ses chefs d'équipe, les agents déjà affectés à chacun
     // d'eux (deux niveaux, cf. Agent.superviseur réutilisé pour CHEF_EQUIPE→SUPERVISEUR et
@@ -122,6 +132,11 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
                    OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
+              AND (:campagne = ''
+                   OR (:campagne = 'affecte' AND EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE))
+                   OR (:campagne = 'non' AND NOT EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
+                        AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE)))
             """)
-    Page<Agent> searchByTeamOf(@Param("superviseurId") UUID superviseurId, @Param("search") String search, Pageable pageable);
+    Page<Agent> searchByTeamOf(@Param("superviseurId") UUID superviseurId, @Param("search") String search, @Param("campagne") String campagne, Pageable pageable);
 }

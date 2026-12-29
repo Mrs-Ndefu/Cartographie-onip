@@ -177,6 +177,11 @@
             <input type="search" name="search" class="table-search-input"
                    placeholder="Nom, e-mail ou matricule…" th:value="${search}">
           </div>
+          <select name="campagne" class="form-select form-select-sm table-filter-campagne" aria-label="Campagne" onchange="this.form.submit()">
+            <option value="">Affectés ou non à une campagne</option>
+            <option value="affecte" th:selected="${campagne == 'affecte'}">Affectés à une campagne</option>
+            <option value="non" th:selected="${campagne == 'non'}">Non affectés</option>
+          </select>
         </form>
       </div>
       <div class="table-scroll">
@@ -358,13 +363,13 @@
       <nav th:if="${page.totalPages > 1}" aria-label="Pagination des agents" class="table-card-footer">
         <ul class="pagination pagination-sm mb-1">
           <li class="page-item" th:classappend="${!page.hasPrevious()} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/agents(page=${page.number - 1}, search=${search})}">Précédent</a>
+            <a class="page-link" th:href="@{/dashboard/agents(page=${page.number - 1}, search=${search}, campagne=${campagne})}">Précédent</a>
           </li>
           <li class="page-item" th:each="i : ${#numbers.sequence(0, page.totalPages - 1)}" th:classappend="${i == page.number} ? 'active'">
-            <a class="page-link" th:href="@{/dashboard/agents(page=${i}, search=${search})}" th:text="${i + 1}">1</a>
+            <a class="page-link" th:href="@{/dashboard/agents(page=${i}, search=${search}, campagne=${campagne})}" th:text="${i + 1}">1</a>
           </li>
           <li class="page-item" th:classappend="${!page.hasNext()} ? 'disabled'">
-            <a class="page-link" th:href="@{/dashboard/agents(page=${page.number + 1}, search=${search})}">Suivant</a>
+            <a class="page-link" th:href="@{/dashboard/agents(page=${page.number + 1}, search=${search}, campagne=${campagne})}">Suivant</a>
           </li>
         </ul>
       </nav>

@@ -115,7 +115,13 @@ public class PersonnelService {
     }
 
     public Resultat rechercher(String q, TypePersonnel type, StatutPersonnel statut, String compte, int page) {
+        return rechercher(q, type, statut, compte, null, page);
+    }
+
+    /** campagne : "affecte" (compte dans une campagne non clôturée), "non", ou null pour tous. */
+    public Resultat rechercher(String q, TypePersonnel type, StatutPersonnel statut, String compte, String campagne, int page) {
         String cle = cle(q);
+        Set<UUID> affectes = "affecte".equals(campagne) || "non".equals(campagne) ? campagneMembres.agentsEnCampagne() : Set.of();
         Map<UUID, Long> nbPieces = new HashMap<>();
         pieces.compteParDossier().forEach(r -> nbPieces.put((UUID) r[0], (Long) r[1]));
         List<Dossier> tous = repository.findAll().stream()
@@ -123,6 +129,8 @@ public class PersonnelService {
                 .filter(d -> statut == null || d.getStatut() == statut)
                 .filter(d -> !"avec".equals(compte) || d.getAgent() != null)
                 .filter(d -> !"sans".equals(compte) || d.getAgent() == null)
+                .filter(d -> !"affecte".equals(campagne) || d.getAgent() != null && affectes.contains(d.getAgent().getId()))
+                .filter(d -> !"non".equals(campagne) || d.getAgent() == null || !affectes.contains(d.getAgent().getId()))
                 .filter(d -> cle.isEmpty() || cle(String.join(" ", d.getNomComplet(), d.getMatricule(),
                         Objects.toString(d.getTelephone(), ""), Objects.toString(d.getFonction(), ""),
                         Objects.toString(d.getEmail(), ""))).contains(cle))

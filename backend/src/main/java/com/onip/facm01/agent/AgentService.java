@@ -167,20 +167,37 @@ public class AgentService {
     // hidden : e-mail d'un compte à ne pas montrer (le super admin principal, cf.
     // AccountGuard.hiddenUsernameFor), "" pour tout montrer.
     public Page<Agent> listAgents(String search, String hidden, Pageable pageable) {
-        return agentRepository.search(search, hidden == null ? "" : hidden, pageable);
+        return listAgents(search, hidden, "", pageable);
+    }
+
+    /** campagne : "" (tous), "affecte" (dans une campagne non clôturée) ou "non". */
+    public Page<Agent> listAgents(String search, String hidden, String campagne, Pageable pageable) {
+        return agentRepository.search(search, hidden == null ? "" : hidden, filtreCampagne(campagne), pageable);
+    }
+
+    static String filtreCampagne(String campagne) {
+        return "affecte".equals(campagne) || "non".equals(campagne) ? campagne : "";
     }
 
     // Comptes affectés directement à un superviseur ou un chef d'équipe donné (un seul niveau) —
     // la page "Gérer les agents" d'un CHEF_EQUIPE (ses AGENT).
     public Page<Agent> listAgentsOf(UUID superviseurId, String search, Pageable pageable) {
-        return agentRepository.searchBySuperviseur(superviseurId, search, pageable);
+        return listAgentsOf(superviseurId, search, "", pageable);
+    }
+
+    public Page<Agent> listAgentsOf(UUID superviseurId, String search, String campagne, Pageable pageable) {
+        return agentRepository.searchBySuperviseur(superviseurId, search, filtreCampagne(campagne), pageable);
     }
 
     // Équipe complète d'un superviseur (ses chefs d'équipe ET les agents de chacun) — la page
     // "Gérer les agents" d'un SUPERVISEUR : il doit voir les agents pour pouvoir les affecter à
     // un de ses chefs d'équipe (cf. AgentAdminController#assignSupervisor).
     public Page<Agent> listTeamOf(UUID superviseurId, String search, Pageable pageable) {
-        return agentRepository.searchByTeamOf(superviseurId, search, pageable);
+        return listTeamOf(superviseurId, search, "", pageable);
+    }
+
+    public Page<Agent> listTeamOf(UUID superviseurId, String search, String campagne, Pageable pageable) {
+        return agentRepository.searchByTeamOf(superviseurId, search, filtreCampagne(campagne), pageable);
     }
 
     public List<Agent> listSupervisors() {

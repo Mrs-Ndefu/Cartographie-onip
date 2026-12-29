@@ -40,6 +40,8 @@ class CampagneTest {
     @Autowired
     CampagneMembreRepository membres;
     @Autowired
+    com.onip.facm01.agent.AgentService agentService;
+    @Autowired
     com.onip.facm01.zone.ZoneRepository zones;
 
     private Agent agent(AgentRole role, Agent superviseur) {
@@ -68,7 +70,16 @@ class CampagneTest {
         // Un agent déjà dans une campagne ouverte ne peut pas entrer dans une autre.
         Campagne b = campagne("B");
         assertThatThrownBy(() -> service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Déjà dans une autre campagne");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("jour(s) dans sa campagne actuelle")
+                .hasMessageContaining("affectation possible quand la campagne actuelle finit avant");
+        // Une campagne qui commence après la fin de la sienne : l'affectation passe.
+        LocalDate apres = a.getDateFin().plusDays(1);
+        Campagne suivante = service.creer(new CampagneService.Formulaire("Suite " + UUID.randomUUID().toString().substring(0, 6), null,
+                apres, apres.plusDays(10), BigDecimal.ZERO, List.of()), "test");
+        assertThat(service.candidats(suivante)).extracting(Agent::getId).contains(terrain.getId());
+        assertThat(service.candidats(b)).extracting(Agent::getId).doesNotContain(terrain.getId());
+        assertThat(service.ajouterMembres(suivante.getId(), List.of(terrain.getId()), false, "test")).isEqualTo(1);
+        service.retirerMembre(suivante.getId(), terrain.getId());
 
         assertThat(service.demarrer(a.getId()).getStatut()).isEqualTo(CampagneStatut.EN_COURS);
         assertThatThrownBy(() -> service.demarrer(a.getId())).isInstanceOf(IllegalArgumentException.class);
@@ -80,6 +91,13 @@ class CampagneTest {
 
         // Une fois la première clôturée, l'agent peut rejoindre la suivante.
         assertThat(service.ajouterMembres(b.getId(), List.of(terrain.getId()), false, "test")).isEqualTo(1);
+
+        // Filtre du registre : affectés à une campagne ouverte, ou non.
+        var p = org.springframework.data.domain.PageRequest.of(0, 50);
+        assertThat(agentService.listAgents(terrain.getUsername(), "", "affecte", p).getContent()).extracting(Agent::getId).contains(terrain.getId());
+        assertThat(agentService.listAgents(terrain.getUsername(), "", "non", p).getContent()).isEmpty();
+        assertThat(agentService.listAgents(sup.getUsername(), "", "non", p).getContent()).extracting(Agent::getId).contains(sup.getId());
+        assertThat(membres.agentsEnCampagne()).contains(terrain.getId()).doesNotContain(sup.getId());
     }
 
     @Test

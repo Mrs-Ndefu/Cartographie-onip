@@ -326,7 +326,7 @@ public class CampagneController {
         try {
             CampagneService.Ajout r = service.ajouter(id, agents, equipes, auth.getName());
             ra.addFlashAttribute("success", r.ajoutes() + " personne(s) ajoutée(s) à l'équipe."
-                    + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté, déjà dans une autre campagne : "
+                    + (r.superviseursIgnores().isEmpty() ? "" : " Superviseur non ajouté : "
                     + String.join(", ", r.superviseursIgnores()) + "."));
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());

@@ -23,5 +23,9 @@ public interface CampagneMembreRepository extends JpaRepository<CampagneMembre, 
     @Query("select m from CampagneMembre m where m.agent.id in :agentIds and m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
     List<CampagneMembre> findOuvertesForAgents(@Param("agentIds") Collection<UUID> agentIds);
 
+    /** Comptes membres d'au moins une campagne non clôturée. */
+    @Query("select distinct m.agent.id from CampagneMembre m where m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE")
+    java.util.Set<UUID> agentsEnCampagne();
+
     long countByCampagne_Id(UUID campagneId);
 }

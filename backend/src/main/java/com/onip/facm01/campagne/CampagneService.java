@@ -342,7 +342,10 @@ public class CampagneService {
         return membres.save(m);
     }
 
-    /** Comptes qu'on peut ajouter : superviseurs, chefs d'équipe et agents actifs, hors autre campagne ouverte. */
+    /**
+     * Comptes qu'on peut ajouter : superviseurs, chefs d'équipe et agents actifs, hors ceux encore
+     * pris par une autre campagne ouverte qui ne finit pas avant le début de celle-ci.
+     */
     @Transactional(readOnly = true)
     public List<Agent> candidats(Campagne c) {
         Set<UUID> deja = new HashSet<>();
@@ -351,7 +354,8 @@ public class CampagneService {
                 .filter(a -> a.isActive() && ROLES_EQUIPE.contains(a.getRole()) && !deja.contains(a.getId()))
                 .toList();
         Set<UUID> occupes = new HashSet<>();
-        membres.findOuvertesForAgents(tous.stream().map(Agent::getId).toList())
+        membres.findOuvertesForAgents(tous.stream().map(Agent::getId).toList()).stream()
+                .filter(m -> chevauche(m.getCampagne(), c))
                 .forEach(m -> occupes.add(m.getAgent().getId()));
         Set<UUID> zones = zoneIds(c);
         // Seuls les comptes déjà affectés à une zone de la campagne, par rôle puis par nom.
@@ -359,6 +363,29 @@ public class CampagneService {
                 .sorted(Comparator.comparing((Agent a) -> a.getRole().ordinal())
                         .thenComparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    /**
+     * L'autre campagne occupe encore la personne au début de la nouvelle : elle n'a pas de date de
+     * fin, ou elle finit le jour où la nouvelle commence ou après.
+     */
+    static boolean chevauche(Campagne actuelle, Campagne nouvelle) {
+        return !actuelle.getId().equals(nouvelle.getId())
+                && (actuelle.getDateFin() == null || !actuelle.getDateFin().isBefore(nouvelle.getDateDebut()));
+    }
+
+    /** « X a encore 12 jour(s) dans sa campagne actuelle « Y » (jusqu'au 31/01/2027) ». */
+    static String encorePris(CampagneMembre m) {
+        Campagne a = m.getCampagne();
+        String qui = m.getAgent().getFullName();
+        if (a.getDateFin() == null) {
+            return qui + " est dans la campagne « " + a.getNom() + " », sans date de fin";
+        }
+        LocalDate auj = com.onip.facm01.attendance.AttendanceService.today();
+        LocalDate depuis = a.getDateDebut().isAfter(auj) ? a.getDateDebut() : auj;
+        long jours = java.time.temporal.ChronoUnit.DAYS.between(depuis, a.getDateFin()) + 1;
+        return qui + " a encore " + Math.max(jours, 0) + " jour(s) dans sa campagne actuelle « " + a.getNom()
+                + " » (jusqu'au " + a.getDateFin().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")";
     }
 
     private static Set<UUID> zoneIds(Campagne c) {
@@ -395,8 +422,9 @@ public class CampagneService {
      * Ajoute des personnes à l'équipe de la campagne. Avec « équipes » : les chefs d'équipe et agents
      * d'un superviseur, les agents d'un chef d'équipe, et le superviseur de chaque chef d'équipe choisi
      * (une équipe part avec son superviseur). Un superviseur déjà pris par une autre campagne ouverte
-     * est laissé de côté sans bloquer l'équipe ; il est signalé. Tout autre compte déjà membre d'une
-     * autre campagne ouverte est refusé : une même journée ne doit pas compter pour deux campagnes.
+     * est laissé de côté sans bloquer l'équipe ; il est signalé. Tout autre compte encore pris par une
+     * autre campagne ouverte est refusé, sauf si celle-ci finit avant le début de la nouvelle : une
+     * même journée ne doit pas compter pour deux campagnes.
      * Les refus arrivent avant toute écriture : ils n'annulent pas la transaction de l'appelant
      * (un contrat enregistré reste enregistré si la personne ne peut pas rejoindre l'équipe).
      */
@@ -440,19 +468,20 @@ public class CampagneService {
                     + " peuvent rejoindre son équipe.");
         }
         List<CampagneMembre> ailleurs = membres.findOuvertesForAgents(aAjouter.stream().map(Agent::getId).toList()).stream()
-                .filter(m -> !m.getCampagne().getId().equals(id))
+                .filter(m -> chevauche(m.getCampagne(), c))
                 .toList();
         // Superviseur ajouté d'office avec une équipe mais déjà pris ailleurs : on le laisse de côté.
         List<String> ignores = ailleurs.stream().filter(m -> superieurs.contains(m.getAgent().getId()))
-                .map(m -> m.getAgent().getFullName() + " (" + m.getCampagne().getNom() + ")").distinct().toList();
+                .map(CampagneService::encorePris).distinct().toList();
         Set<UUID> ignoresIds = new HashSet<>();
         ailleurs.stream().filter(m -> superieurs.contains(m.getAgent().getId())).forEach(m -> ignoresIds.add(m.getAgent().getId()));
         List<String> conflits = ailleurs.stream().filter(m -> !superieurs.contains(m.getAgent().getId()))
-                .map(m -> m.getAgent().getFullName() + " (" + m.getCampagne().getNom() + ")")
+                .map(CampagneService::encorePris)
                 .toList();
         if (!conflits.isEmpty()) {
-            throw new IllegalArgumentException("Déjà dans une autre campagne en cours ou en préparation : "
-                    + String.join(", ", conflits) + ". Retirez-les d'abord de cette campagne.");
+            throw new IllegalArgumentException(String.join(" ; ", conflits) + ". La nouvelle campagne commence le "
+                    + c.getDateDebut().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + " : affectation possible quand la campagne actuelle finit avant cette date.");
         }
         List<Agent> retenus = aAjouter.stream().filter(a -> !ignoresIds.contains(a.getId())).toList();
         retenus.forEach(a -> membres.save(new CampagneMembre(c, a, par)));
