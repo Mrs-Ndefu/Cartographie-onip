@@ -121,7 +121,8 @@ public class SecurityConfig {
                 //   contrats, congés, paie (préparation, validation, rejet, retenues) ; comme la Direction
                 //   générale, la page de statistiques (fiches des foyers en lecture).
                 // - DGA_TECH : toutes les campagnes (création, équipe), zones et foyers, montants de la
-                //   grille, prime spéciale des présences ; prépare et soumet la paie ; consulte les statistiques.
+                //   grille, prime spéciale des présences ; prépare et soumet la paie ; consulte les statistiques et, en lecture seule, la partie
+                //   ressources humaines (dossiers, contrats, affectations, congés).
                 // - ADMIN et SUPER_ADMIN (sauf le principal) : lecture seule hors gestion des comptes,
                 //   imposée par LectureSeuleFilter (les règles ci-dessous les gardent pour le principal).
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
@@ -151,9 +152,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/conges", "/dashboard/conges/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         .requestMatchers(HttpMethod.GET, "/dashboard/conges", "/dashboard/conges/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DIRECTION_GENERALE", "DGA_FINANCES", "DGA_TECH")
                         // Dossiers du personnel (SIRH) : gestion par les RH et les administrateurs,
-                        // consultation en plus pour la DGA Finances (ni la Direction générale, ni le
+                        // consultation en lecture seule pour le DGA Tech (ni la Direction générale, ni le
                         // super-superviseur : pas de partie ressources humaines).
                         .requestMatchers("/dashboard/personnel/new", "/dashboard/personnel/*/edit",
                                 "/dashboard/personnel/import", "/dashboard/personnel/modele.xlsx")
@@ -161,7 +162,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/personnel", "/dashboard/personnel/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         .requestMatchers(HttpMethod.GET, "/dashboard/personnel", "/dashboard/personnel/*", "/dashboard/personnel/*/pieces/*")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Contrats et affectations : mêmes droits que les dossiers du personnel.
                         .requestMatchers("/dashboard/contrats/new", "/dashboard/contrats/*/edit", "/dashboard/contrats/*/renouveler")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
@@ -169,7 +170,7 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
                         .requestMatchers(HttpMethod.GET, "/dashboard/contrats", "/dashboard/contrats/*", "/dashboard/contrats/*/imprimer",
                                 "/dashboard/affectations")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Campagnes : création, modification, démarrage, clôture et équipe réservés à
                         // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).

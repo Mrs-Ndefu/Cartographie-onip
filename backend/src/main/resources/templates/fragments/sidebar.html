@@ -5,9 +5,9 @@
 <th:block th:fragment="sidebar" th:if="${menuRole != null}"
           th:with="r=${menuRole.name()},
                    direction=${r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
-                   foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR'},
-                   registre=${(foyers and r != 'SUPER_SUPERVISEUR') or r == 'CHEF_EQUIPE'},
-                   stats=${foyers},
+                   foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR' or r == 'DGA_TECH'},
+                   registre=${(foyers and r != 'SUPER_SUPERVISEUR' and r != 'DGA_TECH') or r == 'CHEF_EQUIPE'},
+                   stats=${foyers and !direction},
                    perf=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
                    dossiers=${menuRole.canViewPersonnel()},
                    paie=${menuRole.canViewPaie() and menuChiffres},

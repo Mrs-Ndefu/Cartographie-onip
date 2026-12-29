@@ -179,7 +179,15 @@ class PersonnelTest {
         for (String p : List.of("/dashboard/personnel", fiche, "/dashboard/personnel/new")) {
             mvc.perform(get(p).with(user(dgaRh.getUsername()).roles("DGA_FINANCES"))).andExpect(status().isOk());
         }
-        mvc.perform(get("/dashboard/personnel").with(user("tech@test.local").roles("DGA_TECH"))).andExpect(status().isForbidden());
+        // DGA Tech : dossiers en lecture seule (pas de création, de modification ni d'import).
+        Agent techRh = agent(AgentRole.DGA_TECH);
+        for (String p : List.of("/dashboard/personnel", fiche)) {
+            String html = mvc.perform(get(p).with(user(techRh.getUsername()).roles("DGA_TECH"))).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).as(p).doesNotContain("/dashboard/personnel/new").doesNotContain("/edit\"").doesNotContain("/dashboard/personnel/import");
+        }
+        mvc.perform(get("/dashboard/personnel/new").with(user(techRh.getUsername()).roles("DGA_TECH"))).andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/personnel").with(user(techRh.getUsername()).roles("DGA_TECH")).with(csrf())).andExpect(status().isForbidden());
 
         // Superviseur, chef d'équipe et agent : pas d'accès aux dossiers (données personnelles).
         for (AgentRole role : List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT)) {

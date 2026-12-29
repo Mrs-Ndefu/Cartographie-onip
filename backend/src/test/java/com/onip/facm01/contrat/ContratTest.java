@@ -189,8 +189,15 @@ class ContratTest {
         for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations", "/dashboard/contrats/new")) {
             mvc.perform(get(p).with(user(dgaRh.getUsername()).roles("DGA_FINANCES"))).andExpect(status().isOk());
         }
-        // DGA Tech : pas de partie ressources humaines.
-        mvc.perform(get("/dashboard/contrats").with(user("tech@test.local").roles("DGA_TECH"))).andExpect(status().isForbidden());
+        // DGA Tech : contrats et affectations en lecture seule (ni saisie, ni modification).
+        Agent techRh = compte(AgentRole.DGA_TECH);
+        for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations")) {
+            String html = mvc.perform(get(p).with(user(techRh.getUsername()).roles("DGA_TECH"))).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            assertThat(html).as(p).doesNotContain("/dashboard/contrats/new").doesNotContain("/edit\"").doesNotContain("/renouveler");
+        }
+        mvc.perform(get("/dashboard/contrats/new").with(user(techRh.getUsername()).roles("DGA_TECH"))).andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/contrats").with(user(techRh.getUsername()).roles("DGA_TECH")).with(csrf())).andExpect(status().isForbidden());
         for (AgentRole role : List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT)) {
             mvc.perform(get("/dashboard/contrats").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
             mvc.perform(get("/dashboard/affectations").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());

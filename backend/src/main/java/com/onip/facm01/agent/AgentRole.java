@@ -184,8 +184,9 @@ public enum AgentRole {
     public boolean canViewPersonnel() {
         // Le super-superviseur suit les opérations seulement (foyers, campagnes, présences,
         // statistiques), en lecture seule : pas de données RH ni de paie. La Direction générale
-        // ne voit pas la partie ressources humaines (dossiers, contrats, affectations).
-        return canManagePersonnel();
+        // ne voit pas la partie ressources humaines (dossiers, contrats, affectations). Le DGA Tech
+        // la consulte en lecture seule (sans canManagePersonnel : ni saisie, ni modification).
+        return canManagePersonnel() || this == DGA_TECH;
     }
 
     // Temps de travail (présences) et budget des campagnes : pas le super-superviseur, qui suit les
