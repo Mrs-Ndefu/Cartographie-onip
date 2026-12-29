@@ -82,10 +82,14 @@ class PhotoRotationTest {
         mvc.perform(post(url()).param("angle", "90").with(user(sup.getUsername()).roles("SUPERVISEUR")).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(householdService.photoRotations(household.getId())).containsExactly(90);
+        // L'administrateur est en lecture seule ; le DGA Tech gère les foyers.
         mvc.perform(post(url()).param("angle", "180").with(user(admin.getUsername()).roles("ADMIN")).with(csrf()))
+                .andExpect(status().isForbidden());
+        Agent tech = agent(AgentRole.DGA_TECH, null);
+        mvc.perform(post(url()).param("angle", "180").with(user(tech.getUsername()).roles("DGA_TECH")).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(householdService.photoRotations(household.getId())).containsExactly(180);
-        mvc.perform(post(url()).param("angle", "45").with(user(admin.getUsername()).roles("ADMIN")).with(csrf()))
+        mvc.perform(post(url()).param("angle", "45").with(user(tech.getUsername()).roles("DGA_TECH")).with(csrf()))
                 .andExpect(status().isBadRequest());
 
         // La fiche porte l'angle enregistré et le droit d'enregistrer.

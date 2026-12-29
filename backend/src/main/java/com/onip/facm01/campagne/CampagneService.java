@@ -187,7 +187,7 @@ public class CampagneService {
     // ---------------------------------------------------------------- droits
 
     public static boolean peutGerer(AgentRole role) {
-        return role == AgentRole.SUPER_ADMIN || role == AgentRole.ADMIN;
+        return role == AgentRole.SUPER_ADMIN || role == AgentRole.ADMIN || role == AgentRole.DGA_TECH;
     }
 
     /** Le superviseur et le chef d'équipe ne voient que les campagnes dont ils sont membres. */

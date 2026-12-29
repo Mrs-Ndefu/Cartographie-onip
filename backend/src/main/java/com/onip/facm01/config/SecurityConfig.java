@@ -120,8 +120,10 @@ public class SecurityConfig {
                 // - DGA_FINANCES (« DGA Finances et RH », GESTIONNAIRE_RH étant l'ancien nom) : personnel,
                 //   contrats, congés, paie (préparation, validation, retenues) ; comme la Direction
                 //   générale, la page de statistiques (fiches des foyers en lecture).
-                // - DGA_TECH : toutes les campagnes, montants de la grille, prime spéciale des présences,
-                //   validation des opérations d'une campagne ; consulte la paie et les statistiques.
+                // - DGA_TECH : toutes les campagnes (création, équipe), zones et foyers, montants de la
+                //   grille, prime spéciale des présences ; consulte la paie et les statistiques.
+                // - ADMIN et SUPER_ADMIN (sauf le principal) : lecture seule hors gestion des comptes,
+                //   imposée par LectureSeuleFilter (les règles ci-dessous les gardent pour le principal).
                 // - AGENT : pas d'accès au tableau de bord web (app terrain uniquement).
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login").permitAll()
@@ -172,7 +174,7 @@ public class SecurityConfig {
                         // l'ADMIN et au SUPER_ADMIN ; consultation pour tous les rôles du web (le
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).
                         .requestMatchers("/dashboard/campagnes/new", "/dashboard/campagnes/*/edit")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         // Grille de rémunération d'une campagne : RH et administrateurs (cf. GrilleService).
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
@@ -180,7 +182,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes/*/remuneration", "/dashboard/campagnes/*/remuneration/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE", "DGA_TECH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes", "/dashboard/campagnes/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes", "/dashboard/campagnes/*")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Accueil du tableau de bord (SIRH) : tous les rôles du tableau de bord web.
@@ -192,6 +194,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/presences/*/prime-speciale").hasRole("DGA_TECH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
+                        // Paramètres (tablettes à mettre à jour) : tous les profils du tableau de bord.
+                        .requestMatchers(HttpMethod.GET, "/dashboard/parametres")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Notifications du compte connecté (chacun ne voit que les siennes, cf. NotificationService).
@@ -201,30 +206,30 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/delete", "/dashboard/sites/*/delete")
                         .hasRole("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/archive")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/restore")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DGA_TECH")
                         .requestMatchers("/dashboard/households/*/edit", "/dashboard/households/*/edit-form")
                         // SUPERVISEUR : ménages incomplets de son équipe seulement (cf. TeamScope).
-                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("ADMIN", "SUPER_ADMIN", "SUPERVISEUR", "DGA_TECH")
                         // Rotation enregistrée des photos : SUPERVISEUR sur son équipe (cf. TeamScope).
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/photo/*/rotation")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DGA_TECH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/households/*/validate", "/dashboard/households/*/reject")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DGA_TECH")
                         // Fiches de repérage : ADMIN et SUPERVISEUR ; ce dernier ne modifie que les
                         // fiches incomplètes de son équipe (cf. TeamScope).
                         .requestMatchers("/dashboard/sites/*/edit")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DGA_TECH")
                         .requestMatchers(HttpMethod.POST,
                                 "/dashboard/sites/*/validate", "/dashboard/sites/*/reject",
                                 "/dashboard/sites/*/archive", "/dashboard/sites/*/restore")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "DGA_TECH")
                         .requestMatchers(HttpMethod.POST, "/dashboard/zones", "/dashboard/zones/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
-                        // Modifier un site importé (page Zones > Sites) : réservé à l'ADMIN.
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
+                        // Modifier un site importé (page Zones > Sites) : le DGA Tech (et le principal).
                         .requestMatchers("/dashboard/zones/sites/*/edit", "/dashboard/zones/sites/new", "/dashboard/zones/*/quartiers")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         .requestMatchers("/dashboard/historique")
                         .hasRole("SUPERVISEUR")
                         // Historique des superviseurs et de leurs équipes : page cachée de l'ADMIN et de
@@ -250,7 +255,7 @@ public class SecurityConfig {
                         .requestMatchers("/dashboard/agents", "/dashboard/agents/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE")
                         .requestMatchers(HttpMethod.GET, "/dashboard", "/dashboard/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "DGA_TECH")
                         .anyRequest().denyAll())
                 .formLogin(form -> form
                         .loginPage("/login")

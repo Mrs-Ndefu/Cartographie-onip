@@ -117,11 +117,11 @@ class CampagneTest {
         assertThat(r.objectifTotal()).isEqualTo(600);
         assertThat(r.objectifSaisi()).isFalse();
 
-        // Objectif propre d'un agent et du chef d'équipe, par la page (administrateur).
-        Agent admin = agent(AgentRole.ADMIN, null);
+        // Objectif propre d'un agent et du chef d'équipe, par la page (DGA Tech).
+        Agent admin = agent(AgentRole.DGA_TECH, null);
         String base = "/dashboard/campagnes/" + c.getId() + "/membres/";
         mvc.perform(post(base + a1.getId() + "/objectif").param("objectif", "40").with(csrf())
-                .with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().is3xxRedirection());
+                .with(user(admin.getUsername()).roles("DGA_TECH"))).andExpect(status().is3xxRedirection());
         service.fixerObjectif(c.getId(), chef.getId(), 10);
         r = service.resume(service.get(c.getId()));
         assertThat(r.objectifJourEquipe()).isEqualTo(25 + 10 + 40 + 25);
@@ -209,11 +209,18 @@ class CampagneTest {
         service.ajouterMembres(c.getId(), List.of(sup.getId()), false, "test");
         String detail = "/dashboard/campagnes/" + c.getId();
 
-        // L'administrateur gère : formulaire de création et actions sur la fiche.
-        mvc.perform(get("/dashboard/campagnes/new").with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isOk());
+        // Le DGA Tech gère : formulaire de création et actions sur la fiche.
+        Agent tech = agent(AgentRole.DGA_TECH, null);
+        mvc.perform(get("/dashboard/campagnes/new").with(user(tech.getUsername()).roles("DGA_TECH"))).andExpect(status().isOk());
+        String techHtml = mvc.perform(get(detail).with(user(tech.getUsername()).roles("DGA_TECH")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(techHtml).contains(c.getNom(), "method=\"post\"", "Ajouter à l'équipe");
+        // L'administrateur consulte seulement (lecture seule hors comptes).
+        mvc.perform(get("/dashboard/campagnes/new").with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(post(detail + "/demarrer").with(csrf()).with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isForbidden());
         String adminHtml = mvc.perform(get(detail).with(user(admin.getUsername()).roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(adminHtml).contains(c.getNom(), "method=\"post\"");
+        assertThat(adminHtml).contains(c.getNom(), "lecture-seule-bandeau").doesNotContain("Ajouter à l'équipe");
 
         // Le superviseur membre la consulte sans pouvoir la modifier.
         String supHtml = mvc.perform(get(detail).with(user(sup.getUsername()).roles("SUPERVISEUR")))
@@ -297,10 +304,10 @@ class CampagneTest {
         assertThat(t2.getAssignedCommunes()).isEmpty();
         assertThat(service.affecterZoneEquipe(c.getId(), sup.getId(), z1.getId())).isZero();
 
-        // Une personne seule, par la fiche (administrateur).
+        // Une personne seule, par la fiche (DGA Tech).
         String base = "/dashboard/campagnes/" + c.getId();
         mvc.perform(post(base + "/membres/" + terrain.getId() + "/zone").param("zoneId", z2.getId().toString())
-                .with(csrf()).with(user("admin@test.local").roles("ADMIN"))).andExpect(status().is3xxRedirection());
+                .with(csrf()).with(user("tech@test.local").roles("DGA_TECH"))).andExpect(status().is3xxRedirection());
         assertThat(agentRepository.findById(terrain.getId()).orElseThrow().getZone().getId()).isEqualTo(z2.getId());
 
         // Refusés : zone hors campagne, personne hors équipe, superviseur (lecture seule sur la fiche).
@@ -309,8 +316,9 @@ class CampagneTest {
         mvc.perform(post(base + "/equipes/zone").param("superviseurId", sup.getId().toString()).param("zoneId", z2.getId().toString())
                 .with(csrf()).with(user(sup.getUsername()).roles("SUPERVISEUR"))).andExpect(status().isForbidden());
 
-        // La fiche montre le choix de zone à l'administrateur.
-        String html = mvc.perform(get(base).with(user("admin@test.local").roles("ADMIN")))
+        // La fiche montre le choix de zone au DGA Tech (l'administrateur consulte seulement).
+        Agent tech = agent(AgentRole.DGA_TECH, null);
+        String html = mvc.perform(get(base).with(user(tech.getUsername()).roles("DGA_TECH")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("/equipes/zone", "/membres/" + terrain.getId() + "/zone", "A1-" + v);
     }

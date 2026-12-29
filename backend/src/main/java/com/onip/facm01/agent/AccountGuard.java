@@ -30,6 +30,24 @@ public class AccountGuard {
                 && principalUsername.equals(Identifiers.normalize(actor.getUsername()));
     }
 
+    /**
+     * Administrateur ou super admin autre que le principal : voit tout mais ne modifie rien, sauf
+     * les comptes (création et correction). Cf. LectureSeuleFilter.
+     */
+    public boolean lectureSeule(Agent agent) {
+        return agent != null && agent.getRole().isLectureSeuleHorsComptes() && !isPrincipal(agent);
+    }
+
+    /** Même règle depuis le nom de connexion et les rôles de la session. */
+    public boolean lectureSeule(org.springframework.security.core.Authentication auth) {
+        if (auth == null || !auth.isAuthenticated()) {
+            return false;
+        }
+        boolean admin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                || "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        return admin && !isPrincipalUsername(auth.getName());
+    }
+
     /** Ce nom de connexion est-il celui du super admin principal ? (sans lecture en base) */
     public boolean isPrincipalUsername(String username) {
         return !principalUsername.isEmpty() && principalUsername.equals(Identifiers.normalize(username));

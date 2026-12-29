@@ -80,7 +80,7 @@ class PrincipalPurgeTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(page).doesNotContain("Supprimer définitivement");
         mvc.perform(post("/dashboard/households/" + first.getId() + "/delete")
-                .with(user(OTHER).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+                .with(user(OTHER).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().isForbidden());
         assertThat(householdRepository.findById(first.getId())).isPresent();
         // Un admin n'a même pas accès à l'adresse.
         mvc.perform(post("/dashboard/households/" + first.getId() + "/delete")

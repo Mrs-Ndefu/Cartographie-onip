@@ -61,7 +61,7 @@ public class TeamScope {
         if (actor == null) {
             return false;
         }
-        if (actor.getRole().isAdminTier()) {
+        if (actor.getRole().isAdminTier() || actor.getRole() == AgentRole.DGA_TECH) {
             return true;
         }
         return actor.getRole() == AgentRole.SUPERVISEUR && !household.archived() && inTeam(actor, household.agentId());

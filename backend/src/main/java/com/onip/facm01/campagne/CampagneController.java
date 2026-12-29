@@ -51,8 +51,13 @@ public class CampagneController {
     private Agent viewer(Authentication auth, Model model) {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
         model.addAttribute("currentAgent", AgentDto.from(agent));
-        model.addAttribute("peutGerer", CampagneService.peutGerer(agent.getRole()));
+        model.addAttribute("peutGerer", peutGerer(agent));
         return agent;
+    }
+
+    /** Gérer les campagnes : DGA Tech (et le super admin principal) ; les administrateurs consultent. */
+    private boolean peutGerer(Agent a) {
+        return CampagneService.peutGerer(a.getRole()) && !accountGuard.lectureSeule(a);
     }
 
     @GetMapping
@@ -112,7 +117,7 @@ public class CampagneController {
         });
         model.addAttribute("categoriesMembres", categories);
         model.addAttribute("categoriesGrille", service.categories(c.getId()));
-        if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
+        if (peutGerer(viewer) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidatsTous(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
@@ -125,6 +130,7 @@ public class CampagneController {
         if (accountGuard.voitPaie(viewer)) {
             model.addAttribute("grille", grilles.lignes(c.getId()));
             model.addAttribute("peutGererGrille", com.onip.facm01.contrat.GrilleService.peutGerer(viewer.getRole())
+                    && !accountGuard.lectureSeule(viewer)
                     && c.getStatut() != CampagneStatut.CLOTUREE);
             model.addAttribute("modes", com.onip.facm01.contrat.ModeRemuneration.values());
             model.addAttribute("profils", com.onip.facm01.contrat.GrilleService.PROFILS);

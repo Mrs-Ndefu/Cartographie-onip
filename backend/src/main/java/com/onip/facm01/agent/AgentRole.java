@@ -74,7 +74,16 @@ public enum AgentRole {
 
     // API REST : voit toutes les fiches, pas seulement les siennes.
     public boolean canSeeAllRecords() {
-        return isAdminTier() || isReadOnly();
+        return isAdminTier() || isReadOnly() || this == DGA_TECH;
+    }
+
+    /**
+     * Administrateur et super admin : tout voir, ne rien modifier hors gestion des comptes (le super
+     * admin principal garde tous ses droits, cf. AccountGuard#lectureSeule et LectureSeuleFilter).
+     * Les campagnes, les zones et les foyers passent au DGA Tech.
+     */
+    public boolean isLectureSeuleHorsComptes() {
+        return isAdminTier();
     }
 
     // Compte de consultation : aucune écriture (registre des agents compris), et jamais de mot de passe généré affiché.
@@ -87,14 +96,14 @@ public enum AgentRole {
     // page de statistiques ; le CHEF_EQUIPE n'y a pas accès du tout (rôle structurel, cf. plus
     // haut) — sa seule page est "Gérer les agents" (cf. AgentRole.homePath, SecurityConfig).
     public boolean canViewHouseholds() {
-        return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR;
+        return this == SUPER_ADMIN || this == ADMIN || this == SUPER_SUPERVISEUR || this == SUPERVISEUR || this == DGA_TECH;
     }
 
     // Modifier les champs d'un ménage (formulaire d'édition) : l'ADMIN et le SUPER_ADMIN sur tous
     // les ménages, le SUPERVISEUR seulement sur les ménages incomplets de son équipe (l'équipe est
     // vérifiée par TeamScope).
     public boolean canEditHousehold(HouseholdStatus status) {
-        return this == ADMIN || this == SUPER_ADMIN
+        return this == ADMIN || this == SUPER_ADMIN || this == DGA_TECH
                 || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
     }
 
@@ -103,27 +112,27 @@ public enum AgentRole {
     // complets — cf. household-detail.html (page détail, seul endroit où ces actions existent).
     // Le CHEF_EQUIPE n'a volontairement pas ce pouvoir (rôle structurel uniquement).
     public boolean canReviewHousehold(HouseholdStatus status) {
-        return isAdminTier() || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
+        return isAdminTier() || this == DGA_TECH || (this == SUPERVISEUR && status != HouseholdStatus.COMPLET);
     }
 
     public boolean canRemoveHouseholds() {
-        return isAdminTier();
+        return isAdminTier() || this == DGA_TECH;
     }
 
     // Fiches de repérage de site : valider/rejeter et retirer/restaurer sont ouverts à l'ADMIN
     // et au SUPERVISEUR ; modifier les champs de la fiche est ouvert à l'ADMIN, et au
     // SUPERVISEUR pour les fiches incomplètes de son équipe seulement (cf. TeamScope).
     public boolean canManageSites() {
-        return isAdminTier() || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR || this == DGA_TECH;
     }
 
     public boolean canEditSites() {
-        return isAdminTier() || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR || this == DGA_TECH;
     }
 
     // Restaurer un ménage retiré : l'ADMIN, et aussi le SUPERVISEUR.
     public boolean canRestoreHouseholds() {
-        return isAdminTier() || this == SUPERVISEUR;
+        return isAdminTier() || this == SUPERVISEUR || this == DGA_TECH;
     }
 
     // Affecter un compte à son encadrant (agent→chef d'équipe, chef d'équipe→superviseur) depuis
@@ -143,7 +152,7 @@ public enum AgentRole {
     // Les zones d'affectation sont définies à l'avance par l'ADMIN ou le SUPER_ADMIN ; le
     // SUPERVISEUR peut seulement les consulter (et y affecte les agents).
     public boolean canManageZones() {
-        return isAdminTier();
+        return isAdminTier() || this == DGA_TECH;
     }
 
     // Historique des enregistrements de ses agents, dans ou hors de leur zone : SUPERVISEUR seul.
@@ -185,9 +194,9 @@ public enum AgentRole {
         return this != SUPER_SUPERVISEUR;
     }
 
-    /** Budget prévisionnel et coût par ménage des campagnes : administrateurs et super admins seulement. */
+    /** Budget prévisionnel et coût par ménage des campagnes : administrateurs, super admins et DG. */
     public boolean canViewBudget() {
-        return isAdminTier();
+        return isAdminTier() || this == DIRECTION_GENERALE;
     }
 
     // Congés et permissions : en plus des profils ci-dessus, la Direction générale (lecture).

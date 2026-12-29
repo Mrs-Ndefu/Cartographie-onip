@@ -38,6 +38,21 @@ public class MenuModelAdvice {
                 && !accountGuard.isPrincipalUsername(authentication.getName());
     }
 
+    /**
+     * Administrateur ou super admin (hors principal) en lecture seule : les formulaires de saisie et
+     * les liens de modification sont masqués (fragments/sidebar.html), sauf sur le registre des
+     * agents (comptes), le profil et les notifications. Le serveur refuse de toute façon
+     * (LectureSeuleFilter).
+     */
+    @ModelAttribute("lectureSeule")
+    public boolean lectureSeule(Authentication authentication, HttpServletRequest request) {
+        String p = request.getRequestURI();
+        if (p.startsWith("/dashboard/agents") || p.startsWith("/dashboard/profile") || p.startsWith("/dashboard/notifications")) {
+            return false;
+        }
+        return accountGuard.lectureSeule(authentication);
+    }
+
     @ModelAttribute("menuRole")
     public AgentRole menuRole(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
