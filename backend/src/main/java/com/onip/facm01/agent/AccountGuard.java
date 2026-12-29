@@ -19,10 +19,24 @@ public class AccountGuard {
 
     private final String principalUsername;
     private final AgentRepository agents;
+    private final com.onip.facm01.acces.DemandeAccesChiffresRepository accesChiffres;
 
-    public AccountGuard(@Value("${app.principal-super-admin:}") String principalUsername, @Lazy AgentRepository agents) {
+    public AccountGuard(@Value("${app.principal-super-admin:}") String principalUsername, @Lazy AgentRepository agents,
+                        @Lazy com.onip.facm01.acces.DemandeAccesChiffresRepository accesChiffres) {
         this.principalUsername = Identifiers.normalize(principalUsername);
         this.agents = agents;
+        this.accesChiffres = accesChiffres;
+    }
+
+    /** Accès aux montants accordé à ce compte par le DGA Tech ou la DGA Finances et RH (cf. AccesChiffresService). */
+    public boolean accesChiffresAccorde(Agent agent) {
+        return agent != null && agent.getId() != null
+                && accesChiffres.existsByAgentIdAndStatut(agent.getId(), com.onip.facm01.acces.DemandeAccesChiffres.Statut.APPROUVEE);
+    }
+
+    /** Même règle depuis le nom de connexion. */
+    public boolean accesChiffresAccorde(String username) {
+        return username != null && agents.findByUsername(username).map(this::accesChiffresAccorde).orElse(false);
     }
 
     /** Un super admin principal est-il désigné sur ce serveur ? */
@@ -78,7 +92,7 @@ public class AccountGuard {
      * super admins, montants de la grille, prime spéciale et montants dus des présences.
      */
     public boolean adminSansChiffres(Agent agent) {
-        return agent != null && agent.getRole().isAdminTier() && !isPrincipal(agent);
+        return agent != null && agent.getRole().isAdminTier() && !isPrincipal(agent) && !accesChiffresAccorde(agent);
     }
 
     public boolean voitPersonnel(Agent agent) {
@@ -102,12 +116,14 @@ public class AccountGuard {
 
     /** Grille de rémunération (transport, prime, extra) : DGA Tech, DGA Finances et RH, super admin principal. */
     public boolean peutSaisirMontants(Agent agent) {
-        return agent != null && (agent.getRole().canSetMontants() || isPrincipal(agent));
+        return agent != null && (agent.getRole().canSetMontants() || isPrincipal(agent)
+                || (agent.getRole().isAdminTier() && accesChiffresAccorde(agent)));
     }
 
     /** Prime spéciale d'un jour de présence : DGA Tech, DGA Finances et RH, super admin principal. */
     public boolean peutPrimeSpeciale(Agent agent) {
-        return agent != null && (agent.getRole().canCocherPrimeSpeciale() || isPrincipal(agent));
+        return agent != null && (agent.getRole().canCocherPrimeSpeciale() || isPrincipal(agent)
+                || (agent.getRole().isAdminTier() && accesChiffresAccorde(agent)));
     }
 
     /**
@@ -119,7 +135,8 @@ public class AccountGuard {
             return false;
         }
         AgentRole r = agent.getRole();
-        return r == AgentRole.DIRECTION_GENERALE || r == AgentRole.DGA_TECH || r.isDgaFinances() || isPrincipal(agent);
+        return r == AgentRole.DIRECTION_GENERALE || r == AgentRole.DGA_TECH || r.isDgaFinances() || isPrincipal(agent)
+                || (r.isAdminTier() && accesChiffresAccorde(agent));
     }
 
     public boolean voitRapports(Agent agent) {

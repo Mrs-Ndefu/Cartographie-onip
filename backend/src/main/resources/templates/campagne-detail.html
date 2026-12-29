@@ -267,7 +267,7 @@
       </div>
     </section>
 
-    <section class="acc-card mt-3 grille-card" id="grille" th:if="${grille != null}">
+    <section class="acc-card mt-3 grille-card" id="grille" th:if="${grille != null}" th:classappend="${peutGererGrille} ? 'lecture-ok'">
       <div class="camp-head">
         <h2 class="mb-0">Grille de rémunération</h2>
         <span class="camp-badge camp-prep" th:text="${grille.size()} + ' catégorie(s)'">0</span>

@@ -212,6 +212,7 @@
             <li th:if="${d.type.name() != 'AGENT_ONIP'}">Rémunération : selon les contrats ci-dessus</li>
             <li>Paiement : <strong th:text="${profil != null and profil.paiementLisible != null} ? ${profil.paiementLisible} : 'non renseigné'">-</strong></li>
           </ul>
+          <th:block th:if="${!menuChiffres}"><div th:replace="~{fragments/acces-chiffres :: demande(retour=${'/dashboard/personnel/' + d.id + '#paie'})}"></div></th:block>
           <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/paie(id=${d.id})}" method="post" class="pers-paie-form">
             <th:block th:if="${d.type.name() == 'AGENT_ONIP'}">
               <label th:if="${menuChiffres}">Salaire de base mensuel

@@ -51,6 +51,7 @@
         <a th:if="${peutGerer}" th:href="@{/dashboard/contrats/new}" class="btn btn-sm btn-primary">+ Nouveau contrat</a>
       </div>
       <p class="acc-card-sub" th:text="${contrats.size()} + ' contrat(s)'">0</p>
+      <th:block th:if="${!menuChiffres}"><div th:replace="~{fragments/acces-chiffres :: demande(retour='/dashboard/contrats')}"></div></th:block>
       <div class="table-responsive" th:unless="${contrats.isEmpty()}">
         <table class="households-table camp-table">
           <thead><tr><th>N°</th><th>Personne</th><th>Type</th><th>Campagne</th><th>Fonction</th><th>Période</th><th>Rémunération</th><th>Statut</th></tr></thead>

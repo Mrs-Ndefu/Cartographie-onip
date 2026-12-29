@@ -25,9 +25,12 @@ import java.util.regex.Pattern;
 public class LectureSeuleFilter extends OncePerRequestFilter {
 
     private static final Pattern AUTORISES = Pattern.compile(
-            "^/dashboard/(agents|profile|notifications|parametres/apk|zones|personnel|contrats|affectations)(/.*)?$"
+            "^/dashboard/(agents|profile|notifications|parametres/apk|zones|personnel|contrats|affectations|acces-chiffres)(/.*)?$"
             // Équipe d'une campagne : l'administrateur l'affecte (ajout, retrait, zone, catégorie, objectif).
             + "|^/dashboard/campagnes/[^/]+/(membres(/.*)?|equipes/zone)$");
+    /** Saisie des montants, ouverte quand l'accès aux montants a été approuvé (cf. AccesChiffresService). */
+    private static final Pattern MONTANTS = Pattern.compile(
+            "^/dashboard/(campagnes/[^/]+/grille(/.*)?|presences/[^/]+/prime-speciale)$");
     private static final Pattern FORMULAIRES = Pattern.compile(
             "^/dashboard/(.*/(new|edit|edit-form|renouveler|import)|zones/[^/]+/quartiers)$");
 
@@ -48,6 +51,11 @@ public class LectureSeuleFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String methode = request.getMethod();
         boolean lecture = "GET".equals(methode) || "HEAD".equals(methode) || "OPTIONS".equals(methode);
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (MONTANTS.matcher(chemin(request)).matches() && auth != null && accountGuard.accesChiffresAccorde(auth.getName())) {
+            chain.doFilter(request, response);
+            return;
+        }
         if ((!lecture || FORMULAIRES.matcher(chemin(request)).matches())
                 && accountGuard.lectureSeule(SecurityContextHolder.getContext().getAuthentication())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,

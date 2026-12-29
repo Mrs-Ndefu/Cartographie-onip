@@ -178,7 +178,7 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
                         // Grille de rémunération d'une campagne : DGA Tech, DGA Finances et RH, super admin principal (cf. AccountGuard.peutSaisirMontants).
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
-                        .hasAnyRole("SUPER_ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Rémunération des agents d'une campagne (paiement journalier) : comme la paie.
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes/*/remuneration", "/dashboard/campagnes/*/remuneration/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE", "DGA_TECH")
@@ -193,7 +193,11 @@ public class SecurityConfig {
                         // super-superviseur (pas de temps de travail).
                         // Prime spéciale d'un jour de présence : cochée par le DGA Tech.
                         .requestMatchers(HttpMethod.POST, "/dashboard/presences/*/prime-speciale")
-                        .hasAnyRole("DGA_TECH", "DGA_FINANCES", "GESTIONNAIRE_RH", "SUPER_ADMIN")
+                        .hasAnyRole("DGA_TECH", "DGA_FINANCES", "GESTIONNAIRE_RH", "SUPER_ADMIN", "ADMIN")
+                        // Demandes d'accès aux montants : l'administrateur et le super admin demandent, le DGA
+                        // Tech et la DGA Finances et RH répondent (cf. AccesChiffresController, qui vérifie).
+                        .requestMatchers("/dashboard/acces-chiffres", "/dashboard/acces-chiffres/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH", "DGA_FINANCES", "GESTIONNAIRE_RH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // APK de l'application mobile (Paramètres) : administrateurs et super admins.

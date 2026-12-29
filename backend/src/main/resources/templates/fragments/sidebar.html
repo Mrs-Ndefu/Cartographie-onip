@@ -134,6 +134,11 @@
     </th:block>
 
     <div class="sirh-group">Mon compte</div>
+    <a th:if="${accesChiffres != null and (accesChiffres.get('decideur') == true or accesChiffres.get('peutDemander') == true)}"
+       th:href="@{/dashboard/acces-chiffres}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/acces-chiffres')} ? 'active'">
+      <svg class="sirh-ico" aria-hidden="true"><use href="#si-shield"/></svg>Accès aux montants
+      <span th:if="${accesChiffres.get('enAttente') != null and accesChiffres.get('enAttente') > 0}" class="badge rounded-pill text-bg-warning ms-1"
+            th:text="${accesChiffres.get('enAttente')}">0</span></a>
     <a th:href="@{/dashboard/profile}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/profile')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-user"/></svg>Mon profil et déconnexion</a>
     <a th:if="${menuRole.isAdminTier()}" th:href="@{/dashboard/parametres}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/parametres')} ? 'active'">

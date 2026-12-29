@@ -19,10 +19,39 @@ public class MenuModelAdvice {
 
     private final AgentRepository agentRepository;
     private final AccountGuard accountGuard;
+    private final com.onip.facm01.acces.AccesChiffresService accesChiffres;
 
-    public MenuModelAdvice(AgentRepository agentRepository, AccountGuard accountGuard) {
+    public MenuModelAdvice(AgentRepository agentRepository, AccountGuard accountGuard,
+                           com.onip.facm01.acces.AccesChiffresService accesChiffres) {
         this.agentRepository = agentRepository;
         this.accountGuard = accountGuard;
+        this.accesChiffres = accesChiffres;
+    }
+
+    /**
+     * Demande d'accès aux montants (fragments/acces-chiffres.html) : pour un compte à qui les montants
+     * sont cachés, sa dernière demande ; pour le DGA Tech et la DGA Finances et RH, le nombre de
+     * demandes en attente (menu).
+     */
+    @ModelAttribute("accesChiffres")
+    public java.util.Map<String, Object> accesChiffres(Authentication authentication) {
+        java.util.Map<String, Object> m = new java.util.HashMap<>();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return m;
+        }
+        agentRepository.findByUsername(authentication.getName()).ifPresent(a -> {
+            boolean peut = accesChiffres.peutDemander(a);
+            boolean decideur = com.onip.facm01.acces.AccesChiffresService.decideur(a);
+            m.put("peutDemander", peut);
+            m.put("decideur", decideur);
+            if (peut) {
+                accesChiffres.derniere(a.getId()).ifPresent(d -> m.put("derniere", d));
+            }
+            if (decideur) {
+                m.put("enAttente", accesChiffres.enAttente());
+            }
+        });
+        return m;
     }
 
     /**
@@ -35,7 +64,8 @@ public class MenuModelAdvice {
     public boolean lectureSeule(Authentication authentication, HttpServletRequest request) {
         String p = request.getRequestURI();
         if (p.startsWith("/dashboard/agents") || p.startsWith("/dashboard/zones") || p.startsWith("/dashboard/personnel")
-                || p.startsWith("/dashboard/contrats") || p.startsWith("/dashboard/affectations") || p.startsWith("/dashboard/profile")
+                || p.startsWith("/dashboard/contrats") || p.startsWith("/dashboard/affectations") || p.startsWith("/dashboard/acces-chiffres")
+                || p.startsWith("/dashboard/profile")
                 || p.startsWith("/dashboard/notifications")) {
             return false;
         }

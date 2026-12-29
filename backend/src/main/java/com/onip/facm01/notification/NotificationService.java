@@ -35,6 +35,12 @@ public class NotificationService {
         return destinataires.size();
     }
 
+    /** Notifie un compte précis. */
+    @Transactional
+    public void notifierAgent(UUID agentId, String titre, String message, String lien) {
+        repository.save(new Notification(agentId, court(titre, 200), court(message, 500), lien));
+    }
+
     @Transactional(readOnly = true)
     public List<Notification> nonLues(UUID agentId) {
         return repository.findTop10ByDestinataireIdAndLuLeIsNullOrderByCreeLeDesc(agentId);

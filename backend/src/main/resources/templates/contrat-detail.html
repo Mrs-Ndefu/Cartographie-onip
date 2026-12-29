@@ -80,6 +80,7 @@
       </section>
       <section class="acc-card">
         <h2>Rémunération</h2>
+        <th:block th:if="${!menuChiffres}"><div th:replace="~{fragments/acces-chiffres :: demande(retour=${'/dashboard/contrats/' + c.id})}"></div></th:block>
         <th:block th:each="af : ${affectations}">
           <p class="pers-remu" th:if="${menuChiffres and af.remuneration() != null}" th:text="${af.remuneration()}">-</p>
           <p class="pers-remu champ-reserve" th:if="${!menuChiffres}">Montant réservé à qui de droit</p>
