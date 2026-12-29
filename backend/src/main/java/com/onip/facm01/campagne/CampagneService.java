@@ -439,6 +439,70 @@ public class CampagneService {
         return out;
     }
 
+    /** Chef d'équipe d'une zone de la campagne, avec le nombre de ses agents membres de la campagne. */
+    public record ChefZone(Agent chef, long agents) {
+    }
+
+    /**
+     * Zone de la campagne : quartiers couverts (foyers enregistrés par l'équipe pendant la campagne,
+     * nombre par quartier), quartiers restants, superviseurs et chefs d'équipe de la campagne qui y
+     * sont affectés.
+     */
+    public record ZoneCampagne(Zone zone, Map<String, Integer> couverts, List<String> restants,
+                               List<Agent> superviseurs, List<ChefZone> chefs) {
+        public int total() {
+            return couverts.size() + restants.size();
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<ZoneCampagne> zonesCampagne(Campagne c) {
+        List<CampagneMembre> equipe = membres.findByCampagne_Id(c.getId());
+        // Foyers de l'équipe pendant la campagne, par quartier (en majuscules).
+        Map<String, Integer> parQuartier = new HashMap<>();
+        LocalDate auj = com.onip.facm01.attendance.AttendanceService.today();
+        if (!equipe.isEmpty() && !c.getDateDebut().isAfter(auj)) {
+            LocalDate fin = c.getDateFin() != null && c.getDateFin().isBefore(auj) ? c.getDateFin() : auj;
+            MapSqlParameterSource p = new MapSqlParameterSource()
+                    .addValue("ids", equipe.stream().map(m -> m.getAgent().getId()).toList())
+                    .addValue("from", Timestamp.from(c.getDateDebut().atStartOfDay(DashboardService.ZONE).toInstant()))
+                    .addValue("to", Timestamp.from(fin.plusDays(1).atStartOfDay(DashboardService.ZONE).toInstant()));
+            for (Map<String, Object> r : jdbc.queryForList("select upper(trim(quartier)) as q, count(*) as n from households "
+                    + "where archived = false and agent_id in (:ids) and created_at >= :from and created_at < :to "
+                    + "and quartier is not null and trim(quartier) <> '' group by upper(trim(quartier))", p)) {
+                parQuartier.put((String) r.get("q"), ((Number) r.get("n")).intValue());
+            }
+        }
+        List<ZoneCampagne> out = new ArrayList<>();
+        for (Zone z : c.getZones().stream().sorted(Comparator.comparing(Zone::getCode, Comparator.nullsLast(String::compareTo))).toList()) {
+            Map<String, Integer> couverts = new java.util.LinkedHashMap<>();
+            List<String> restants = new ArrayList<>();
+            for (String q : z.getQuartiers()) {
+                Integer n = parQuartier.get(q.strip().toUpperCase(Locale.ROOT));
+                if (n != null) couverts.put(q, n); else restants.add(q);
+            }
+            List<Agent> sups = new ArrayList<>();
+            List<ChefZone> chefs = new ArrayList<>();
+            for (CampagneMembre m : equipe) {
+                Agent a = m.getAgent();
+                boolean ici = (a.getZone() != null && a.getZone().getId().equals(z.getId()))
+                        || a.getSupervisedZones().stream().anyMatch(x -> x.getId().equals(z.getId()));
+                if (!ici) continue;
+                if (a.getRole() == AgentRole.SUPERVISEUR) {
+                    sups.add(a);
+                } else if (a.getRole() == AgentRole.CHEF_EQUIPE) {
+                    long n = equipe.stream().filter(x -> x.getAgent().getRole() == AgentRole.AGENT
+                            && x.getAgent().getSuperviseur() != null && x.getAgent().getSuperviseur().getId().equals(a.getId())).count();
+                    chefs.add(new ChefZone(a, n));
+                }
+            }
+            sups.sort(Comparator.comparing(Agent::getFullName, String.CASE_INSENSITIVE_ORDER));
+            chefs.sort(Comparator.comparing((ChefZone x) -> x.chef().getFullName(), String.CASE_INSENSITIVE_ORDER));
+            out.add(new ZoneCampagne(z, couverts, restants, sups, chefs));
+        }
+        return out;
+    }
+
     /** Personnes sélectionnables pour l'équipe : non affectées, ou libres à la date de début. */
     @Transactional(readOnly = true)
     public List<Agent> candidats(Campagne c) {

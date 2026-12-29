@@ -121,6 +121,7 @@ public class CampagneController {
             model.addAttribute("candidats", service.candidatsTous(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
+        model.addAttribute("zonesCampagne", service.zonesCampagne(c));
         // Coût des présences à ce jour face au budget prévisionnel : pour qui voit la paie.
         if (accountGuard.voitPaie(viewer)) {
             model.addAttribute("cout", remunerations.etat(c, LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE)));

@@ -142,6 +142,39 @@
       </div>
     </section>
 
+    <section class="acc-card mt-3" id="zones" th:unless="${zonesCampagne.isEmpty()}">
+      <h2>Zones de la campagne</h2>
+      <p class="acc-card-sub">Pour chaque zone : les quartiers déjà couverts (foyers enregistrés par l'équipe pendant la campagne)
+        et ceux qui restent, puis le superviseur et les chefs d'équipe de la campagne qui y sont affectés.</p>
+      <div class="cz-liste">
+        <article th:each="zc : ${zonesCampagne}" class="cz-zone">
+          <header class="cz-tete">
+            <strong th:text="${zc.zone().code} ?: ${zc.zone().name}">01-0007</strong>
+            <span th:text="${zc.zone().ville} + ' · ' + ${zc.zone().province}">MASINA</span>
+            <span class="cz-compte" th:if="${zc.total() > 0}"
+                  th:text="${zc.couverts().size()} + ' / ' + ${zc.total()} + ' quartier(s) couvert(s)'">0 / 21</span>
+          </header>
+          <div class="cz-equipe">
+            <span class="cz-label">Superviseur</span>
+            <span th:if="${zc.superviseurs().isEmpty()}" class="text-muted">aucun dans l'équipe</span>
+            <span th:each="s : ${zc.superviseurs()}" class="cz-personne" th:text="${s.fullName}">Nom</span>
+          </div>
+          <div class="cz-equipe">
+            <span class="cz-label">Chefs d'équipe</span>
+            <span th:if="${zc.chefs().isEmpty()}" class="text-muted">aucun dans l'équipe</span>
+            <span th:each="ch : ${zc.chefs()}" class="cz-personne"
+                  th:text="${ch.chef().fullName} + ' (' + ${ch.agents()} + ' agent' + (${ch.agents() > 1} ? 's' : '') + ')'">Nom (3 agents)</span>
+          </div>
+          <p th:if="${zc.total() == 0}" class="text-muted small mb-0">Quartiers non renseignés pour cette zone (page Zones et territoires).</p>
+          <div th:unless="${zc.total() == 0}" class="cz-quartiers">
+            <span th:each="q : ${zc.couverts()}" class="cz-q is-couvert"
+                  th:title="${q.value} + ' foyer(s) enregistré(s)'" th:text="${q.key} + ' · ' + ${q.value}">Q · 12</span>
+            <span th:each="q : ${zc.restants()}" class="cz-q" title="Pas encore de foyer" th:text="${q}">Q</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="acc-card mt-3" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>

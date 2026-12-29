@@ -321,5 +321,9 @@ class CampagneTest {
         String html = mvc.perform(get(base).with(user(tech.getUsername()).roles("DGA_TECH")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("/equipes/zone", "/membres/" + terrain.getId() + "/zone", "A1-" + v);
+        // Bloc « Zones de la campagne » : quartiers prévus et encadrement par zone.
+        assertThat(html).contains("Zones de la campagne", "Q1", "Q2", "quartier(s) couvert(s)", sup.getFullName());
+        assertThat(service.zonesCampagne(service.get(c.getId()))).hasSize(2)
+                .anySatisfy(zc -> assertThat(zc.restants()).containsExactly("Q1", "Q2"));
     }
 }

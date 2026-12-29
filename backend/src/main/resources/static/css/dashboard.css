@@ -5425,3 +5425,16 @@ label > .choix-libre { display: flex; }
 .tout-cocher { display: inline-flex; align-items: center; gap: .4rem; margin: .25rem 0 .4rem; font-size: .82rem;
   font-weight: 600; color: var(--ink-muted, #5b6675); cursor: pointer; }
 .tout-cocher input { margin: 0; }
+
+/* Zones de la campagne : quartiers couverts / restants et encadrement par zone. */
+.cz-liste { display: grid; gap: .75rem; }
+.cz-zone { border: 1px solid var(--border, #e3e8ef); border-radius: 10px; padding: .65rem .8rem; }
+.cz-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-bottom: .35rem; }
+.cz-tete strong { font-size: .95rem; }
+.cz-compte { margin-left: auto; font-size: .8rem; font-weight: 600; color: #1d6f42; }
+.cz-equipe { display: flex; flex-wrap: wrap; gap: .35rem .5rem; align-items: center; font-size: .82rem; margin-bottom: .25rem; }
+.cz-label { min-width: 7.5rem; font-weight: 600; color: var(--ink-muted, #5b6675); }
+.cz-personne { background: #eef3fb; border-radius: 999px; padding: .05rem .55rem; }
+.cz-quartiers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+.cz-q { font-size: .74rem; border: 1px dashed #c4ccd6; color: #5b6675; border-radius: 6px; padding: .05rem .45rem; }
+.cz-q.is-couvert { border: 1px solid #9fd3b4; background: #e8f6ee; color: #1d6f42; font-weight: 600; }
