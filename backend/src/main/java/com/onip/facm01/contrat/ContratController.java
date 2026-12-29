@@ -38,8 +38,11 @@ public class ContratController {
     private final GrilleService grilles;
     private final ZoneRepository zones;
 
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
+
     public ContratController(ContratService service, AgentRepository agentRepository, DossierRepository dossiers,
-                             GrilleService grilles, ZoneRepository zones) {
+                             GrilleService grilles, ZoneRepository zones, com.onip.facm01.agent.AccountGuard accountGuard) {
+        this.accountGuard = accountGuard;
         this.grilles = grilles;
         this.zones = zones;
         this.service = service;
@@ -49,7 +52,7 @@ public class ContratController {
 
     private Agent viewer(Authentication auth, Model model) {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
-        if (!agent.getRole().canViewPersonnel()) {
+        if (!accountGuard.voitContrats(agent)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         model.addAttribute("currentAgent", AgentDto.from(agent));

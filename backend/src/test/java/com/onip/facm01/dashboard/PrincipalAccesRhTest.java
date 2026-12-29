@@ -31,11 +31,11 @@ class PrincipalAccesRhTest {
     private static final String AUTRE = "autre.sa.rh@test.local";
     // Partie RH : l'autre super admin a les mêmes droits que l'administrateur.
     private static final String[] PAGES_RH = {
-            "/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/historique/superviseurs",
+            "/dashboard/personnel", "/dashboard/historique/superviseurs",
     };
-    // Paie et rapports : ni l'administrateur ni l'autre super admin ; le principal oui.
+    // Paie, rapports, contrats et affectations : ni l'administrateur ni l'autre super admin ; le principal oui.
     private static final String[] PAGES_CHIFFRES = {
-            "/dashboard/paie", "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
+            "/dashboard/contrats", "/dashboard/affectations", "/dashboard/paie", "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
     };
 
     @Autowired
@@ -54,7 +54,7 @@ class PrincipalAccesRhTest {
     }
 
     @Test
-    void autreSuperAdminCommeAdminSansPaieNiRapports() throws Exception {
+    void autreSuperAdminCommeAdminSansPaieRapportsNiContrats() throws Exception {
         save(PRINCIPAL, AgentRole.SUPER_ADMIN);
         save(AUTRE, AgentRole.SUPER_ADMIN);
         save("admin.rh@test.local", AgentRole.ADMIN);
@@ -74,11 +74,11 @@ class PrincipalAccesRhTest {
         mvc.perform(post("/dashboard/personnel").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
 
-        // Menu : la partie RH oui, la paie et les rapports non.
+        // Menu : les dossiers du personnel oui ; contrats, affectations, paie et rapports non.
         for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
             String accueil = page("/dashboard/accueil", compte[0], compte[1]);
-            assertThat(accueil).contains("href=\"/dashboard/personnel\"").contains("href=\"/dashboard/contrats\"")
-                    .doesNotContain("href=\"/dashboard/paie\"").doesNotContain("/dashboard/rapports/")
+            assertThat(accueil).contains("href=\"/dashboard/personnel\"").doesNotContain("href=\"/dashboard/contrats\"")
+                    .doesNotContain("href=\"/dashboard/affectations\"").doesNotContain("href=\"/dashboard/paie\"").doesNotContain("/dashboard/rapports/")
                     .doesNotContain("Masse salariale");
         }
         // Le principal, lui, voit tout.

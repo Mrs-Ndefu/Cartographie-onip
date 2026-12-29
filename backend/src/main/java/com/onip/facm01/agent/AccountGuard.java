@@ -74,7 +74,7 @@ public class AccountGuard {
     /**
      * Administrateur et super admin autre que le principal : mêmes droits (partie RH en lecture,
      * comptes, équipes de campagne, APK), mais ni la paie, ni les rapports, ni le budget des
-     * campagnes. Restent aussi au principal : comptes hors du fichier du personnel, gestion des
+     * campagnes, ni les contrats et affectations. Restent aussi au principal : comptes hors du fichier du personnel, gestion des
      * super admins, montants de la grille, prime spéciale et montants dus des présences.
      */
     public boolean adminSansChiffres(Agent agent) {
@@ -88,6 +88,11 @@ public class AccountGuard {
     /** Paie (états, bulletins, retenues, rémunération des campagnes) : pas l'administrateur ni le super admin non principal. */
     public boolean voitPaie(Agent agent) {
         return agent != null && agent.getRole().canViewPaie() && !adminSansChiffres(agent);
+    }
+
+    /** Contrats et affectations : pas l'administrateur ni le super admin non principal. */
+    public boolean voitContrats(Agent agent) {
+        return voitPersonnel(agent) && !adminSansChiffres(agent);
     }
 
     /** Budget prévisionnel et coût des campagnes : pas l'administrateur ni le super admin non principal. */

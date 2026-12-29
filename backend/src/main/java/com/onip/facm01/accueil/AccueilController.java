@@ -46,7 +46,7 @@ public class AccueilController {
         model.addAttribute("a", accueilService.accueil(agent));
         model.addAttribute("objectifJour", AccueilService.OBJECTIF_JOUR);
         model.addAttribute("effectifs", accountGuard.voitPersonnel(agent) ? personnelService.effectifs() : null);
-        model.addAttribute("contratsFinProche", accountGuard.voitPersonnel(agent) ? contratService.nombreFinProche() : null);
+        model.addAttribute("contratsFinProche", accountGuard.voitContrats(agent) ? contratService.nombreFinProche() : null);
         model.addAttribute("enConge", agent.getRole().canViewConges() ? congeService.enCongeAujourdhui() : null);
         model.addAttribute("congesEnAttente", agent.getRole().canViewConges() ? congeService.enAttente() : null);
         boolean paie = accountGuard.voitPaie(agent);

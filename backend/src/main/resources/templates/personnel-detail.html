@@ -82,7 +82,7 @@
       </dl>
       <div class="pd-hero-actions" th:if="${peutGerer}">
         <a class="det-btn" th:href="@{/dashboard/personnel/{id}/edit(id=${d.id})}"><svg aria-hidden="true"><use href="#si-pencil"/></svg>Modifier</a>
-        <a class="det-btn" th:if="${d.statut.name() != 'SORTI'}" th:href="@{/dashboard/contrats/new(dossier=${d.id})}"><svg aria-hidden="true"><use href="#si-file"/></svg>Nouveau contrat</a>
+        <a class="det-btn" th:if="${d.statut.name() != 'SORTI' and menuChiffres}" th:href="@{/dashboard/contrats/new(dossier=${d.id})}"><svg aria-hidden="true"><use href="#si-file"/></svg>Nouveau contrat</a>
       </div>
     </section>
 
@@ -100,7 +100,7 @@
           <span th:if="${cp == null}" class="pd-stat-value is-empty">Aucune</span>
         </th:block>
       </div>
-      <div class="pd-stat">
+      <div class="pd-stat" th:if="${menuChiffres}">
         <span class="pd-stat-label">Contrat</span>
         <th:block th:if="${contratEnCours != null}">
           <a class="pd-stat-value" th:href="@{/dashboard/contrats/{id}(id=${contratEnCours.id})}" th:text="${contratEnCours.numero}">CTR</a>
@@ -152,9 +152,9 @@
 
       <!-- Parcours : contrats et campagnes. -->
       <section class="acc-card pd-card" id="contrats">
-        <h2>Contrats et campagnes</h2>
-        <p th:if="${contrats.isEmpty() and campagnes.isEmpty()}" class="acc-card-sub">Aucun contrat ni campagne pour le moment.</p>
-        <ol class="pd-timeline" th:unless="${contrats.isEmpty()}">
+        <h2 th:text="${menuChiffres} ? 'Contrats et campagnes' : 'Campagnes'">Contrats et campagnes</h2>
+        <p th:if="${(contrats.isEmpty() or !menuChiffres) and campagnes.isEmpty()}" class="acc-card-sub" th:text="${menuChiffres} ? 'Aucun contrat ni campagne pour le moment.' : 'Pas encore membre d’une campagne.'">Aucun.</p>
+        <ol class="pd-timeline" th:unless="${contrats.isEmpty() or !menuChiffres}">
           <li th:each="c : ${contrats}" th:with="st=${c.statut(today)}">
             <span class="pd-dot" th:classappend="${st.css()}"></span>
             <div class="pd-tl-head">
@@ -166,7 +166,7 @@
           </li>
         </ol>
         <div th:unless="${campagnes.isEmpty()}" class="pd-campagnes">
-          <span class="pd-mini-title">Campagnes</span>
+          <span class="pd-mini-title" th:if="${menuChiffres}">Campagnes</span>
           <a th:each="cp : ${campagnes}" class="pd-chip-link" th:href="@{/dashboard/campagnes/{id}(id=${cp.id})}">
             <span th:text="${cp.nom}">campagne</span><span class="camp-badge" th:classappend="${cp.statut.css()}" th:text="${cp.statut.label()}">statut</span></a>
         </div>
