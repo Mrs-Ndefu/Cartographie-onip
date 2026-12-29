@@ -210,7 +210,7 @@ public enum AgentRole {
 
     // Montants de la grille de rémunération d'une campagne (transport, prime, extra, prime spéciale) :
     // DGA Tech, DGA Finances et RH, administrateurs (le super admin restreint exclu, cf. AccountGuard).
-    /** Cocher la prime spéciale d'un jour de présence : DGA Tech seulement. */
+    /** Saisir la prime spéciale d'un jour de présence (agent ou chef d'équipe) : DGA Tech seulement. */
     public boolean canCocherPrimeSpeciale() {
         return this == DGA_TECH;
     }

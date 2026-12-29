@@ -5401,10 +5401,11 @@ label > .choix-libre { display: flex; }
 .camp-cat-form select.camp-cat-vide { border-color: #f59e0b; background-color: #fffbeb; }
 .camp-categorie { display: flex; flex-direction: column; gap: 0.25rem; max-width: 26rem; font-size: 0.8rem; font-weight: 600; }
 
-/* Prime spéciale cochée par le DGA Tech sur un jour de présence. */
+/* Prime spéciale saisie par le DGA Tech sur un jour de présence. */
 .att-prime-form { margin: 2px 0 0; }
-.att-prime { border: 1px dashed currentColor; background: transparent; border-radius: 6px; padding: 0 6px;
-  font-size: .7rem; line-height: 1.5; color: inherit; opacity: .75; cursor: pointer; white-space: nowrap; }
-.att-prime:hover { opacity: 1; }
+.att-prime { width: 100%; min-width: 0; border: 1px dashed #b9c3cf; background: #fff; border-radius: 6px; padding: 0 4px;
+  font-size: .7rem; line-height: 1.6; color: inherit; -moz-appearance: textfield; }
+.att-prime::-webkit-outer-spin-button, .att-prime::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.att-prime:focus { outline: 2px solid #f0b429; border-style: solid; }
 .att-prime-on { font-size: .72rem; font-weight: 600; color: #8a5a00; }
-.att-prime.att-prime-on { border-style: solid; background: #fff3cd; opacity: 1; }
+.att-prime.att-prime-on { border-style: solid; border-color: #f0b429; background: #fff3cd; }

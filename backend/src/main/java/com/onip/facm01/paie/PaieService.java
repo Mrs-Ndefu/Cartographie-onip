@@ -547,14 +547,15 @@ public class PaieService {
                 l.setDetailCalcul(foyers + " foyer(s) enregistré(s) × " + montant(taux) + " " + devise);
             }
         }
-        // Prime spéciale : jours de présence cochés par le DGA Tech × montant de la catégorie.
-        if (bar.isAvecPrimeSpeciale() && compte != null) {
-            long jours = presences.findForAgents(List.of(compte), a, b).stream()
-                    .filter(x -> x.getStatus().venu() && x.isPrimeSpeciale()).count();
-            if (jours > 0) {
-                l.setMontantBase(arrondi(l.getMontantBase().add(bar.getPrimeSpeciale().multiply(BigDecimal.valueOf(jours)))));
-                l.setDetailCalcul(l.getDetailCalcul() + " + prime spéciale " + jours + " jour(s) × "
-                        + montant(bar.getPrimeSpeciale()) + " " + devise);
+        // Prime spéciale : montants saisis par le DGA Tech sur les jours de présence de la personne.
+        if (compte != null) {
+            List<Attendance> primes = presences.findForAgents(List.of(compte), a, b).stream()
+                    .filter(x -> x.getStatus().venu() && x.isPrimeSpeciale()).toList();
+            if (!primes.isEmpty()) {
+                BigDecimal total = primes.stream().map(Attendance::primeSpeciale).reduce(BigDecimal.ZERO, BigDecimal::add);
+                l.setMontantBase(arrondi(l.getMontantBase().add(total)));
+                l.setDetailCalcul(l.getDetailCalcul() + " + prime spéciale " + montant(total) + " " + devise
+                        + " (" + primes.size() + " jour(s))");
             }
         }
     }

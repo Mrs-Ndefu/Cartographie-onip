@@ -147,23 +147,28 @@ public class AttendanceService {
      * retard ensuite. Le premier pointage du jour fait foi : un second ne change rien.
      */
     /**
-     * Coche ou décoche la prime spéciale d'un jour de présence (présent ou en retard) d'un agent
-     * visible par le DGA Tech.
+     * Saisit, change ou retire (vide ou 0) la prime spéciale d'un jour de présence (présent ou en
+     * retard) d'un agent ou d'un chef d'équipe visible par le DGA Tech.
      */
     @Transactional
-    public void fixerPrimeSpeciale(Agent par, UUID agentId, LocalDate jour, boolean active) {
+    public void fixerPrimeSpeciale(Agent par, UUID agentId, LocalDate jour, java.math.BigDecimal montant) {
         if (!par.getRole().canCocherPrimeSpeciale()) {
-            throw new IllegalArgumentException("Seul le DGA Tech coche la prime spéciale.");
+            throw new IllegalArgumentException("Seul le DGA Tech saisit la prime spéciale.");
+        }
+        if (montant != null && (montant.signum() < 0 || montant.scale() > 2
+                || montant.compareTo(new java.math.BigDecimal("1000000000")) > 0)) {
+            throw new IllegalArgumentException("Montant de prime spéciale invalide.");
         }
         if (jour == null || visibleAgents(par).stream().noneMatch(x -> x.getId().equals(agentId))) {
             throw new IllegalArgumentException("Agent introuvable dans votre périmètre.");
         }
         Attendance a = repository.findByAgent_IdAndJour(agentId, jour).orElse(null);
         if (a == null || !a.getStatus().venu()) {
-            throw new IllegalArgumentException("La prime spéciale se coche seulement un jour de présence.");
+            throw new IllegalArgumentException("La prime spéciale se saisit seulement un jour de présence.");
         }
-        a.fixerPrimeSpeciale(active, par.getFullName());
-        log.info("Prime spéciale {} pour {} le {} par {}", active ? "cochée" : "retirée", agentId, jour, par.getUsername());
+        a.fixerPrimeSpeciale(montant, par.getFullName());
+        log.info("Prime spéciale {} pour {} le {} par {}", a.isPrimeSpeciale() ? a.getPrimeSpecialeMontant() : "retirée",
+                agentId, jour, par.getUsername());
     }
 
     @Transactional

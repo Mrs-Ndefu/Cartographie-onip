@@ -68,7 +68,7 @@ sans risque) :
 | `migrations/2026-12-26d-notifications.sql` | Notifications (cloche) : état de paie soumis, prévient la DGA Finances et la Direction générale |
 | `migrations/2026-12-29-categorie-membre.sql` | Paie par catégorie : catégorie choisie à l'affectation à une campagne, extra par catégorie dans la grille |
 | `migrations/2026-12-29b-roles-dga.sql` | Rôles : les comptes Gestionnaire RH passent « DGA Finances et RH » ; rôle DGA Tech |
-| `migrations/2026-12-29c-prime-speciale.sql` | Prime spéciale : montant par catégorie dans la grille, jours cochés par le DGA Tech |
+| `migrations/2026-12-29c-prime-speciale.sql` | Prime spéciale : montant saisi par le DGA Tech, personne par personne, sur un jour de présence |
 
 ```bash
 cd deploy && ./backup.sh

@@ -57,10 +57,6 @@ public class Bareme {
     @Column(precision = 14, scale = 2)
     private BigDecimal extra;
 
-    // Prime spéciale par jour de présence coché par le DGA Tech (en plus du montant) ; null = aucune.
-    @Column(name = "prime_speciale", precision = 14, scale = 2)
-    private BigDecimal primeSpeciale;
-
     @Column(name = "maj_le", nullable = false)
     private Instant majLe;
 
@@ -83,15 +79,13 @@ public class Bareme {
     /** « transport 5 000 + prime 10 000 + extra 2 000 » ; null sans décomposition. */
     public String getDecomposition() {
         String base = decomposition(transport, prime);
-        if (base == null || extra == null || extra.signum() == 0) {
+        if (extra == null || extra.signum() == 0) {
             return base;
         }
+        if (base == null) {
+            return "base " + PaieService.montant(montant.subtract(extra)) + " + extra " + PaieService.montant(extra);
+        }
         return base + " + extra " + PaieService.montant(extra);
-    }
-
-    /** « prime spéciale 5 000 CDF par jour coché » ; null sans prime spéciale. */
-    public String getPrimeSpecialeTexte() {
-        return isAvecPrimeSpeciale() ? "prime spéciale " + PaieService.montant(primeSpeciale) + " " + devise + " par jour coché" : null;
     }
 
     public static String decomposition(BigDecimal transport, BigDecimal prime) {
@@ -107,9 +101,6 @@ public class Bareme {
     public BigDecimal getPrime() { return prime; }
     public void setPrime(BigDecimal prime) { this.prime = prime; }
     public BigDecimal getExtra() { return extra; }
-    public BigDecimal getPrimeSpeciale() { return primeSpeciale; }
-    public void setPrimeSpeciale(BigDecimal primeSpeciale) { this.primeSpeciale = primeSpeciale; }
-    public boolean isAvecPrimeSpeciale() { return primeSpeciale != null && primeSpeciale.signum() > 0; }
     public void setExtra(BigDecimal extra) { this.extra = extra; }
 
     public UUID getId() { return id; }

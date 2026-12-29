@@ -86,7 +86,7 @@ public class AttendanceController {
 
     @PostMapping("/dashboard/presences/{agentId}/prime-speciale")
     public String primeSpeciale(@PathVariable UUID agentId, @RequestParam String jour,
-                                @RequestParam(defaultValue = "false") boolean active,
+                                @RequestParam(required = false) String montant,
                                 Authentication authentication, RedirectAttributes ra) {
         Agent viewer = viewer(authentication);
         java.time.LocalDate date;
@@ -96,9 +96,19 @@ public class AttendanceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date invalide.");
         }
         try {
-            attendanceService.fixerPrimeSpeciale(viewer, agentId, date, active);
-            ra.addFlashAttribute("success", (active ? "Prime spéciale cochée" : "Prime spéciale retirée") + " pour le "
-                    + date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
+            java.math.BigDecimal m = null;
+            if (montant != null && !montant.isBlank()) {
+                try {
+                    m = new java.math.BigDecimal(montant.trim().replace(" ", "").replace(',', '.'));
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Montant de prime spéciale invalide.");
+                }
+            }
+            attendanceService.fixerPrimeSpeciale(viewer, agentId, date, m);
+            String le = date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            ra.addFlashAttribute("success", m != null && m.signum() > 0
+                    ? "Prime spéciale du " + le + " : " + com.onip.facm01.paie.PaieService.montant(m) + "."
+                    : "Prime spéciale du " + le + " retirée.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

@@ -100,23 +100,16 @@ public class GrilleService {
         return enregistrer(campagneId, baremeId, fonction, mode, montant, transport, prime, null, devise, par);
     }
 
-    public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
-                              BigDecimal transport, BigDecimal prime, BigDecimal extra, String devise, String par) {
-        return enregistrer(campagneId, baremeId, fonction, mode, montant, transport, prime, extra, null, devise, par);
-    }
-
     /**
-     * Avec l'extra de la catégorie (journalier ou mensuel), compris dans le montant, et la prime
-     * spéciale par jour de présence coché, en plus du montant.
+     * Avec l'extra de la catégorie (journalier ou mensuel), compris dans le montant.
+     * <p>
+     * Une catégorie déjà dans la grille est complétée, pas refusée : un champ laissé vide garde sa
+     * valeur actuelle (0 l'efface). Ainsi, ajouter seulement un extra à une catégorie garde son
+     * transport, sa prime et son mode, et l'extra vaut pour toutes les personnes de la catégorie.
      */
     @Transactional
     public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
-                              BigDecimal transport, BigDecimal prime, BigDecimal extra, BigDecimal primeSpeciale,
-                              String devise, String par) {
-        if (primeSpeciale != null && (primeSpeciale.signum() < 0 || primeSpeciale.scale() > 2
-                || primeSpeciale.compareTo(new BigDecimal("1000000000")) > 0)) {
-            throw new IllegalArgumentException("Prime spéciale invalide.");
-        }
+                              BigDecimal transport, BigDecimal prime, BigDecimal extra, String devise, String par) {
         Campagne camp = campagnes.findById(campagneId).orElseThrow(() -> new IllegalArgumentException("Campagne introuvable."));
         if (camp.getStatut() == CampagneStatut.CLOTUREE) {
             throw new IllegalArgumentException("La campagne est clôturée : sa grille ne change plus.");
@@ -128,20 +121,54 @@ public class GrilleService {
         if (f.length() > 120) {
             throw new IllegalArgumentException("La catégorie est trop longue (120 caractères au plus).");
         }
+        Bareme existant = baremeId != null
+                ? repository.findById(baremeId).filter(x -> x.getCampagne().getId().equals(campagneId))
+                .orElseThrow(() -> new IllegalArgumentException("Ligne de grille introuvable."))
+                : trouver(campagneId, f).orElse(null);
+        boolean seulExtra = transport == null && prime == null && montant == null;
+        if (existant != null && baremeId == null && !seulExtra) {
+            throw new IllegalArgumentException("La catégorie « " + existant.getFonction() + " » est déjà dans la grille : "
+                    + "modifiez-la avec le crayon, ou saisissez seulement l'extra pour l'ajouter à cette catégorie.");
+        }
+        if (existant != null) {
+            // Seul l'extra (ou rien) est saisi : la catégorie garde son mode et ses montants.
+            if (seulExtra) {
+                mode = existant.getMode();
+            }
+            if (mode == existant.getMode()) {
+                transport = transport == null ? existant.getTransport() : transport;
+                prime = prime == null ? existant.getPrime() : prime;
+                extra = extra == null ? existant.getExtra() : extra;
+                if (montant == null && existant.getTransport() == null && existant.getPrime() == null) {
+                    // Montant seul (sans transport ni prime) : c'est la base, l'extra s'y ajoute.
+                    montant = existant.getExtra() == null ? existant.getMontant() : existant.getMontant().subtract(existant.getExtra());
+                }
+            }
+            if (devise == null || devise.isBlank()) {
+                devise = existant.getDevise();
+            }
+        }
         if (mode == null) {
             throw new IllegalArgumentException("Choisissez le mode de rémunération.");
         }
-        boolean decompose = (mode == ModeRemuneration.JOURNALIER || mode == ModeRemuneration.FORFAIT)
-                && (transport != null || prime != null || extra != null && extra.signum() > 0);
+        boolean parties = mode == ModeRemuneration.JOURNALIER || mode == ModeRemuneration.FORFAIT;
+        if (!parties && extra != null && extra.signum() > 0) {
+            throw new IllegalArgumentException("L'extra s'ajoute aux catégories payées par jour ou par mois, pas au mode « "
+                    + mode.label() + " ».");
+        }
+        boolean decompose = parties && (transport != null || prime != null || extra != null && extra.signum() > 0);
         if (decompose) {
             for (BigDecimal v : new BigDecimal[]{transport, prime, extra}) {
                 if (v != null && (v.signum() < 0 || v.scale() > 2 || v.compareTo(new BigDecimal("1000000000")) > 0)) {
                     throw new IllegalArgumentException("Transport, prime ou extra invalide.");
                 }
             }
+            transport = transport == null || transport.signum() == 0 ? null : transport;
+            prime = prime == null || prime.signum() == 0 ? null : prime;
             extra = extra == null || extra.signum() == 0 ? null : extra;
-            montant = (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime)
-                    .add(extra == null ? BigDecimal.ZERO : extra);
+            BigDecimal base = transport == null && prime == null && montant != null ? montant
+                    : (transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime);
+            montant = base.add(extra == null ? BigDecimal.ZERO : extra);
         } else {
             transport = null;
             prime = null;
@@ -157,11 +184,9 @@ public class GrilleService {
         if (!ContratService.DEVISES.contains(dv)) {
             throw new IllegalArgumentException("Devise : CDF ou USD.");
         }
-        Bareme b = baremeId == null ? new Bareme(camp)
-                : repository.findById(baremeId).filter(x -> x.getCampagne().getId().equals(campagneId))
-                .orElseThrow(() -> new IllegalArgumentException("Ligne de grille introuvable."));
+        Bareme b = existant == null ? new Bareme(camp) : existant;
         Optional<Bareme> meme = trouver(campagneId, f);
-        if (meme.isPresent() && !meme.get().getId().equals(b.getId())) {
+        if (meme.isPresent() && b.getId() != null && !meme.get().getId().equals(b.getId())) {
             throw new IllegalArgumentException("La catégorie « " + meme.get().getFonction() + " » est déjà dans la grille.");
         }
         b.setFonction(f);
@@ -170,7 +195,6 @@ public class GrilleService {
         b.setTransport(transport);
         b.setPrime(prime);
         b.setExtra(extra);
-        b.setPrimeSpeciale(primeSpeciale == null || primeSpeciale.signum() == 0 ? null : primeSpeciale);
         b.setDevise(dv);
         b.setMajLe(Instant.now());
         b.setMajPar(par);

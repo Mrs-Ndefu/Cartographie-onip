@@ -36,7 +36,7 @@ public class RemunerationCampagneService {
 
     /** Un membre payé par jour : taux, présences de la campagne jusqu'à la date, présence du jour. */
     public record Ligne(CampagneMembre membre, Bareme bareme, String nom, String matricule, BigDecimal parJour, int presences,
-                        BigDecimal cumul, String statutJour, BigDecimal duJour, int primesSpeciales) {
+                        BigDecimal cumul, String statutJour, BigDecimal duJour, BigDecimal primeSpeciale) {
         public boolean venuLeJour() {
             return duJour.signum() > 0;
         }
@@ -142,26 +142,21 @@ public class RemunerationCampagneService {
             Bareme b = parMembre.get(m.getId());
             Map<LocalDate, Attendance> siens = parCompte.getOrDefault(m.getAgent().getId(), Map.of());
             BigDecimal parJour = b.getMontant();
-            int n = 0, ps = 0;
+            int n = 0;
+            BigDecimal ps = BigDecimal.ZERO;
             for (Map.Entry<LocalDate, Attendance> e : siens.entrySet()) {
                 LocalDate j = e.getKey();
                 if (!j.isBefore(debut) && !j.isAfter(fin) && e.getValue().getStatus().venu()) {
                     n++;
-                    if (e.getValue().isPrimeSpeciale()) {
-                        ps++;
-                    }
+                    ps = ps.add(e.getValue().primeSpeciale());
                 }
             }
             Attendance duJour = siens.get(jour);
             boolean dedans = dansCampagne(c, jour);
             boolean paye = duJour != null && duJour.getStatus().venu() && dedans;
             String statut = !dedans ? "hors campagne" : duJour == null ? "non noté" : duJour.getStatus().name();
-            BigDecimal prime = b.isAvecPrimeSpeciale() ? b.getPrimeSpeciale() : BigDecimal.ZERO;
-            if (prime.signum() == 0) {
-                ps = 0;
-            }
-            BigDecimal cumul = parJour.multiply(BigDecimal.valueOf(n)).add(prime.multiply(BigDecimal.valueOf(ps)));
-            BigDecimal du = paye ? (duJour.isPrimeSpeciale() ? parJour.add(prime) : parJour) : BigDecimal.ZERO;
+            BigDecimal cumul = parJour.multiply(BigDecimal.valueOf(n)).add(ps);
+            BigDecimal du = paye ? parJour.add(duJour.primeSpeciale()) : BigDecimal.ZERO;
             lignes.add(new Ligne(m, b, m.getAgent().getFullName(), m.getAgent().getMatricule(), parJour, n, cumul, statut, du, ps));
             BigDecimal[] t = parDevise.computeIfAbsent(Objects.requireNonNullElse(b.getDevise(), "CDF"),
                     k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
@@ -238,9 +233,7 @@ public class RemunerationCampagneService {
                     for (Attendance a : venues.getOrDefault(compte, List.of())) {
                         if (dansCampagne(c, a.getJour()) && !a.getJour().isAfter(fin)) {
                             n++;
-                            if (a.isPrimeSpeciale() && b.isAvecPrimeSpeciale()) {
-                                speciale = speciale.add(b.getPrimeSpeciale());
-                            }
+                            speciale = speciale.add(a.primeSpeciale());
                         }
                     }
                 }

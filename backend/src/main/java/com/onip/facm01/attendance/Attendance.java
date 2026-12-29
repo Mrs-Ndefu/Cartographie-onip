@@ -10,6 +10,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -58,10 +59,10 @@ public class Attendance {
     @Column(name = "pointe", nullable = false, columnDefinition = "boolean default false")
     private boolean pointe = false;
 
-    // Prime spéciale du jour, cochée par le DGA Tech : s'ajoute au transport, à la prime et à
-    // l'extra (montant fixé par catégorie dans la grille de la campagne).
-    @Column(name = "prime_speciale", nullable = false, columnDefinition = "boolean default false")
-    private boolean primeSpeciale = false;
+    // Prime spéciale du jour, saisie à la main par le DGA Tech pour cette personne : s'ajoute au
+    // transport, à la prime et à l'extra de sa catégorie. Null : pas de prime spéciale.
+    @Column(name = "prime_speciale_montant", precision = 14, scale = 2)
+    private BigDecimal primeSpecialeMontant;
 
     @Column(name = "prime_speciale_par", length = 200)
     private String primeSpecialePar;
@@ -128,11 +129,16 @@ public class Attendance {
         return jour;
     }
 
-    public boolean isPrimeSpeciale() { return primeSpeciale; }
+    public BigDecimal getPrimeSpecialeMontant() { return primeSpecialeMontant; }
+    public boolean isPrimeSpeciale() { return primeSpecialeMontant != null && primeSpecialeMontant.signum() > 0; }
+    /** Montant de la prime spéciale du jour, zéro sans prime. */
+    public BigDecimal primeSpeciale() { return isPrimeSpeciale() ? primeSpecialeMontant : BigDecimal.ZERO; }
     public String getPrimeSpecialePar() { return primeSpecialePar; }
 
-    public void fixerPrimeSpeciale(boolean active, String par) {
-        this.primeSpeciale = active;
+    /** Saisit (ou retire avec null ou 0) la prime spéciale du jour. */
+    public void fixerPrimeSpeciale(BigDecimal montant, String par) {
+        boolean active = montant != null && montant.signum() > 0;
+        this.primeSpecialeMontant = active ? montant : null;
         this.primeSpecialePar = active ? par : null;
     }
 

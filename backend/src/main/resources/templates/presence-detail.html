@@ -76,8 +76,8 @@
             <span class="att-prime-on">★ Prime spéciale</span>
           </span>
           <span th:if="${peutPrimeSpeciale}" class="table-card-count d-block">
-            Cochez « Prime spéciale » sur un jour de présence : elle s'ajoute au transport, à la prime et à l'extra
-            (montant fixé par catégorie dans la grille de la campagne).</span>
+            Prime spéciale : saisissez le montant sur un jour de présence puis Entrée (vide ou 0 la retire). Elle s'ajoute
+            au transport, à la prime et à l'extra de la catégorie, pour cette personne seulement.</span>
         </div>
         <div class="att-month-nav">
           <a class="btn btn-sm btn-outline-secondary"
@@ -96,13 +96,14 @@
             <form th:if="${peutPrimeSpeciale}" method="post" class="att-prime-form"
                   th:action="@{/dashboard/presences/{id}/prime-speciale(id=${d.agent().id})}">
               <input type="hidden" name="jour" th:value="${day.date()}">
-              <input type="hidden" name="active" th:value="${!day.entry().primeSpeciale}">
-              <button class="att-prime" th:classappend="${day.entry().primeSpeciale} ? 'att-prime-on'"
-                      th:title="${day.entry().primeSpeciale} ? 'Prime spéciale cochée par ' + ${day.entry().primeSpecialePar} + ' — cliquer pour retirer' : 'Cocher la prime spéciale de ce jour'"
-                      th:text="${day.entry().primeSpeciale} ? '★ Prime' : '☆ Prime'">☆ Prime</button>
+              <input name="montant" type="number" min="0" step="0.01" class="att-prime" th:classappend="${day.entry().primeSpeciale} ? 'att-prime-on'"
+                     placeholder="Prime" aria-label="Prime spéciale du jour"
+                     th:value="${day.entry().primeSpeciale} ? ${day.entry().primeSpecialeMontant.stripTrailingZeros().toPlainString()} : ''"
+                     th:title="${day.entry().primeSpeciale} ? 'Prime spéciale saisie par ' + ${day.entry().primeSpecialePar} + ' (vide ou 0 puis Entrée pour la retirer)' : 'Prime spéciale du jour : montant puis Entrée'">
             </form>
             <span th:if="${!peutPrimeSpeciale and day.entry().primeSpeciale}" class="att-prime-on"
-                  th:title="'Prime spéciale cochée par ' + ${day.entry().primeSpecialePar}">★ Prime</span>
+                  th:title="'Prime spéciale saisie par ' + ${day.entry().primeSpecialePar}"
+                  th:text="'★ ' + ${#numbers.formatDecimal(day.entry().primeSpecialeMontant, 1, 'WHITESPACE', 0, 'POINT')}">★ 5 000</span>
           </th:block>
         </div>
       </div>

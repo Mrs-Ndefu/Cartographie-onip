@@ -140,12 +140,11 @@ public class CampagneController {
                                     @RequestParam(required = false) String montant, @RequestParam(required = false) String devise,
                                     @RequestParam(required = false) String transport, @RequestParam(required = false) String prime,
                                     @RequestParam(required = false) String extra,
-                                    @RequestParam(required = false) String primeSpeciale,
                                     Authentication auth, RedirectAttributes ra) {
         exigerGrille(auth);
         try {
             com.onip.facm01.contrat.Bareme b = grilles.enregistrer(id, rid, fonction, mode, nombre(montant, "Montant"),
-                    nombre(transport, "Transport"), nombre(prime, "Prime"), nombre(extra, "Extra"), nombre(primeSpeciale, "Prime spéciale"), devise, auth.getName());
+                    nombre(transport, "Transport"), nombre(prime, "Prime"), nombre(extra, "Extra"), devise, auth.getName());
             ra.addFlashAttribute("success", "Grille : « " + b.getFonction() + " » à " + b.getLisible()
                     + ". Tous les membres de l'équipe classés dans cette catégorie sont payés ainsi (les états de paie déjà validés ne changent pas).");
         } catch (IllegalArgumentException e) {

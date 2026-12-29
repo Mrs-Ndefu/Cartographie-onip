@@ -105,15 +105,37 @@ class RemunerationJournaliereTest {
     }
 
     @Test
-    void primeSpecialeCocheeParLeDgaTech() throws Exception {
+    void primeSpecialeSaisieParPersonneParLeDgaTech() throws Exception {
         LocalDate m = YearMonth.now(KIN).minusMonths(7).atDay(1);
         Campagne c = campagnes.creer(new CampagneService.Formulaire("Prime " + u(), null, m.minusMonths(1), m.plusMonths(2).minusDays(1),
                 new BigDecimal("1000000"), List.of(), 100, null, null), "t");
-        // Prime spéciale par jour coché, en plus de transport + prime + extra.
-        Bareme b = grilles.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.JOURNALIER, null,
-                new BigDecimal("5000"), new BigDecimal("10000"), new BigDecimal("2000"), new BigDecimal("3000"), "CDF", "dga");
+        grilles.enregistrer(c.getId(), null, "Agent recenseur", ModeRemuneration.JOURNALIER, null,
+                new BigDecimal("5000"), new BigDecimal("10000"), null, "CDF", "dga");
+        // Ajouter seulement l'extra à une catégorie existante : transport et prime sont gardés.
+        Bareme b = grilles.enregistrer(c.getId(), null, "agent recenseur", ModeRemuneration.RENDEMENT, null,
+                null, null, new BigDecimal("2000"), null, "dga");
+        assertThat(b.getMode()).isEqualTo(ModeRemuneration.JOURNALIER);
+        assertThat(b.getTransport()).isEqualByComparingTo("5000");
+        assertThat(b.getPrime()).isEqualByComparingTo("10000");
         assertThat(b.getMontant()).isEqualByComparingTo("17000");
-        assertThat(b.getPrimeSpeciale()).isEqualByComparingTo("3000");
+        assertThat(grilles.lignes(c.getId())).hasSize(1);
+        // En modification, un champ vide garde sa valeur.
+        b = grilles.enregistrer(c.getId(), b.getId(), "Agent recenseur", ModeRemuneration.JOURNALIER, null,
+                new BigDecimal("6000"), null, null, "CDF", "dga");
+        assertThat(b.getMontant()).isEqualByComparingTo("18000");
+        b = grilles.enregistrer(c.getId(), b.getId(), "Agent recenseur", ModeRemuneration.JOURNALIER, null,
+                new BigDecimal("5000"), null, null, "CDF", "dga");
+        assertThat(b.getMontant()).isEqualByComparingTo("17000");
+        // Catégorie à montant seul : l'extra s'ajoute à ce montant.
+        grilles.enregistrer(c.getId(), null, "Contrôleur", ModeRemuneration.JOURNALIER, new BigDecimal("100"), null, null, null, "USD", "dga");
+        Bareme ctl = grilles.enregistrer(c.getId(), null, "contrôleur", ModeRemuneration.JOURNALIER, null, null, null,
+                new BigDecimal("20"), null, "dga");
+        assertThat(ctl.getMontant()).isEqualByComparingTo("120");
+        assertThat(ctl.getDevise()).isEqualTo("USD");
+        assertThat(ctl.getDecomposition()).isEqualTo("base 100 + extra 20");
+        ctl = grilles.enregistrer(c.getId(), null, "contrôleur", ModeRemuneration.JOURNALIER, null, null, null,
+                new BigDecimal("30"), null, "dga");
+        assertThat(ctl.getMontant()).isEqualByComparingTo("130");
 
         Agent chef = compte(AgentRole.CHEF_EQUIPE);
         Agent agent = compte(AgentRole.AGENT);
@@ -122,40 +144,50 @@ class RemunerationJournaliereTest {
         presence(agent, m.plusDays(1), AttendanceStatus.PRESENT, chef);
         presence(agent, m.plusDays(2), AttendanceStatus.PRESENT, chef);
         presence(agent, m.plusDays(3), AttendanceStatus.ABSENT, chef);
+        presence(chef, m.plusDays(1), AttendanceStatus.PRESENT, chef);
 
         Agent tech = compte(AgentRole.DGA_TECH);
         Agent dga = compte(AgentRole.DGA_FINANCES);
         String url = "/dashboard/presences/" + agent.getId() + "/prime-speciale";
-        // Seul le DGA Tech coche ; jamais un jour d'absence.
-        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("active", "true").with(as(dga)).with(csrf()))
+        // Seul le DGA Tech saisit ; jamais un jour d'absence.
+        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "3000").with(as(dga)).with(csrf()))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("active", "true").with(as(tech)).with(csrf()))
+        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "3000").with(as(tech)).with(csrf()))
                 .andExpect(status().is3xxRedirection());
-        mvc.perform(post(url).param("jour", m.plusDays(3).toString()).param("active", "true").with(as(tech)).with(csrf()))
+        mvc.perform(post(url).param("jour", m.plusDays(3).toString()).param("montant", "3000").with(as(tech)).with(csrf()))
                 .andExpect(status().is3xxRedirection());
-        assertThat(presences.findByAgent_IdAndJour(agent.getId(), m.plusDays(1)).orElseThrow().isPrimeSpeciale()).isTrue();
+        assertThat(presences.findByAgent_IdAndJour(agent.getId(), m.plusDays(1)).orElseThrow().getPrimeSpecialeMontant())
+                .isEqualByComparingTo("3000");
         assertThat(presences.findByAgent_IdAndJour(agent.getId(), m.plusDays(3)).orElseThrow().isPrimeSpeciale()).isFalse();
+        // Le chef d'équipe a aussi sa fiche de présence et sa prime spéciale.
+        mvc.perform(post("/dashboard/presences/" + chef.getId() + "/prime-speciale").param("jour", m.plusDays(1).toString())
+                .param("montant", "4500").with(as(tech)).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(presences.findByAgent_IdAndJour(chef.getId(), m.plusDays(1)).orElseThrow().getPrimeSpecialeMontant())
+                .isEqualByComparingTo("4500");
         String fiche = mvc.perform(get("/dashboard/presences/" + agent.getId()).param("mois", YearMonth.from(m).toString()).with(as(tech)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(fiche).contains("★ Prime</button>").contains("☆ Prime</button>");
+        assertThat(fiche).contains("name=\"montant\"").contains("value=\"3000\"");
+        String vue = mvc.perform(get("/dashboard/presences/" + agent.getId()).param("mois", YearMonth.from(m).toString()).with(as(dga)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(vue).contains("★ 3 000").doesNotContain("name=\"montant\"");
 
-        // Paie : 2 × 17 000 + 1 × 3 000.
+        // Paie : 2 × 17 000 + 3 000.
         EtatPaie e = paie.creer(m, "rh");
         assertThat(paie.lignes(e.getId())).filteredOn(x -> x.getDossier().getId().equals(d.getId())).singleElement().satisfies(l -> {
             assertThat(l.getMontantBase()).isEqualByComparingTo("37000");
-            assertThat(l.getDetailCalcul()).contains("prime spéciale 1 jour(s) × 3 000 CDF");
+            assertThat(l.getDetailCalcul()).contains("prime spéciale 3 000 CDF (1 jour(s))");
         });
         // État journalier et montant dû dans les présences.
         Campagne cc = campagneRepository.findById(c.getId()).orElseThrow();
         var jour1 = remunerations.etat(cc, m.plusDays(1));
         assertThat(jour1.lignes().get(0).duJour()).isEqualByComparingTo("20000");
-        assertThat(jour1.lignes().get(0).primesSpeciales()).isEqualTo(1);
+        assertThat(jour1.lignes().get(0).primeSpeciale()).isEqualByComparingTo("3000");
         assertThat(remunerations.etat(cc, m.plusDays(2)).lignes().get(0).cumul()).isEqualByComparingTo("37000");
         assertThat(remunerations.dusParCompte(List.of(agent.getId()), m.plusDays(3)).get(agent.getId()))
                 .singleElement().satisfies(x -> assertThat(x.cumul()).isEqualByComparingTo("37000"));
 
-        // Décocher retire la prime.
-        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("active", "false").with(as(tech)).with(csrf()))
+        // Vider le montant retire la prime.
+        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "").with(as(tech)).with(csrf()))
                 .andExpect(status().is3xxRedirection());
         assertThat(remunerations.etat(cc, m.plusDays(2)).lignes().get(0).cumul()).isEqualByComparingTo("34000");
     }
