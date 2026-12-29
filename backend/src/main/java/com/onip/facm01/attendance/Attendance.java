@@ -58,6 +58,14 @@ public class Attendance {
     @Column(name = "pointe", nullable = false, columnDefinition = "boolean default false")
     private boolean pointe = false;
 
+    // Prime spéciale du jour, cochée par le DGA Tech : s'ajoute au transport, à la prime et à
+    // l'extra (montant fixé par catégorie dans la grille de la campagne).
+    @Column(name = "prime_speciale", nullable = false, columnDefinition = "boolean default false")
+    private boolean primeSpeciale = false;
+
+    @Column(name = "prime_speciale_par", length = 200)
+    private String primeSpecialePar;
+
     protected Attendance() {
     }
 
@@ -118,6 +126,14 @@ public class Attendance {
 
     public LocalDate getJour() {
         return jour;
+    }
+
+    public boolean isPrimeSpeciale() { return primeSpeciale; }
+    public String getPrimeSpecialePar() { return primeSpecialePar; }
+
+    public void fixerPrimeSpeciale(boolean active, String par) {
+        this.primeSpeciale = active;
+        this.primeSpecialePar = active ? par : null;
     }
 
     public AttendanceStatus getStatus() {

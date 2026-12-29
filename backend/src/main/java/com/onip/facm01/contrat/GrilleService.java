@@ -100,10 +100,23 @@ public class GrilleService {
         return enregistrer(campagneId, baremeId, fonction, mode, montant, transport, prime, null, devise, par);
     }
 
-    /** Avec l'extra de la catégorie (journalier ou mensuel), compris dans le montant. */
-    @Transactional
     public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
                               BigDecimal transport, BigDecimal prime, BigDecimal extra, String devise, String par) {
+        return enregistrer(campagneId, baremeId, fonction, mode, montant, transport, prime, extra, null, devise, par);
+    }
+
+    /**
+     * Avec l'extra de la catégorie (journalier ou mensuel), compris dans le montant, et la prime
+     * spéciale par jour de présence coché, en plus du montant.
+     */
+    @Transactional
+    public Bareme enregistrer(UUID campagneId, UUID baremeId, String fonction, ModeRemuneration mode, BigDecimal montant,
+                              BigDecimal transport, BigDecimal prime, BigDecimal extra, BigDecimal primeSpeciale,
+                              String devise, String par) {
+        if (primeSpeciale != null && (primeSpeciale.signum() < 0 || primeSpeciale.scale() > 2
+                || primeSpeciale.compareTo(new BigDecimal("1000000000")) > 0)) {
+            throw new IllegalArgumentException("Prime spéciale invalide.");
+        }
         Campagne camp = campagnes.findById(campagneId).orElseThrow(() -> new IllegalArgumentException("Campagne introuvable."));
         if (camp.getStatut() == CampagneStatut.CLOTUREE) {
             throw new IllegalArgumentException("La campagne est clôturée : sa grille ne change plus.");
@@ -157,6 +170,7 @@ public class GrilleService {
         b.setTransport(transport);
         b.setPrime(prime);
         b.setExtra(extra);
+        b.setPrimeSpeciale(primeSpeciale == null || primeSpeciale.signum() == 0 ? null : primeSpeciale);
         b.setDevise(dv);
         b.setMajLe(Instant.now());
         b.setMajPar(par);

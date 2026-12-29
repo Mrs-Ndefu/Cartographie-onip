@@ -146,6 +146,26 @@ public class AttendanceService {
      * pointage peut partir plus tard, hors connexion). Présent jusqu'à {@link #HEURE_LIMITE}, en
      * retard ensuite. Le premier pointage du jour fait foi : un second ne change rien.
      */
+    /**
+     * Coche ou décoche la prime spéciale d'un jour de présence (présent ou en retard) d'un agent
+     * visible par le DGA Tech.
+     */
+    @Transactional
+    public void fixerPrimeSpeciale(Agent par, UUID agentId, LocalDate jour, boolean active) {
+        if (!par.getRole().canCocherPrimeSpeciale()) {
+            throw new IllegalArgumentException("Seul le DGA Tech coche la prime spéciale.");
+        }
+        if (jour == null || visibleAgents(par).stream().noneMatch(x -> x.getId().equals(agentId))) {
+            throw new IllegalArgumentException("Agent introuvable dans votre périmètre.");
+        }
+        Attendance a = repository.findByAgent_IdAndJour(agentId, jour).orElse(null);
+        if (a == null || !a.getStatus().venu()) {
+            throw new IllegalArgumentException("La prime spéciale se coche seulement un jour de présence.");
+        }
+        a.fixerPrimeSpeciale(active, par.getFullName());
+        log.info("Prime spéciale {} pour {} le {} par {}", active ? "cochée" : "retirée", agentId, jour, par.getUsername());
+    }
+
     @Transactional
     public Attendance pointer(Agent chef, Instant at, Double latitude, Double longitude, Double precisionM) {
         Instant now = Instant.now();

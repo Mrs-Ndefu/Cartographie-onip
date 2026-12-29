@@ -8,6 +8,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -75,10 +77,32 @@ public class AttendanceController {
         }
         model.addAttribute("currentAgent", AgentDto.from(viewer));
         model.addAttribute("d", detail);
+        model.addAttribute("peutPrimeSpeciale", viewer.getRole().canCocherPrimeSpeciale());
         model.addAttribute("prevMonth", detail.shown().minusMonths(1).toString());
         model.addAttribute("nextMonth", detail.shown().isBefore(YearMonth.from(detail.periods().today()))
                 ? detail.shown().plusMonths(1).toString() : null);
         return "presence-detail";
+    }
+
+    @PostMapping("/dashboard/presences/{agentId}/prime-speciale")
+    public String primeSpeciale(@PathVariable UUID agentId, @RequestParam String jour,
+                                @RequestParam(defaultValue = "false") boolean active,
+                                Authentication authentication, RedirectAttributes ra) {
+        Agent viewer = viewer(authentication);
+        java.time.LocalDate date;
+        try {
+            date = java.time.LocalDate.parse(jour);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date invalide.");
+        }
+        try {
+            attendanceService.fixerPrimeSpeciale(viewer, agentId, date, active);
+            ra.addFlashAttribute("success", (active ? "Prime spéciale cochée" : "Prime spéciale retirée") + " pour le "
+                    + date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/dashboard/presences/" + agentId + "?mois=" + YearMonth.from(date);
     }
 
     private Agent viewer(Authentication authentication) {

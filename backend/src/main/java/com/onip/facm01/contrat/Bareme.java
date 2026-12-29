@@ -57,6 +57,10 @@ public class Bareme {
     @Column(precision = 14, scale = 2)
     private BigDecimal extra;
 
+    // Prime spéciale par jour de présence coché par le DGA Tech (en plus du montant) ; null = aucune.
+    @Column(name = "prime_speciale", precision = 14, scale = 2)
+    private BigDecimal primeSpeciale;
+
     @Column(name = "maj_le", nullable = false)
     private Instant majLe;
 
@@ -85,6 +89,11 @@ public class Bareme {
         return base + " + extra " + PaieService.montant(extra);
     }
 
+    /** « prime spéciale 5 000 CDF par jour coché » ; null sans prime spéciale. */
+    public String getPrimeSpecialeTexte() {
+        return isAvecPrimeSpeciale() ? "prime spéciale " + PaieService.montant(primeSpeciale) + " " + devise + " par jour coché" : null;
+    }
+
     public static String decomposition(BigDecimal transport, BigDecimal prime) {
         if (transport == null && prime == null) {
             return null;
@@ -98,6 +107,9 @@ public class Bareme {
     public BigDecimal getPrime() { return prime; }
     public void setPrime(BigDecimal prime) { this.prime = prime; }
     public BigDecimal getExtra() { return extra; }
+    public BigDecimal getPrimeSpeciale() { return primeSpeciale; }
+    public void setPrimeSpeciale(BigDecimal primeSpeciale) { this.primeSpeciale = primeSpeciale; }
+    public boolean isAvecPrimeSpeciale() { return primeSpeciale != null && primeSpeciale.signum() > 0; }
     public void setExtra(BigDecimal extra) { this.extra = extra; }
 
     public UUID getId() { return id; }

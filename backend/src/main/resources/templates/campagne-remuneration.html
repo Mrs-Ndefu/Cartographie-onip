@@ -72,12 +72,12 @@
 
     <section class="acc-card mt-3" id="agents" th:unless="${e.lignes().isEmpty()}">
       <h2>Membres payés par jour de présence</h2>
-      <p class="acc-card-sub">Transport, prime et extra viennent de la grille de la campagne, selon la catégorie de chacun.</p>
+      <p class="acc-card-sub">Transport, prime et extra viennent de la grille de la campagne, selon la catégorie de chacun. La prime spéciale s'ajoute pour chaque jour coché par le DGA Tech.</p>
       <div class="table-scroll">
         <table class="households-table remu-table">
           <thead><tr><th>Agent</th><th>Catégorie</th><th class="num">Transport</th><th class="num">Prime</th><th class="num">Extra</th>
             <th class="num">Par jour</th><th>Le <span th:text="${#temporals.format(e.jour(), 'dd/MM')}">jour</span></th><th class="num">Dû ce jour</th>
-            <th class="num">Présences</th><th class="num">Cumul dû</th></tr></thead>
+            <th class="num">Présences</th><th class="num" title="Jours cochés par le DGA Tech × prime spéciale de la catégorie">Prime spéciale</th><th class="num">Cumul dû</th></tr></thead>
           <tbody>
             <tr th:each="l : ${e.lignes()}" th:with="b=${l.bareme()}" th:classappend="${l.venuLeJour()} ? '' : 'is-muted'">
               <td><strong th:text="${l.nom()}">Nom</strong><small class="d-block text-muted" th:text="${l.matricule()} ?: ''">matricule</small></td>
@@ -90,6 +90,7 @@
                         th:text="${l.statutJour() == 'PRESENT'} ? 'Présent' : (${l.statutJour() == 'RETARD'} ? 'En retard' : (${l.statutJour() == 'ABSENT'} ? 'Absent' : (${l.statutJour() == 'EXCUSE'} ? 'Excusé' : ${l.statutJour()})))">statut</span></td>
               <td class="num" th:text="${#numbers.formatDecimal(l.duJour(), 1, 'WHITESPACE', 0, 'POINT')}">0</td>
               <td class="num" th:text="${l.presences()}">0</td>
+              <td class="num" th:text="${b.avecPrimeSpeciale} ? ${l.primesSpeciales()} + ' j × ' + ${#numbers.formatDecimal(b.primeSpeciale, 1, 'WHITESPACE', 0, 'POINT')} : '—'">—</td>
               <td class="num"><strong th:text="${#numbers.formatDecimal(l.cumul(), 1, 'WHITESPACE', 0, 'POINT')}">0</strong></td>
             </tr>
           </tbody>

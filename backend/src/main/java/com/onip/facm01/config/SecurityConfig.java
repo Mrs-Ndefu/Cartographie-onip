@@ -188,6 +188,8 @@ public class SecurityConfig {
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Présences des agents (lecture seule, périmètre filtré par AttendanceService) ; pas le
                         // super-superviseur (pas de temps de travail).
+                        // Prime spéciale d'un jour de présence : cochée par le DGA Tech.
+                        .requestMatchers(HttpMethod.POST, "/dashboard/presences/*/prime-speciale").hasRole("DGA_TECH")
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")

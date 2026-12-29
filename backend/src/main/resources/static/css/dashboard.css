@@ -5400,3 +5400,11 @@ label > .choix-libre { display: flex; }
 .camp-cat-form select { min-width: 10.5rem; }
 .camp-cat-form select.camp-cat-vide { border-color: #f59e0b; background-color: #fffbeb; }
 .camp-categorie { display: flex; flex-direction: column; gap: 0.25rem; max-width: 26rem; font-size: 0.8rem; font-weight: 600; }
+
+/* Prime spéciale cochée par le DGA Tech sur un jour de présence. */
+.att-prime-form { margin: 2px 0 0; }
+.att-prime { border: 1px dashed currentColor; background: transparent; border-radius: 6px; padding: 0 6px;
+  font-size: .7rem; line-height: 1.5; color: inherit; opacity: .75; cursor: pointer; white-space: nowrap; }
+.att-prime:hover { opacity: 1; }
+.att-prime-on { font-size: .72rem; font-weight: 600; color: #8a5a00; }
+.att-prime.att-prime-on { border-style: solid; background: #fff3cd; opacity: 1; }
