@@ -237,7 +237,7 @@
       </div>
       <p class="acc-card-sub">Montant fixé une fois par catégorie : chaque contrat de la campagne le reprend automatiquement.
         Changer un montant ne touche pas les contrats déjà enregistrés. Un montant différent dans un contrat est une dérogation, avec motif.
-        Journalier : transport + prime par jour de présence. Mensuel : salaire + transport + prime du mois.
+        Journalier : transport + prime par jour de présence. Mensuel : transport + prime par mois.
         L'extra (0 par défaut, par jour ou par mois selon le contrat) se fixe agent par agent
         dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</p>
       <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : les montants se saisissent encore contrat par contrat.</p>

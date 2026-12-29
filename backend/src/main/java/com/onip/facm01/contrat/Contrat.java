@@ -79,8 +79,7 @@ public class Contrat {
     // Par jour de présence : décomposition du montant reprise de la grille (transport + prime), et
     // extra journalier propre à l'agent (0 par défaut, fixé selon son rendement par le RH ou la DGA
     // Finances). Montant payé par jour = montant + extra.
-    // Au mois : le montant est le salaire ; transport et prime mensuels (de la grille) et extra
-    // mensuel de l'agent s'y ajoutent.
+    // Au mois : de même, transport + prime du mois (de la grille) et extra mensuel de l'agent.
     @Column(precision = 14, scale = 2)
     private BigDecimal transport;
 
@@ -111,12 +110,9 @@ public class Contrat {
         touch(par);
     }
 
-    /** Au mois : salaire + transport + prime + extra ; null sans montant. */
+    /** Au mois : montant (transport + prime) + extra ; null sans montant. */
     public BigDecimal getTotalMensuel() {
-        if (montant == null) {
-            return null;
-        }
-        return montant.add(transport == null ? BigDecimal.ZERO : transport).add(prime == null ? BigDecimal.ZERO : prime).add(getExtra());
+        return montant == null ? null : montant.add(getExtra());
     }
 
     /** Extra propre à l'agent possible : contrats payés par jour de présence ou au mois. */

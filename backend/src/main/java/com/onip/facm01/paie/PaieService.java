@@ -378,15 +378,14 @@ public class PaieService {
                         }
                     }
                     case FORFAIT -> {
-                        // (Salaire + transport + prime + extra) du mois, au prorata des jours couverts.
+                        // (Transport + prime + extra) du mois, au prorata des jours couverts.
                         long jours = ChronoUnit.DAYS.between(a, b) + 1;
                         BigDecimal parMois = c.getTotalMensuel();
-                        String detail = com.onip.facm01.contrat.Bareme.decompositionMensuelle(c.getMontant(), c.getTransport(), c.getPrime(), c.getExtra());
                         l.setTaux(parMois);
                         l.setQuantite(BigDecimal.valueOf(jours));
                         l.setMontantBase(arrondi(parMois.multiply(BigDecimal.valueOf(jours))
                                 .divide(BigDecimal.valueOf(joursMois), 6, RoundingMode.HALF_UP)));
-                        l.setDetailCalcul(montant(parMois) + " " + c.getDevise() + " par mois" + (detail == null ? "" : " (" + detail + ")")
+                        l.setDetailCalcul(montant(parMois) + " " + c.getDevise() + " par mois" + detailJour(c)
                                 + (jours < joursMois ? " × " + jours + "/" + joursMois + " jours" : ""));
                     }
                 }
@@ -649,7 +648,7 @@ public class PaieService {
         return v.setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** « (transport 5 000 + prime 10 000 + extra 2 000) » ; vide sans décomposition ni extra. */
+    /** « (transport 5 000 + prime 10 000 + extra 2 000) », par jour ou par mois ; vide sans décomposition ni extra. */
     public static String detailJour(Contrat c) {
         boolean extra = c.getExtra().signum() > 0;
         String base = com.onip.facm01.contrat.Bareme.decomposition(c.getTransport(), c.getPrime());

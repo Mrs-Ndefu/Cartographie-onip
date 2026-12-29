@@ -43,7 +43,7 @@ public class RemunerationCampagneService {
     public record Total(String devise, BigDecimal jour, BigDecimal cumul, long payesJour) {
     }
 
-    /** Un agent payé au mois : salaire, transport, prime et extra mensuels. */
+    /** Un agent payé au mois : transport, prime et extra mensuels. */
     public record LigneMensuelle(Contrat contrat, String nom, String matricule, BigDecimal parMois) {
     }
 

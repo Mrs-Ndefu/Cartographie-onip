@@ -146,7 +146,7 @@ window.addEventListener('load', function () {
 })();
 
 // Grille de rémunération : journalier, transport + prime par jour à la place du montant ;
-// mensuel, salaire + transport + prime du mois ; autres modes, le montant seul.
+// mensuel, transport + prime par mois ; autres modes, le montant seul.
 (function () {
   function regler(form) {
     var mode = form.querySelector('select[name="mode"]');
@@ -159,9 +159,8 @@ window.addEventListener('load', function () {
       i.placeholder = (i.name === 'prime' ? 'Prime' : 'Transport') + unite;
     });
     form.querySelectorAll('.grille-autre').forEach(function (i) {
-      i.hidden = jour;
-      i.required = !jour;
-      i.placeholder = mois ? 'Salaire / mois' : 'Montant';
+      i.hidden = jour || mois;
+      i.required = !(jour || mois);
     });
   }
   function init() {
