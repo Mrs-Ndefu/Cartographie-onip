@@ -360,7 +360,7 @@ class RemunerationJournaliereTest {
             assertThat(x.parJour()).isEqualByComparingTo("17000");
             assertThat(x.cumul()).isEqualByComparingTo("34000");
         });
-        // Colonne « Montant dû » : Direction générale (et super admin principal), pas l'ADMIN.
+        // Colonne « Montant dû » : la direction (et le super admin principal), pas l'ADMIN.
         String pres = mvc.perform(get("/dashboard/presences").param("q", agent.getFullName()).with(as(dg)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(pres).contains("Montant dû").contains("34 000 FC").contains("17 000 / jour × 2 j");
@@ -374,6 +374,16 @@ class RemunerationJournaliereTest {
         String ficheAdmin = mvc.perform(get("/dashboard/presences/" + agent.getId()).with(as(admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(ficheAdmin).doesNotContain("Cumul dû");
+        // DGA Tech et DGA Finances et RH : mêmes chiffres que la Direction générale.
+        for (AgentRole role : List.of(AgentRole.DGA_TECH, AgentRole.DGA_FINANCES)) {
+            Agent x = compte(role);
+            assertThat(mvc.perform(get("/dashboard/presences").param("q", agent.getFullName()).with(as(x)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                    .as(role.name()).contains("Montant dû").contains("34 000 FC");
+            assertThat(mvc.perform(get("/dashboard/presences/" + agent.getId()).with(as(x)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                    .as(role.name()).contains("Cumul dû").contains("34 000 FC");
+        }
     }
 
     @Test

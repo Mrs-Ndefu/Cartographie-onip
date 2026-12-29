@@ -110,9 +110,16 @@ public class AccountGuard {
         return agent != null && (agent.getRole().canCocherPrimeSpeciale() || isPrincipal(agent));
     }
 
-    /** Montant dû à chacun sur la page des présences : Direction générale et super admin principal. */
+    /**
+     * Montant dû et cumul dû sur les présences : la direction (DG, DGA Tech, DGA Finances et RH) et le
+     * super admin principal ; pas l'administrateur ni le super admin non principal (cf. adminSansChiffres).
+     */
     public boolean voitMontantsPresences(Agent agent) {
-        return agent != null && (agent.getRole() == AgentRole.DIRECTION_GENERALE || isPrincipal(agent));
+        if (agent == null) {
+            return false;
+        }
+        AgentRole r = agent.getRole();
+        return r == AgentRole.DIRECTION_GENERALE || r == AgentRole.DGA_TECH || r.isDgaFinances() || isPrincipal(agent);
     }
 
     public boolean voitRapports(Agent agent) {

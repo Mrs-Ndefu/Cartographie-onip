@@ -44,7 +44,7 @@ public class AttendanceController {
         model.addAttribute("currentAgent", AgentDto.from(viewer));
         AttendanceService.Overview overview = attendanceService.overview(viewer, q, chef);
         model.addAttribute("overview", overview);
-        // Colonne « Montant dû » : Direction générale et super admin principal.
+        // Colonne « Montant dû » : direction (DG, DGA Tech, DGA Finances et RH) et super admin principal.
         if (accountGuard.voitMontantsPresences(viewer)) {
             java.util.Map<UUID, java.util.List<com.onip.facm01.paie.RemunerationCampagneService.Montant>> montants =
                     remunerations.dusParCompte(overview.rows().stream().map(r -> r.agent().getId()).toList(),
