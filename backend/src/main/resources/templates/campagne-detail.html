@@ -175,7 +175,7 @@
       </div>
     </section>
 
-    <section class="acc-card mt-3" id="equipe">
+    <section class="acc-card mt-3 lecture-ok" id="equipe">
       <h2>Équipe et rendement</h2>
       <p class="acc-card-sub" th:if="${c.zones.isEmpty()}">Aucune zone choisie.</p>
       <p class="acc-card-sub">Target de chacun : <b th:text="${c.objectifJour}">30</b> foyers par jour (chef d'équipe compris,
@@ -183,7 +183,7 @@
       <div class="table-scroll">
         <table class="households-table camp-table">
           <thead><tr><th>Nom</th><th>Rôle</th><th>Encadré par</th><th>Zone</th><th class="num">Foyers</th><th class="num">Jours travaillés</th>
-            <th class="num">Objectif / jour</th><th class="num">Moyenne / jour</th><th class="num">Jours objectif atteint</th><th class="num">Présence</th><th>Catégorie</th><th th:if="${peutGerer and c.ouverte}"></th></tr></thead>
+            <th class="num">Objectif / jour</th><th class="num">Moyenne / jour</th><th class="num">Jours objectif atteint</th><th class="num">Présence</th><th>Catégorie</th><th th:if="${peutAffecter and c.ouverte}"></th></tr></thead>
           <tbody>
             <tr th:if="${t.lignes().isEmpty()}"><td colspan="11" class="text-muted">Aucun membre pour le moment.</td></tr>
             <th:block th:each="g : ${t.groupes()}">
@@ -200,7 +200,7 @@
                   <th:block th:if="${g.moyenne() != null}"> · moyenne <b th:classappend="${g.moyenne() >= c.objectifJour} ? 'camp-ok' : 'camp-low'" th:text="${g.moyenne()}">0</b>/jour</th:block>
                 </span>
                 <!-- Même zone pour toute l'équipe (superviseur, chefs d'équipe et agents), parmi les zones de la campagne. -->
-                <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-equipe"
+                <form th:if="${peutAffecter and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-equipe"
                       th:action="@{/dashboard/campagnes/{id}/equipes/zone(id=${c.id})}" method="post"
                       th:data-confirm="'Affecter toute l’équipe ' + (${g.superviseurNom() != null} ? 'de ' + ${g.superviseurNom()} : 'sans superviseur') + ' à la zone « {zoneId} » ?'"
                       data-confirm-texte="Les communes et quartiers confiés aux chefs d’équipe et aux agents repartent sur toute la zone." data-confirm-ok="Affecter l’équipe">
@@ -222,7 +222,7 @@
               <td><span class="agent-role-badge" th:text="${l.agent().role.label()}">Agent</span></td>
               <td th:text="${l.encadrant()}">Chef</td>
               <td th:with="zm=${zonesEquipe.get(l.agent().id)}">
-                <form th:if="${peutGerer and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-form"
+                <form th:if="${peutAffecter and c.ouverte and !c.zones.isEmpty()}" class="camp-zone-form"
                       th:action="@{/dashboard/campagnes/{id}/membres/{a}/zone(id=${c.id},a=${l.agent().id})}" method="post">
                   <select name="zoneId" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Zone">
                     <option value="" th:selected="${zm == null or zm.zoneCampagne() == null}" disabled>— Choisir —</option>
@@ -230,27 +230,27 @@
                             th:selected="${zm != null and z.id == zm.zoneCampagne()}">Zone</option>
                   </select>
                 </form>
-                <span th:unless="${peutGerer and c.ouverte and !c.zones.isEmpty()}"
+                <span th:unless="${peutAffecter and c.ouverte and !c.zones.isEmpty()}"
                       th:text="${zm != null and zm.libelle() != null} ? ${zm.libelle()} : '—'">—</span>
                 <small th:if="${zm != null and zm.horsCampagne()}" class="d-block camp-low" th:text="'Hors campagne : ' + ${zm.libelle()}">Hors campagne</small>
               </td>
               <td class="num" th:text="${l.foyers()}">0</td>
               <td class="num" th:text="${l.joursTravailles()}">0</td>
               <td class="num">
-                <form th:if="${peutGerer and c.ouverte}" class="camp-objectif-form"
+                <form th:if="${peutAffecter and c.ouverte}" class="camp-objectif-form"
                       th:action="@{/dashboard/campagnes/{id}/membres/{a}/objectif(id=${c.id},a=${l.agent().id})}" method="post">
                   <input type="number" name="objectif" class="form-control form-control-sm" min="0" max="500" step="1"
                          th:value="${l.objectifPropre()} ? ${l.objectif()} : ''" th:placeholder="${l.objectif()}"
                          th:title="${l.objectifPropre()} ? 'Objectif propre à cette personne (vider pour revenir à l’objectif par défaut)' : 'Objectif par défaut ; saisir un nombre pour fixer un objectif propre'"
                          onchange="this.form.submit()" th:aria-label="'Objectif par jour de ' + ${l.agent().fullName}">
                 </form>
-                <span th:unless="${peutGerer and c.ouverte}" th:text="${l.objectif()}">30</span>
+                <span th:unless="${peutAffecter and c.ouverte}" th:text="${l.objectif()}">30</span>
               </td>
               <td class="num"><span th:if="${l.moyenne() != null}" th:classappend="${l.objectif() == 0} ? '' : (${l.moyenneAtteinte()} ? 'camp-ok' : 'camp-low')" th:text="${l.moyenne()}">0</span><span th:unless="${l.moyenne() != null}">—</span></td>
               <td class="num" th:text="${l.objectif() > 0} ? ${l.joursObjectif()} : '—'">0</td>
               <td class="num" th:text="${l.tauxPresence() != null} ? ${l.tauxPresence()} + ' %' : '—'">—</td>
               <td th:with="cat=${categoriesMembres.get(l.agent().id)}">
-                <form th:if="${peutGerer and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}" class="camp-zone-form camp-cat-form"
+                <form th:if="${peutAffecter and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}" class="camp-zone-form camp-cat-form"
                       th:action="@{/dashboard/campagnes/{id}/membres/{a}/categorie(id=${c.id},a=${l.agent().id})}" method="post">
                   <select name="categorie" class="form-select form-select-sm" onchange="this.form.submit()" th:aria-label="'Catégorie de ' + ${l.agent().fullName}"
                           th:classappend="${cat == null} ? 'camp-cat-vide' : ''">
@@ -258,9 +258,9 @@
                     <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="${g}" th:selected="${cat == g}">Catégorie</option>
                   </select>
                 </form>
-                <span th:unless="${peutGerer and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}"
+                <span th:unless="${peutAffecter and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}"
                       th:classappend="${cat == null} ? 'camp-low' : ''" th:text="${cat} ?: 'Aucune'">—</span></td>
-              <td th:if="${peutGerer and c.ouverte}">
+              <td th:if="${peutAffecter and c.ouverte}">
                 <form th:action="@{/dashboard/campagnes/{id}/membres/{a}/retirer(id=${c.id},a=${l.agent().id})}" method="post"
                       th:data-confirm="'Retirer ' + ${l.agent().fullName} + ' de l’équipe de la campagne ?'" data-confirm-ok="Retirer" data-confirm-danger>
                   <button type="submit" class="btn btn-sm btn-outline-danger btn-icon" title="Retirer de l’équipe" aria-label="Retirer de l’équipe"><svg class="act-ico" aria-hidden="true"><use href="#si-user-minus"/></svg></button>
@@ -350,11 +350,11 @@
       </form>
     </section>
 
-    <section class="acc-card mt-3" th:if="${candidats != null}">
+    <section class="acc-card mt-3 lecture-ok" th:if="${candidats != null}">
       <h2>Ajouter à l'équipe</h2>
       <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs, de toutes les zones. Règle des dates : une personne
         encore prise par une autre campagne à la date de début de celle-ci (<span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')}">01/01</span>)
-        ne peut pas être ajoutée ; elle devient libre si sa campagne actuelle finit avant.
+        peut être ajoutée si sa campagne actuelle finit moins de 7 jours après ce début : elle arrive le lendemain de sa fin.
         <th:block th:unless="${c.zones.isEmpty()}">Une personne venant d'une autre zone passe dans la zone de la campagne.</th:block></p>
       <p th:if="${candidats.isEmpty()}" class="text-muted">Personne à proposer.</p>
       <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post" class="camp-ajout">

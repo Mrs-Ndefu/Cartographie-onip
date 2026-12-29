@@ -15,7 +15,7 @@
   <!-- Lecture seule (administrateurs hors principal) : formulaires d'écriture et liens de saisie
        masqués sur toutes les pages, sauf comptes, profil et notifications (cf. MenuModelAdvice). -->
   <style th:if="${lectureSeule}">
-    form[method=post]:not(.notif-tout-lire), .js-household-edit-form,
+    form[method=post]:not(.notif-tout-lire):not(.lecture-ok form), .js-household-edit-form,
     a[href$="/new"], a[href*="/edit"], a[href$="/import"], a[href*="/renouveler"],
     a[href$="/quartiers"], .btn-modif { display: none !important; }
     .lecture-seule-bandeau { position: fixed; right: 1rem; bottom: 1rem; z-index: 1050; background: #fff3cd; color: #6b4e00;

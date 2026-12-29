@@ -5440,3 +5440,14 @@ label > .choix-libre { display: flex; }
 .cz-quartiers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
 .cz-q { font-size: .74rem; border: 1px dashed #c4ccd6; color: #5b6675; border-radius: 6px; padding: .05rem .45rem; }
 .cz-q.is-couvert { border: 1px solid #9fd3b4; background: #e8f6ee; color: #1d6f42; font-weight: 600; }
+
+.agent-principal { color: #7a4fb0; font-size: .72rem; font-weight: 600; }
+
+.apk-card .table-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.apk-import { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: flex-end; padding: .8rem 1rem; border-top: 1px solid #eef1f5; }
+.apk-champ { display: flex; flex-direction: column; font-size: .78rem; color: #4a5568; gap: .2rem; min-width: 9rem; }
+.apk-fichier { min-width: 16rem; }
+.apk-notes { flex: 1 1 14rem; }
+.telecharger-app { display: inline-flex; align-items: center; gap: .4rem; }
+.login-telecharger { display: block; text-align: center; margin-top: .9rem; font-size: .85rem; font-weight: 600; color: #1f5f99; text-decoration: none; }
+.login-telecharger:hover { text-decoration: underline; }

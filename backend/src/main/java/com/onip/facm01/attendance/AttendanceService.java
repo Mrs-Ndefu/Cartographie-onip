@@ -121,10 +121,13 @@ public class AttendanceService {
 
     private final AttendanceRepository repository;
     private final AgentRepository agentRepository;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
-    public AttendanceService(AttendanceRepository repository, AgentRepository agentRepository) {
+    public AttendanceService(AttendanceRepository repository, AgentRepository agentRepository,
+                             com.onip.facm01.agent.AccountGuard accountGuard) {
         this.repository = repository;
         this.agentRepository = agentRepository;
+        this.accountGuard = accountGuard;
     }
 
     public static LocalDate today() {
@@ -152,8 +155,8 @@ public class AttendanceService {
      */
     @Transactional
     public void fixerPrimeSpeciale(Agent par, UUID agentId, LocalDate jour, java.math.BigDecimal montant) {
-        if (!par.getRole().canCocherPrimeSpeciale()) {
-            throw new IllegalArgumentException("Seul le DGA Tech saisit la prime spéciale.");
+        if (!accountGuard.peutPrimeSpeciale(par)) {
+            throw new IllegalArgumentException("Seuls le DGA Tech, le DGA Finances et RH et le super admin principal saisissent la prime spéciale.");
         }
         if (montant != null && (montant.signum() < 0 || montant.scale() > 2
                 || montant.compareTo(new java.math.BigDecimal("1000000000")) > 0)) {

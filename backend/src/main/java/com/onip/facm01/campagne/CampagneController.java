@@ -52,6 +52,8 @@ public class CampagneController {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
         model.addAttribute("currentAgent", AgentDto.from(agent));
         model.addAttribute("peutGerer", peutGerer(agent));
+        // Équipe d'une campagne : l'administrateur l'affecte aussi, même en lecture seule ailleurs.
+        model.addAttribute("peutAffecter", CampagneService.peutGerer(agent.getRole()));
         return agent;
     }
 
@@ -117,7 +119,7 @@ public class CampagneController {
         });
         model.addAttribute("categoriesMembres", categories);
         model.addAttribute("categoriesGrille", service.categories(c.getId()));
-        if (peutGerer(viewer) && c.isOuverte()) {
+        if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidatsTous(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
@@ -130,8 +132,7 @@ public class CampagneController {
         // les administrateurs tant que la campagne n'est pas clôturée.
         if (accountGuard.voitPaie(viewer)) {
             model.addAttribute("grille", grilles.lignes(c.getId()));
-            model.addAttribute("peutGererGrille", com.onip.facm01.contrat.GrilleService.peutGerer(viewer.getRole())
-                    && !accountGuard.lectureSeule(viewer)
+            model.addAttribute("peutGererGrille", accountGuard.peutSaisirMontants(viewer)
                     && c.getStatut() != CampagneStatut.CLOTUREE);
             model.addAttribute("modes", com.onip.facm01.contrat.ModeRemuneration.values());
             model.addAttribute("profils", com.onip.facm01.contrat.GrilleService.PROFILS);
@@ -249,7 +250,7 @@ public class CampagneController {
 
     private void exigerGrille(Authentication auth) {
         Agent a = agentRepository.findByUsername(auth.getName()).orElseThrow();
-        if (!com.onip.facm01.contrat.GrilleService.peutGerer(a.getRole())) {
+        if (!accountGuard.peutSaisirMontants(a)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
     }

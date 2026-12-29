@@ -77,7 +77,7 @@ public class AttendanceController {
         }
         model.addAttribute("currentAgent", AgentDto.from(viewer));
         model.addAttribute("d", detail);
-        model.addAttribute("peutPrimeSpeciale", viewer.getRole().canCocherPrimeSpeciale());
+        model.addAttribute("peutPrimeSpeciale", accountGuard.peutPrimeSpeciale(viewer));
         model.addAttribute("prevMonth", detail.shown().minusMonths(1).toString());
         model.addAttribute("nextMonth", detail.shown().isBefore(YearMonth.from(detail.periods().today()))
                 ? detail.shown().plusMonths(1).toString() : null);

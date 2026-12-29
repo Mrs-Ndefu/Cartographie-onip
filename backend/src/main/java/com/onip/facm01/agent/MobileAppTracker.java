@@ -46,6 +46,7 @@ public class MobileAppTracker {
 
     private final JdbcTemplate jdbc;
     private final Latest latest;
+    private final String origine;
     private final Set<String> legacyHosts;
 
     public MobileAppTracker(
@@ -56,13 +57,26 @@ public class MobileAppTracker {
             @Value("${app.mobile.legacy-hosts:172.16.0.214}") String legacyHosts) {
         this.jdbc = jdbc;
         this.latest = new Latest(latestCode, latestName, downloadUrl);
+        java.net.URI u = java.net.URI.create(downloadUrl);
+        this.origine = u.getScheme() + "://" + u.getRawAuthority();
         this.legacyHosts = Arrays.stream(legacyHosts.split(","))
                 .map(s -> s.trim().toLowerCase(Locale.ROOT))
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * Dernière version : l'APK publié depuis les Paramètres s'il y en a un (téléchargé par
+     * /telecharger/application), sinon celle de la configuration.
+     */
     public Latest latest() {
+        try {
+            List<Latest> l = jdbc.query("SELECT version_code, version_name FROM applications_apk WHERE actif = true",
+                    (rs, i) -> new Latest(rs.getInt(1), rs.getString(2), origine + "/telecharger/application"));
+            if (!l.isEmpty()) return l.get(0);
+        } catch (org.springframework.dao.DataAccessException e) {
+            // Table pas encore créée : version de la configuration.
+        }
         return latest;
     }
 

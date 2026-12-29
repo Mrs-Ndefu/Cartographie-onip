@@ -31,9 +31,11 @@ public class ParametresController {
     private final AgentService agentService;
     private final AccountGuard accountGuard;
     private final MobileAppTracker mobileAppTracker;
+    private final com.onip.facm01.apk.ApkService apks;
 
     public ParametresController(AgentRepository agentRepository, AgentService agentService, AccountGuard accountGuard,
-                                MobileAppTracker mobileAppTracker) {
+                                MobileAppTracker mobileAppTracker, com.onip.facm01.apk.ApkService apks) {
+        this.apks = apks;
         this.agentRepository = agentRepository;
         this.agentService = agentService;
         this.accountGuard = accountGuard;
@@ -56,6 +58,12 @@ public class ParametresController {
                 .sorted(Comparator.comparing((Tablette t) -> t.usage().seenAt()).reversed())
                 .toList());
         model.addAttribute("latestApp", mobileAppTracker.latest());
+        // Application mobile : import de l'APK par les administrateurs, version publiée pour tous.
+        model.addAttribute("peutImporterApk", actor.getRole().isAdminTier());
+        model.addAttribute("apkActif", apks.actif().orElse(null));
+        if (actor.getRole().isAdminTier()) {
+            model.addAttribute("apks", apks.toutes());
+        }
         return "parametres";
     }
 }

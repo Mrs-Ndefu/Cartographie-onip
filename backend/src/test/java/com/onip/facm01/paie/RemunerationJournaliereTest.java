@@ -149,9 +149,16 @@ class RemunerationJournaliereTest {
         Agent tech = compte(AgentRole.DGA_TECH);
         Agent dga = compte(AgentRole.DGA_FINANCES);
         String url = "/dashboard/presences/" + agent.getId() + "/prime-speciale";
-        // Seul le DGA Tech saisit ; jamais un jour d'absence.
-        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "3000").with(as(dga)).with(csrf()))
+        // DGA Tech, DGA Finances et RH et super admin principal saisissent ; pas l'administrateur ; jamais un jour d'absence.
+        Agent admin = compte(AgentRole.ADMIN);
+        mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "3000").with(as(admin)).with(csrf()))
                 .andExpect(status().isForbidden());
+        mvc.perform(post(url).param("jour", m.plusDays(2).toString()).param("montant", "1000").with(as(dga)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(presences.findByAgent_IdAndJour(agent.getId(), m.plusDays(2)).orElseThrow().getPrimeSpecialeMontant())
+                .isEqualByComparingTo("1000");
+        mvc.perform(post(url).param("jour", m.plusDays(2).toString()).param("montant", "").with(as(dga)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
         mvc.perform(post(url).param("jour", m.plusDays(1).toString()).param("montant", "3000").with(as(tech)).with(csrf()))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(post(url).param("jour", m.plusDays(3).toString()).param("montant", "3000").with(as(tech)).with(csrf()))
@@ -167,7 +174,7 @@ class RemunerationJournaliereTest {
         String fiche = mvc.perform(get("/dashboard/presences/" + agent.getId()).param("mois", YearMonth.from(m).toString()).with(as(tech)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(fiche).contains("name=\"montant\"").contains("value=\"3000\"");
-        String vue = mvc.perform(get("/dashboard/presences/" + agent.getId()).param("mois", YearMonth.from(m).toString()).with(as(dga)))
+        String vue = mvc.perform(get("/dashboard/presences/" + agent.getId()).param("mois", YearMonth.from(m).toString()).with(as(compte(AgentRole.ADMIN))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(vue).contains("★ 3 000").doesNotContain("name=\"montant\"");
 

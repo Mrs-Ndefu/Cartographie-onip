@@ -1,6 +1,7 @@
 package com.onip.facm01.agent;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,20 +14,34 @@ import org.springframework.stereotype.Component;
 @Component
 public class AccountGuard {
 
-    private final String principalUsername;
+    /** Valeur de recherche qui ne correspond à aucun compte : cache les principaux désignés. */
+    private static final String AUCUN = "#aucun-compte#";
 
-    public AccountGuard(@Value("${app.principal-super-admin:}") String principalUsername) {
+    private final String principalUsername;
+    private final AgentRepository agents;
+
+    public AccountGuard(@Value("${app.principal-super-admin:}") String principalUsername, @Lazy AgentRepository agents) {
         this.principalUsername = Identifiers.normalize(principalUsername);
+        this.agents = agents;
     }
 
     /** Un super admin principal est-il désigné sur ce serveur ? */
     public boolean hasPrincipal() {
-        return !principalUsername.isEmpty();
+        return !principalUsername.isEmpty() || agents.existsBySuperAdminPrincipalTrue();
     }
 
+    /**
+     * Super admin principal : celui de la variable PRINCIPAL_SUPER_ADMIN, ou un super admin qu'un
+     * principal a désigné comme tel.
+     */
     public boolean isPrincipal(Agent actor) {
+        return actor != null && actor.getRole() == AgentRole.SUPER_ADMIN
+                && (isPrincipalFixe(actor) || actor.isSuperAdminPrincipal());
+    }
+
+    /** Le principal de la variable PRINCIPAL_SUPER_ADMIN : on ne peut pas lui retirer ce statut. */
+    public boolean isPrincipalFixe(Agent actor) {
         return actor != null && !principalUsername.isEmpty()
-                && actor.getRole() == AgentRole.SUPER_ADMIN
                 && principalUsername.equals(Identifiers.normalize(actor.getUsername()));
     }
 
@@ -50,7 +65,10 @@ public class AccountGuard {
 
     /** Ce nom de connexion est-il celui du super admin principal ? (sans lecture en base) */
     public boolean isPrincipalUsername(String username) {
-        return !principalUsername.isEmpty() && principalUsername.equals(Identifiers.normalize(username));
+        if (!principalUsername.isEmpty() && principalUsername.equals(Identifiers.normalize(username))) {
+            return true;
+        }
+        return username != null && agents.findByUsername(username).map(this::isPrincipal).orElse(false);
     }
 
     /**
@@ -69,6 +87,16 @@ public class AccountGuard {
 
     public boolean voitPaie(Agent agent) {
         return agent != null && agent.getRole().canViewPaie() && !isSuperAdminRestreint(agent);
+    }
+
+    /** Grille de rémunération (transport, prime, extra) : DGA Tech, DGA Finances et RH, super admin principal. */
+    public boolean peutSaisirMontants(Agent agent) {
+        return agent != null && (agent.getRole().canSetMontants() || isPrincipal(agent));
+    }
+
+    /** Prime spéciale d'un jour de présence : DGA Tech, DGA Finances et RH, super admin principal. */
+    public boolean peutPrimeSpeciale(Agent agent) {
+        return agent != null && (agent.getRole().canCocherPrimeSpeciale() || isPrincipal(agent));
     }
 
     /** Montant dû à chacun sur la page des présences : Direction générale et super admin principal. */
@@ -105,7 +133,7 @@ public class AccountGuard {
 
     /** Valeur à passer aux requêtes de recherche : "" = rien à cacher (le visiteur est le principal). */
     public String hiddenUsernameFor(Agent viewer) {
-        return isPrincipal(viewer) ? "" : principalUsername;
+        return isPrincipal(viewer) ? "" : principalUsername.isEmpty() ? AUCUN : principalUsername;
     }
 
     /** Créer un compte de ce rôle, donner ce rôle à quelqu'un, ou gérer un compte qui l'a. */

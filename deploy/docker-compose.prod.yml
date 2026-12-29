@@ -44,6 +44,10 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       SPRING_THYMELEAF_CACHE: "true"
       SPRING_JPA_PROPERTIES_HIBERNATE_FORMAT_SQL: "false"
+      # APK de l'application mobile importés depuis les Paramètres.
+      APK_DIR: /storage/applications/apk
+    volumes:
+      - apk:/storage/applications/apk
     # Pas de port publié : seul Caddy y accède.
 
   caddy:
@@ -69,5 +73,6 @@ services:
 
 volumes:
   pgdata:
+  apk:
   caddy_data:
   caddy_config:

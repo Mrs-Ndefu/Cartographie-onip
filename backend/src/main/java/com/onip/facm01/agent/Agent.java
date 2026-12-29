@@ -66,6 +66,13 @@ public class Agent {
     @Column(nullable = false)
     private boolean active = true;
 
+    /**
+     * Super admin désigné principal par un autre principal (en plus de celui de la variable
+     * PRINCIPAL_SUPER_ADMIN). Sans effet si le rôle n'est pas SUPER_ADMIN.
+     */
+    @Column(name = "super_admin_principal", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean superAdminPrincipal = false;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -214,6 +221,17 @@ public class Agent {
 
     public void setRole(AgentRole role) {
         this.role = role;
+        if (role != AgentRole.SUPER_ADMIN) {
+            this.superAdminPrincipal = false;
+        }
+    }
+
+    public boolean isSuperAdminPrincipal() {
+        return superAdminPrincipal;
+    }
+
+    public void setSuperAdminPrincipal(boolean superAdminPrincipal) {
+        this.superAdminPrincipal = superAdminPrincipal && role == AgentRole.SUPER_ADMIN;
     }
 
     public boolean isActive() {

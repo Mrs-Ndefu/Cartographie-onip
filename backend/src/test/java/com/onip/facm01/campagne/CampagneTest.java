@@ -215,12 +215,27 @@ class CampagneTest {
         String techHtml = mvc.perform(get(detail).with(user(tech.getUsername()).roles("DGA_TECH")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(techHtml).contains(c.getNom(), "method=\"post\"", "Ajouter à l'équipe");
-        // L'administrateur consulte seulement (lecture seule hors comptes).
+        // L'administrateur affecte l'équipe, mais ne crée ni ne démarre la campagne, ni ne touche aux montants.
         mvc.perform(get("/dashboard/campagnes/new").with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isForbidden());
         mvc.perform(post(detail + "/demarrer").with(csrf()).with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isForbidden());
         String adminHtml = mvc.perform(get(detail).with(user(admin.getUsername()).roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(adminHtml).contains(c.getNom(), "lecture-seule-bandeau").doesNotContain("Ajouter à l'équipe");
+        assertThat(adminHtml).contains(c.getNom(), "lecture-seule-bandeau", "Ajouter à l'équipe");
+        Agent recrue = agent(AgentRole.AGENT, null);
+        mvc.perform(post(detail + "/membres").param("agents", recrue.getId().toString()).with(csrf())
+                .with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().is3xxRedirection());
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), recrue.getId())).isPresent();
+        mvc.perform(post(detail + "/membres/" + recrue.getId() + "/retirer").with(csrf())
+                .with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().is3xxRedirection());
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), recrue.getId())).isEmpty();
+        mvc.perform(post(detail + "/grille").param("fonction", "Agent").param("mode", "JOURNALIER").param("montant", "1000")
+                .with(csrf()).with(user(admin.getUsername()).roles("ADMIN"))).andExpect(status().isForbidden());
+        // Le DGA Finances et RH saisit les montants de la grille.
+        Agent dga = agent(AgentRole.DGA_FINANCES, null);
+        mvc.perform(post(detail + "/grille").param("fonction", "Agent").param("mode", "JOURNALIER").param("montant", "1000")
+                .param("devise", "CDF").with(csrf()).with(user(dga.getUsername()).roles("DGA_FINANCES")))
+                .andExpect(status().is3xxRedirection());
+        assertThat(service.categories(c.getId())).contains("Agent");
 
         // Le superviseur membre la consulte sans pouvoir la modifier.
         String supHtml = mvc.perform(get(detail).with(user(sup.getUsername()).roles("SUPERVISEUR")))

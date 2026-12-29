@@ -286,6 +286,12 @@ public class AgentService {
         return agentRepository.save(agent);
     }
 
+    public Agent setSuperAdminPrincipal(UUID id, boolean principal) {
+        Agent agent = getAgent(id);
+        agent.setSuperAdminPrincipal(principal);
+        return agentRepository.save(agent);
+    }
+
     public Agent changeRole(UUID id, AgentRole role) {
         Agent agent = getAgent(id);
         AgentRole previous = agent.getRole();

@@ -174,7 +174,8 @@
                   </span>
                 </div>
               </td>
-              <td><span class="agent-role-badge" th:text="${a.role.label()}">Rôle</span></td>
+              <td><span class="agent-role-badge" th:text="${a.role.label()}">Rôle</span>
+                  <small th:if="${principalIds != null and principalIds.contains(a.id)}" class="d-block agent-principal">Principal</small></td>
               <td>
                 <!-- Superviseur : zones qu'il encadre, attribuées par l'ADMIN. -->
                 <th:block th:if="${a.role.name() == 'SUPERVISEUR'}">
@@ -248,6 +249,16 @@
               <td class="cell-date" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy')}">-</td>
               <td th:text="${a.createdByLabel != null ? a.createdByLabel : '—'}">—</td>
               <td class="col-actions">
+                <!-- Superviseur : mot de passe des agents de son équipe, sans gestion du compte. -->
+                <details class="agent-manage" th:if="${!manageableIds.contains(a.id) and motDePasseSeulIds != null and motDePasseSeulIds.contains(a.id)}">
+                  <summary class="btn btn-sm btn-outline-secondary btn-icon" title="Mot de passe" aria-label="Mot de passe"><svg class="act-ico" aria-hidden="true"><use href="#si-gear"/></svg></summary>
+                  <div class="agent-manage-panel">
+                    <p th:if="${a.generatedPassword != null}" class="agent-generated-password">
+                      Mot de passe généré : <strong th:text="${a.generatedPassword}">-</strong></p>
+                    <p th:if="${a.generatedPassword == null}" class="agent-generated-password agent-muted">
+                      Mot de passe inconnu (modifié par la personne elle-même).</p>
+                  </div>
+                </details>
                 <details class="agent-manage" th:if="${manageableIds.contains(a.id)}">
                   <summary class="btn btn-sm btn-outline-secondary btn-icon" title="Gérer le compte" aria-label="Gérer le compte"><svg class="act-ico" aria-hidden="true"><use href="#si-gear"/></svg></summary>
                   <div class="agent-manage-panel">
@@ -280,6 +291,15 @@
                         <button type="button" class="btn btn-outline-secondary toggle-password" aria-label="Afficher le mot de passe">👁</button>
                       </span>
                       <button type="submit" class="btn btn-sm btn-outline-primary">Réinitialiser</button>
+                    </form>
+                    <form th:if="${estPrincipal and a.role.name() == 'SUPER_ADMIN' and !principalFixeIds.contains(a.id)}"
+                          th:action="@{/dashboard/agents/{id}/principal(id=${a.id})}" method="post" class="js-confirm-form"
+                          th:data-confirm-title="${principalIds.contains(a.id)} ? 'Retirer le statut de super admin principal ?' : 'Désigner super admin principal ?'"
+                          th:data-confirm-label="${principalIds.contains(a.id)} ? 'Retirer' : 'Désigner'"
+                          th:data-confirm-detail="${principalIds.contains(a.id)} ? ${a.fullName} + ' redevient un super admin en lecture seule.' : ${a.fullName} + ' aura tous les droits : comptes super admin, purge, paie, rapports.'">
+                      <input type="hidden" name="principal" th:value="${!principalIds.contains(a.id)}">
+                      <button type="submit" class="btn btn-sm btn-outline-primary w-100"
+                              th:text="${principalIds.contains(a.id)} ? 'Retirer le statut principal' : 'Désigner super admin principal'">-</button>
                     </form>
                     <form th:action="@{/dashboard/agents/{id}/active(id=${a.id})}" method="post">
                       <input type="hidden" name="active" th:value="${!a.active}">

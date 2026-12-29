@@ -23,7 +23,9 @@ import java.util.regex.Pattern;
 public class LectureSeuleFilter extends OncePerRequestFilter {
 
     private static final Pattern AUTORISES = Pattern.compile(
-            "^/dashboard/(agents|profile|notifications)(/.*)?$");
+            "^/dashboard/(agents|profile|notifications|parametres/apk)(/.*)?$"
+            // Équipe d'une campagne : l'administrateur l'affecte (ajout, retrait, zone, catégorie, objectif).
+            + "|^/dashboard/campagnes/[^/]+/(membres(/.*)?|equipes/zone)$");
     private static final Pattern FORMULAIRES = Pattern.compile(
             "^/dashboard/(.*/(new|edit|edit-form|renouveler|import)|zones/[^/]+/quartiers)$");
 

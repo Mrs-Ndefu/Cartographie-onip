@@ -36,6 +36,10 @@ class PrincipalSuperAdminTest {
     MockMvc mvc;
     @Autowired
     AgentRepository agentRepository;
+    @Autowired
+    com.onip.facm01.agent.AgentService agentService;
+    @Autowired
+    com.onip.facm01.agent.AccountGuard guard;
 
     private Agent save(String username, AgentRole role) {
         return agentRepository.findByUsername(username)
@@ -69,6 +73,50 @@ class PrincipalSuperAdminTest {
                 .param("role", "AGENT").param("horsFichier", "true")
                 .with(user(PRINCIPAL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
         assertThat(agentRepository.findByUsername(accepted)).isPresent();
+    }
+
+    @Test
+    void unPrincipalDesigneUnAutrePrincipal() throws Exception {
+        save(PRINCIPAL, AgentRole.SUPER_ADMIN);
+        Agent autre = fresh(AgentRole.SUPER_ADMIN);
+        Agent simple = fresh(AgentRole.SUPER_ADMIN);
+        Agent admin = fresh(AgentRole.ADMIN);
+        String url = "/dashboard/agents/" + autre.getId() + "/principal";
+        try {
+            // Un super admin qui n'est pas principal ne désigne personne.
+            mvc.perform(post(url).param("principal", "true").with(user(simple.getUsername()).roles("SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().isForbidden());
+            assertThat(agentRepository.findById(autre.getId()).orElseThrow().isSuperAdminPrincipal()).isFalse();
+            // Le principal désigne un autre super admin, qui gère alors les comptes super admin.
+            mvc.perform(post(url).param("principal", "true").with(user(PRINCIPAL).roles("SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+            assertThat(agentRepository.findById(autre.getId()).orElseThrow().isSuperAdminPrincipal()).isTrue();
+            Agent cible = fresh(AgentRole.SUPER_ADMIN);
+            changeRole(autre.getUsername(), cible, AgentRole.ADMIN);
+            assertThat(roleOf(cible)).isEqualTo(AgentRole.ADMIN);
+            // Il est caché aux autres comptes, comme le principal.
+            var p = org.springframework.data.domain.PageRequest.of(0, 10);
+            assertThat(agentService.listAgents(autre.getUsername(), guard.hiddenUsernameFor(simple), p).getContent()).isEmpty();
+            assertThat(agentService.listAgents(autre.getUsername(), guard.hiddenUsernameFor(agentRepository.findById(autre.getId()).orElseThrow()), p).getContent()).hasSize(1);
+            // Un administrateur ne devient pas principal ; on ne se retire pas son propre statut.
+            mvc.perform(post("/dashboard/agents/" + admin.getId() + "/principal").param("principal", "true")
+                    .with(user(PRINCIPAL).roles("SUPER_ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+            assertThat(agentRepository.findById(admin.getId()).orElseThrow().isSuperAdminPrincipal()).isFalse();
+            mvc.perform(post(url).param("principal", "false").with(user(autre.getUsername()).roles("SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+            assertThat(agentRepository.findById(autre.getId()).orElseThrow().isSuperAdminPrincipal()).isTrue();
+            // Le principal le lui retire : il ne gère plus les super admins.
+            mvc.perform(post(url).param("principal", "false").with(user(PRINCIPAL).roles("SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+            assertThat(agentRepository.findById(autre.getId()).orElseThrow().isSuperAdminPrincipal()).isFalse();
+            Agent cible2 = fresh(AgentRole.SUPER_ADMIN);
+            changeRole(autre.getUsername(), cible2, AgentRole.ADMIN);
+            assertThat(roleOf(cible2)).isEqualTo(AgentRole.SUPER_ADMIN);
+        } finally {
+            Agent a = agentRepository.findById(autre.getId()).orElseThrow();
+            a.setSuperAdminPrincipal(false);
+            agentRepository.save(a);
+        }
     }
 
     @Test

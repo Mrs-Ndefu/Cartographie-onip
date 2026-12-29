@@ -18,6 +18,8 @@ import java.util.UUID;
 public interface AgentRepository extends JpaRepository<Agent, UUID> {
     Optional<Agent> findByUsername(String username);
 
+    boolean existsBySuperAdminPrincipalTrue();
+
     boolean existsByUsername(String username);
 
     // Connexion / création par e-mail (cf. Identifiers) : sans tenir compte de la casse, les
@@ -86,7 +88,7 @@ public interface AgentRepository extends JpaRepository<Agent, UUID> {
                OR LOWER(a.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.username) LIKE LOWER(CONCAT('%', :search, '%'))
                OR LOWER(a.matricule) LIKE LOWER(CONCAT('%', :search, '%')))
-              AND (:hidden = '' OR LOWER(a.username) <> :hidden)
+              AND (:hidden = '' OR (LOWER(a.username) <> :hidden AND a.superAdminPrincipal = false))
               AND (:campagne = ''
                    OR (:campagne = 'affecte' AND EXISTS (SELECT m FROM CampagneMembre m WHERE m.agent = a
                         AND m.campagne.statut <> com.onip.facm01.campagne.CampagneStatut.CLOTUREE))

@@ -175,9 +175,9 @@ public class SecurityConfig {
                         // superviseur et le chef d'équipe : leurs campagnes, cf. CampagneService).
                         .requestMatchers("/dashboard/campagnes/new", "/dashboard/campagnes/*/edit")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "DGA_TECH")
-                        // Grille de rémunération d'une campagne : RH et administrateurs (cf. GrilleService).
+                        // Grille de rémunération d'une campagne : DGA Tech, DGA Finances et RH, super admin principal (cf. AccountGuard.peutSaisirMontants).
                         .requestMatchers(HttpMethod.POST, "/dashboard/campagnes/*/grille", "/dashboard/campagnes/*/grille/**")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
+                        .hasAnyRole("SUPER_ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Rémunération des agents d'une campagne (paiement journalier) : comme la paie.
                         .requestMatchers(HttpMethod.GET, "/dashboard/campagnes/*/remuneration", "/dashboard/campagnes/*/remuneration/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "GESTIONNAIRE_RH", "DGA_FINANCES", "DIRECTION_GENERALE", "DGA_TECH")
@@ -191,9 +191,13 @@ public class SecurityConfig {
                         // Présences des agents (lecture seule, périmètre filtré par AttendanceService) ; pas le
                         // super-superviseur (pas de temps de travail).
                         // Prime spéciale d'un jour de présence : cochée par le DGA Tech.
-                        .requestMatchers(HttpMethod.POST, "/dashboard/presences/*/prime-speciale").hasRole("DGA_TECH")
+                        .requestMatchers(HttpMethod.POST, "/dashboard/presences/*/prime-speciale")
+                        .hasAnyRole("DGA_TECH", "DGA_FINANCES", "GESTIONNAIRE_RH", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/dashboard/presences", "/dashboard/presences/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
+                        // APK de l'application mobile (Paramètres) : administrateurs et super admins.
+                        .requestMatchers(HttpMethod.POST, "/dashboard/parametres/apk", "/dashboard/parametres/apk/**")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         // Paramètres (tablettes à mettre à jour) : tous les profils du tableau de bord.
                         .requestMatchers(HttpMethod.GET, "/dashboard/parametres")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
@@ -298,6 +302,8 @@ public class SecurityConfig {
                         // sur le même réseau local puissent télécharger l'app sans compte — contenu public,
                         // pas de donnée sensible (cf. demande explicite de l'utilisateur).
                         .requestMatchers("/", "/css/**", "/js/**", "/img/**", "/download/**", "/favicon.ico", "/error").permitAll()
+                        // APK publié depuis les Paramètres : téléchargement sans compte (bouton de l'accueil).
+                        .requestMatchers(HttpMethod.GET, "/telecharger/**").permitAll()
                         .anyRequest().denyAll())
                 .csrf(csrf -> csrf.disable());
         return http.build();

@@ -100,8 +100,15 @@ public class AgentAdminController {
             case CHEF_EQUIPE -> agentService.listAgentsOf(actor.getId(), searchTerm, filtreCampagne, pageRequest);
             default -> agentService.listAgents(searchTerm, accountGuard.hiddenUsernameFor(actor), filtreCampagne, pageRequest);
         };
+        // Le superviseur voit aussi le mot de passe de toute son équipe (agents de ses chefs compris),
+        // sans gérer leurs comptes : la liste du superviseur ne contient que son équipe.
+        boolean equipeVisible = actorRole == AgentRole.SUPERVISEUR;
         Page<AgentDto> agentPage = rawPage.map(a -> accountGuard.canManage(actor, a)
+                || (equipeVisible && !a.getId().equals(actor.getId()) && a.getRole() == AgentRole.AGENT)
                 ? AgentDto.withGeneratedPassword(a) : AgentDto.from(a));
+        model.addAttribute("motDePasseSeulIds", equipeVisible ? rawPage.getContent().stream()
+                .filter(a -> !accountGuard.canManage(actor, a) && !a.getId().equals(actor.getId()) && a.getRole() == AgentRole.AGENT)
+                .map(Agent::getId).collect(Collectors.toSet()) : java.util.Set.of());
         // Comptes que ce visiteur peut gérer (bouton « Gérer ») : les comptes super admin ne le
         // sont que par le super admin principal (cf. AccountGuard).
         model.addAttribute("manageableIds", rawPage.getContent().stream()
@@ -133,6 +140,12 @@ public class AgentAdminController {
                 .sorted(Comparator.comparing((OutdatedDevice d) -> d.usage().seenAt()).reversed())
                 .toList());
         model.addAttribute("latestApp", mobileAppTracker.latest());
+        // Super admins principaux de la page (visibles des seuls principaux) et ceux qu'on ne peut changer.
+        model.addAttribute("principalIds", rawPage.getContent().stream().filter(accountGuard::isPrincipal)
+                .map(Agent::getId).collect(Collectors.toSet()));
+        model.addAttribute("principalFixeIds", rawPage.getContent().stream()
+                .filter(a -> accountGuard.isPrincipalFixe(a) || a.getId().equals(actor.getId()))
+                .map(Agent::getId).collect(Collectors.toSet()));
         model.addAttribute("agents", agentPage.getContent());
         model.addAttribute("page", agentPage);
         model.addAttribute("search", search);
@@ -323,6 +336,40 @@ public class AgentAdminController {
             agentService.setActive(id, active);
             redirectAttributes.addFlashAttribute("success",
                     (active ? "Agent réactivé : " : "Agent désactivé : ") + target.getUsername());
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return backToList(request);
+    }
+
+    /**
+     * Désigner (ou retirer) un autre super admin principal : réservé à un super admin principal.
+     * Le principal de la variable PRINCIPAL_SUPER_ADMIN garde toujours ce statut ; on ne se le
+     * retire pas à soi-même.
+     */
+    @PostMapping("/{id}/principal")
+    public String setPrincipal(
+            @PathVariable UUID id,
+            @RequestParam boolean principal,
+            Authentication authentication,
+            HttpServletRequest request,
+            RedirectAttributes redirectAttributes) {
+        try {
+            Agent actor = actor(authentication);
+            if (!accountGuard.isPrincipal(actor)) {
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+            }
+            Agent target = agentService.getAgent(id);
+            if (target.getRole() != com.onip.facm01.agent.AgentRole.SUPER_ADMIN) {
+                throw new IllegalArgumentException("Seul un compte super admin peut devenir super admin principal.");
+            }
+            if (target.getId().equals(actor.getId()) || accountGuard.isPrincipalFixe(target)) {
+                throw new IllegalArgumentException("Ce compte garde son statut de super admin principal.");
+            }
+            agentService.setSuperAdminPrincipal(id, principal);
+            redirectAttributes.addFlashAttribute("success", principal
+                    ? target.getFullName() + " est maintenant super admin principal."
+                    : target.getFullName() + " n'est plus super admin principal.");
         } catch (IllegalArgumentException e) {
             redirectAttributes.addFlashAttribute("error", e.getMessage());
         }

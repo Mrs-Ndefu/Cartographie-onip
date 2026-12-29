@@ -27,6 +27,72 @@
     </nav>
   </header>
 
+  <section class="agents-messages toasts">
+    <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
+    <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
+  </section>
+
+  <!-- Application mobile : l'administrateur importe l'APK, rangé dans le dossier du serveur ; la
+       version publiée est celle du bouton « Télécharger » de l'accueil (cf. ApkController). -->
+  <section class="table-section lecture-ok" id="apk">
+    <div class="table-card apk-card">
+      <div class="table-card-header">
+        <div>
+          <h2>Application mobile (APK)</h2>
+          <span class="table-card-count" th:if="${apkActif != null}">
+            Version publiée : <strong th:text="${apkActif.versionName}">2.13</strong>
+            (<span th:text="${apkActif.tailleTexte}">20 Mo</span>, importée le
+            <span th:text="${#temporals.format(apkActif.importeLe, 'dd/MM/yyyy HH:mm', new java.util.Locale('fr'))}">01/01</span>).
+            Lien public : <a th:href="@{/telecharger/application}">/telecharger/application</a></span>
+          <span class="table-card-count" th:if="${apkActif == null}">Aucun APK importé : le bouton « Télécharger » de l'accueil n'apparaît pas encore.</span>
+        </div>
+        <a th:if="${apkActif != null}" th:href="@{/telecharger/application}" class="btn btn-sm btn-primary">Télécharger</a>
+      </div>
+      <form th:if="${peutImporterApk}" th:action="@{/dashboard/parametres/apk}" method="post" enctype="multipart/form-data" class="apk-import">
+        <label class="apk-champ apk-fichier">Fichier APK
+          <input type="file" name="fichier" accept=".apk,application/vnd.android.package-archive" class="form-control form-control-sm" required></label>
+        <label class="apk-champ">Version
+          <input type="text" name="version" class="form-control form-control-sm" placeholder="ex. 2.13" maxlength="20" required></label>
+        <label class="apk-champ">N° de version (versionCode)
+          <input type="number" name="code" class="form-control form-control-sm" min="1" step="1"
+                 th:placeholder="${apks != null and !apks.isEmpty()} ? 'plus de ' + ${apks[0].versionCode} : 'ex. 20'" required></label>
+        <label class="apk-champ apk-notes">Nouveautés (facultatif)
+          <input type="text" name="notes" class="form-control form-control-sm" maxlength="500"></label>
+        <button type="submit" class="btn btn-sm btn-primary">Importer et publier</button>
+        <small class="d-block text-muted w-100">Le fichier est vérifié (application Android valide, 200 Mo au plus), rangé dans le dossier
+          des APK du serveur, puis publié : les utilisateurs le téléchargent depuis l'accueil et les tablettes voient la mise à jour.</small>
+      </form>
+      <div class="table-scroll" th:if="${apks != null and !apks.isEmpty()}">
+        <table class="households-table">
+          <thead><tr><th>Version</th><th>Taille</th><th>Importée</th><th>Par</th><th>Nouveautés</th><th>État</th><th></th></tr></thead>
+          <tbody>
+            <tr th:each="v : ${apks}">
+              <td><strong th:text="${v.versionName}">2.13</strong> <small class="text-muted" th:text="'(' + ${v.versionCode} + ')'">(20)</small></td>
+              <td th:text="${v.tailleTexte}">20 Mo</td>
+              <td th:text="${#temporals.format(v.importeLe, 'dd/MM/yyyy HH:mm', new java.util.Locale('fr'))}">01/01</td>
+              <td th:text="${v.importePar}">admin</td>
+              <td th:text="${v.notes} ?: '—'">—</td>
+              <td><span th:if="${v.actif}" class="status-badge status-complet">Publiée</span>
+                  <span th:unless="${v.actif}" class="agent-muted">Ancienne</span></td>
+              <td>
+                <th:block th:unless="${v.actif}">
+                  <form th:action="@{/dashboard/parametres/apk/{id}/publier(id=${v.id})}" method="post" style="display:inline">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Publier</button>
+                  </form>
+                  <form th:action="@{/dashboard/parametres/apk/{id}/supprimer(id=${v.id})}" method="post" style="display:inline"
+                        class="js-confirm-form" data-confirm-title="Supprimer cette version du serveur ?" data-confirm-label="Supprimer"
+                        th:data-confirm-detail="'Le fichier APK ' + ${v.versionName} + ' sera effacé du serveur.'">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+                  </form>
+                </th:block>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section class="table-section">
     <p th:if="${tablettes.isEmpty()}" class="alert alert-success py-2">
       Toutes les tablettes suivies sont à jour (dernière version de l'application :

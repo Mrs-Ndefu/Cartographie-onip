@@ -28,10 +28,14 @@ spring:
       # dépasser 8 Mo chacune (appareil photo haute résolution) ; jusqu'à 4 photos par ménage
       # envoyées en un seul POST (cf. HouseholdController.uploadPhotos) — d'où une limite par
       # requête nettement supérieure à la limite par fichier.
-      max-file-size: 15MB
-      max-request-size: 50MB
+      # L'APK de l'application mobile (Paramètres) peut peser jusqu'à 200 Mo.
+      max-file-size: 200MB
+      max-request-size: 210MB
 
 app:
+  apk:
+    # Dossier des APK importés depuis les Paramètres (volume monté en production).
+    dir: ${APK_DIR:./storage/applications/apk}
   jwt:
     secret: ${JWT_SECRET:changeme-this-must-be-at-least-32-characters-long-for-hs256}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:10080}

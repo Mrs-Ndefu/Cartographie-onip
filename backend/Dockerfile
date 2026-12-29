@@ -12,6 +12,8 @@ RUN mvn -q -B -DskipTests package
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 RUN addgroup -S onip && adduser -S onip -G onip
+# Dossier des APK importés depuis les Paramètres (volume en production, cf. deploy/docker-compose.prod.yml).
+RUN mkdir -p /storage/applications/apk && chown -R onip:onip /storage
 COPY --from=build /src/target/facm01-backend.jar app.jar
 USER onip
 EXPOSE 8080
