@@ -121,8 +121,8 @@
       </form>
     </div>
 
-    <!-- Tablettes à mettre à jour : page Paramètres (ouverte à tous les profils). -->
-    <p class="text-muted small" th:if="${!outdatedDevices.isEmpty()}">
+    <!-- Tablettes à mettre à jour : page Paramètres (administrateurs et super admins). -->
+    <p class="text-muted small" th:if="${!outdatedDevices.isEmpty() and currentAgent != null and currentAgent.role.isAdminTier()}">
       <a th:href="@{/dashboard/parametres}" th:text="${outdatedDevices.size()} + ' tablette(s) à mettre à jour : voir les Paramètres'">tablettes</a></p>
 
     <div class="table-card">

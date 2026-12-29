@@ -34,12 +34,10 @@ public class ApkController {
 
     @PostMapping("/dashboard/parametres/apk")
     public String importer(@RequestParam(required = false) MultipartFile fichier,
-                           @RequestParam(required = false) String version,
-                           @RequestParam(required = false) Integer code,
                            @RequestParam(required = false) String notes,
                            Authentication auth, RedirectAttributes ra) {
         try {
-            ApkVersion v = service.importer(fichier, version, code, notes, auth.getName());
+            ApkVersion v = service.importer(fichier, notes, auth.getName());
             ra.addFlashAttribute("success", "APK " + v.getVersionName() + " importé (" + v.getTailleTexte()
                     + ") et publié : le bouton « Télécharger » donne maintenant cette version.");
         } catch (IllegalArgumentException | IllegalStateException e) {

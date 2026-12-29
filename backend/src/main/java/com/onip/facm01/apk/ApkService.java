@@ -65,10 +65,11 @@ public class ApkService {
 
     /**
      * Vérifie et range l'APK, puis le publie : il devient la version téléchargée depuis l'accueil.
-     * Le numéro de version (versionCode) doit dépasser celui des APK déjà importés.
+     * La version et son numéro (versionCode) sont lus dans l'APK ; le numéro doit dépasser celui
+     * des APK déjà importés.
      */
     @Transactional
-    public ApkVersion importer(MultipartFile f, String versionName, Integer versionCode, String notes, String par) {
+    public ApkVersion importer(MultipartFile f, String notes, String par) {
         if (f == null || f.isEmpty()) {
             throw new IllegalArgumentException("Choisissez le fichier APK à importer.");
         }
@@ -79,25 +80,10 @@ public class ApkService {
         if (f.getSize() > TAILLE_MAX) {
             throw new IllegalArgumentException("Fichier trop lourd (200 Mo au plus).");
         }
-        String vn = versionName == null ? "" : versionName.strip();
-        if (!VERSION.matcher(vn).matches()) {
-            throw new IllegalArgumentException("Version invalide : chiffres, lettres, points ou tirets (ex. 2.13).");
-        }
-        if (versionCode == null || versionCode <= 0) {
-            throw new IllegalArgumentException("Le numéro de version (versionCode) doit être un entier positif.");
-        }
-        repository.findFirstByOrderByVersionCodeDesc().ifPresent(d -> {
-            if (versionCode <= d.getVersionCode()) {
-                throw new IllegalArgumentException("Le numéro de version doit dépasser " + d.getVersionCode()
-                        + " (version " + d.getVersionName() + " déjà importée).");
-            }
-        });
         String n = notes == null || notes.isBlank() ? null : notes.strip();
         if (n != null && n.length() > 500) {
             n = n.substring(0, 500);
         }
-        String fichier = "adressage-onip-" + vn + "-" + versionCode + ".apk";
-        Path cible = dossier.resolve(fichier);
         Path tmp = null;
         try {
             Files.createDirectories(dossier);
@@ -107,7 +93,21 @@ public class ApkService {
                 Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
                 sha = HexFormat.of().formatHex(((DigestInputStream) in).getMessageDigest().digest());
             }
-            verifierApk(tmp);
+            ApkManifest.Version lue = verifierApk(tmp);
+            String vn = lue.name();
+            int versionCode = lue.code();
+            if (!VERSION.matcher(vn).matches()) {
+                throw new IllegalArgumentException("Version lue dans l'APK invalide : « " + vn + " ».");
+            }
+            repository.findFirstByOrderByVersionCodeDesc().ifPresent(d -> {
+                if (versionCode <= d.getVersionCode()) {
+                    throw new IllegalArgumentException("Cet APK est la version " + vn + " (n° " + versionCode
+                            + ") : il faut une version plus récente que " + d.getVersionName() + " (n° " + d.getVersionCode()
+                            + "), déjà importée.");
+                }
+            });
+            String fichier = "adressage-onip-" + vn + "-" + versionCode + ".apk";
+            Path cible = dossier.resolve(fichier);
             Files.move(tmp, cible, StandardCopyOption.REPLACE_EXISTING);
             tmp = null;
             ApkVersion v = new ApkVersion(fichier, nom, vn, versionCode, Files.size(cible), sha, n, par);
@@ -129,13 +129,19 @@ public class ApkService {
         }
     }
 
-    /** Un APK est une archive ZIP qui contient AndroidManifest.xml et du code (classes.dex). */
-    static void verifierApk(Path p) {
+    /**
+     * Un APK est une archive ZIP qui contient AndroidManifest.xml et du code (classes.dex) ; la
+     * version et son numéro sont lus dans le manifeste.
+     */
+    static ApkManifest.Version verifierApk(Path p) {
         try (ZipFile z = new ZipFile(p.toFile())) {
             ZipEntry manifeste = z.getEntry("AndroidManifest.xml");
             ZipEntry code = z.getEntry("classes.dex");
-            if (manifeste == null || code == null) {
+            if (manifeste == null || code == null || manifeste.getSize() > 10L * 1024 * 1024) {
                 throw new IllegalArgumentException("Ce fichier n'est pas une application Android (APK) valide.");
+            }
+            try (InputStream in = z.getInputStream(manifeste)) {
+                return ApkManifest.lire(in.readNBytes(10 * 1024 * 1024));
             }
         } catch (IOException e) {
             throw new IllegalArgumentException("Ce fichier n'est pas une application Android (APK) valide.");

@@ -39,16 +39,20 @@ class MobileAppTrackerTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
-    // Paramètres : ouverts à tous les profils (ici la Direction générale, qui suit tous les comptes).
+    // Paramètres : administrateurs et super admins seulement (ici un administrateur, qui suit tous les comptes).
     private String parametres(String login) throws Exception {
-        return mvc.perform(get("/dashboard/parametres").with(user(login).roles("DIRECTION_GENERALE")))
+        return mvc.perform(get("/dashboard/parametres").with(user(login).roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
     @Test
     void listsOldTabletsUntilUpdated() throws Exception {
         String dg = "dg-app-" + UUID.randomUUID() + "@test.local";
-        agentRepository.save(new Agent(UUID.randomUUID(), dg, "x", "DG Test", AgentRole.DIRECTION_GENERALE));
+        agentRepository.save(new Agent(UUID.randomUUID(), dg, "x", "Admin Paramètres", AgentRole.ADMIN));
+        // Les autres profils n'ont pas la page Paramètres.
+        String dgReel = "dg-param-" + UUID.randomUUID() + "@test.local";
+        agentRepository.save(new Agent(UUID.randomUUID(), dgReel, "x", "DG Test", AgentRole.DIRECTION_GENERALE));
+        mvc.perform(get("/dashboard/parametres").with(user(dgReel).roles("DIRECTION_GENERALE"))).andExpect(status().isForbidden());
         String admin = "admin-app-" + UUID.randomUUID() + "@test.local";
         agentRepository.save(new Agent(UUID.randomUUID(), admin, "x", "Admin Test", AgentRole.SUPER_ADMIN));
         String name = "Agent Tablette " + UUID.randomUUID().toString().substring(0, 6);

@@ -198,9 +198,9 @@ public class SecurityConfig {
                         // APK de l'application mobile (Paramètres) : administrateurs et super admins.
                         .requestMatchers(HttpMethod.POST, "/dashboard/parametres/apk", "/dashboard/parametres/apk/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN")
-                        // Paramètres (tablettes à mettre à jour) : tous les profils du tableau de bord.
+                        // Paramètres (APK, tablettes à mettre à jour) : administrateurs et super admins seulement.
                         .requestMatchers(HttpMethod.GET, "/dashboard/parametres")
-                        .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
+                        .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/dashboard/profile", "/dashboard/profile/**")
                         .hasAnyRole("SUPER_ADMIN", "ADMIN", "SUPER_SUPERVISEUR", "SUPERVISEUR", "CHEF_EQUIPE", "DIRECTION_GENERALE", "GESTIONNAIRE_RH", "DGA_FINANCES", "DGA_TECH")
                         // Notifications du compte connecté (chacun ne voit que les siennes, cf. NotificationService).

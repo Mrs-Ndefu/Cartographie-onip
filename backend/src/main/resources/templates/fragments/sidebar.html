@@ -128,7 +128,7 @@
     <div class="sirh-group">Mon compte</div>
     <a th:href="@{/dashboard/profile}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/profile')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-user"/></svg>Mon profil et déconnexion</a>
-    <a th:href="@{/dashboard/parametres}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/parametres')} ? 'active'">
+    <a th:if="${menuRole.isAdminTier()}" th:href="@{/dashboard/parametres}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/parametres')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-sun"/></svg>Paramètres</a>
   </nav>
 </th:block>

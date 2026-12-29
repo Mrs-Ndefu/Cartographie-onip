@@ -51,15 +51,58 @@ class ApkImportTest {
                 "x", "APK " + role.name(), role));
     }
 
-    private static byte[] apk(String contenu) throws Exception {
+    /** Manifeste Android binaire minimal (pool UTF-16, table des ressources, élément manifest). */
+    static byte[] manifeste(int code, String nom) {
+        String[] chaines = {"versionCode", "versionName", "manifest", nom};
+        java.io.ByteArrayOutputStream textes = new java.io.ByteArrayOutputStream();
+        int[] offsets = new int[chaines.length];
+        for (int i = 0; i < chaines.length; i++) {
+            offsets[i] = textes.size();
+            byte[] c = chaines[i].getBytes(StandardCharsets.UTF_16LE);
+            textes.write(chaines[i].length() & 0xff);
+            textes.write(chaines[i].length() >> 8);
+            textes.writeBytes(c);
+            textes.write(0);
+            textes.write(0);
+        }
+        while (textes.size() % 4 != 0) textes.write(0);
+        int poolTaille = 28 + 4 * chaines.length + textes.size();
+        int elementTaille = 16 + 20 + 20 * 2;
+        int total = 8 + poolTaille + 16 + elementTaille;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putShort((short) 3).putShort((short) 8).putInt(total);
+        b.putShort((short) 1).putShort((short) 28).putInt(poolTaille).putInt(chaines.length).putInt(0).putInt(0)
+                .putInt(28 + 4 * chaines.length).putInt(0);
+        for (int o : offsets) b.putInt(o);
+        b.put(textes.toByteArray());
+        b.putShort((short) 0x180).putShort((short) 8).putInt(16).putInt(0x0101021b).putInt(0x0101021c);
+        b.putShort((short) 0x102).putShort((short) 16).putInt(elementTaille).putInt(1).putInt(-1);
+        b.putInt(-1).putInt(2).putShort((short) 20).putShort((short) 20).putShort((short) 2)
+                .putShort((short) 0).putShort((short) 0).putShort((short) 0);
+        b.putInt(-1).putInt(0).putInt(-1).putShort((short) 8).put((byte) 0).put((byte) 0x10).putInt(code);
+        b.putInt(-1).putInt(1).putInt(3).putShort((short) 8).put((byte) 0).put((byte) 0x03).putInt(3);
+        return b.array();
+    }
+
+    private static byte[] apk(int code, String nom) throws Exception {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(b)) {
             z.putNextEntry(new ZipEntry("AndroidManifest.xml"));
-            z.write(contenu.getBytes(StandardCharsets.UTF_8));
+            z.write(manifeste(code, nom));
             z.putNextEntry(new ZipEntry("classes.dex"));
             z.write(new byte[]{1, 2, 3});
         }
         return b.toByteArray();
+    }
+
+    // Lecture sur un vrai APK compilé du projet, s'il a été construit sur ce poste.
+    @Test
+    void versionLueDansUnVraiApk() throws Exception {
+        java.nio.file.Path vrai = java.nio.file.Path.of("../android-app/app/build/outputs/apk/debug/app-debug.apk");
+        org.junit.jupiter.api.Assumptions.assumeTrue(Files.exists(vrai));
+        ApkManifest.Version v = ApkService.verifierApk(vrai);
+        assertThat(v.code()).isPositive();
+        assertThat(v.name()).startsWith("2.");
     }
 
     @Test
@@ -67,25 +110,25 @@ class ApkImportTest {
         Agent admin = compte(AgentRole.ADMIN);
         Agent tech = compte(AgentRole.DGA_TECH);
         int base = versions.findFirstByOrderByVersionCodeDesc().map(ApkVersion::getVersionCode).orElse(0);
-        byte[] v1 = apk("v1");
+        byte[] v1 = apk(base + 1, "3.0");
         MockMultipartFile f1 = new MockMultipartFile("fichier", "app-release.apk", "application/vnd.android.package-archive", v1);
 
         // Un autre profil n'importe pas.
-        mvc.perform(multipart("/dashboard/parametres/apk").file(f1).param("version", "3.0").param("code", String.valueOf(base + 1))
+        mvc.perform(multipart("/dashboard/parametres/apk").file(f1)
                 .with(user(tech.getUsername()).roles("DGA_TECH")).with(csrf())).andExpect(status().isForbidden());
         // Un faux APK est refusé.
         mvc.perform(multipart("/dashboard/parametres/apk")
                 .file(new MockMultipartFile("fichier", "faux.apk", "application/octet-stream", "pas un zip".getBytes()))
-                .param("version", "3.0").param("code", String.valueOf(base + 1))
                 .with(user(admin.getUsername()).roles("ADMIN")).with(csrf()))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attribute("error", "Ce fichier n'est pas une application Android (APK) valide."));
 
-        // L'administrateur (en lecture seule ailleurs) importe : rangé dans le dossier, publié.
-        mvc.perform(multipart("/dashboard/parametres/apk").file(f1).param("version", "3.0").param("code", String.valueOf(base + 1))
+        // L'administrateur (en lecture seule ailleurs) importe : version lue dans l'APK, rangé, publié.
+        mvc.perform(multipart("/dashboard/parametres/apk").file(f1)
                 .with(user(admin.getUsername()).roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("success"));
         ApkVersion a = service.actif().orElseThrow();
         assertThat(a.getVersionName()).isEqualTo("3.0");
+        assertThat(a.getVersionCode()).isEqualTo(base + 1);
         assertThat(Files.readAllBytes(service.fichier(a).orElseThrow())).isEqualTo(v1);
         assertThat(service.dossier().toString()).endsWith("target/test-apk");
 
@@ -102,14 +145,12 @@ class ApkImportTest {
         assertThat(mvc.perform(get("/login")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("/telecharger/application").contains("version 3.0");
 
-        // Numéro de version plus petit : refusé.
-        mvc.perform(multipart("/dashboard/parametres/apk").file(new MockMultipartFile("fichier", "b.apk", null, apk("b")))
-                .param("version", "2.9").param("code", String.valueOf(base + 1))
+        // Même numéro de version (APK pas plus récent) : refusé.
+        mvc.perform(multipart("/dashboard/parametres/apk").file(new MockMultipartFile("fichier", "b.apk", null, apk(base + 1, "2.9")))
                 .with(user(admin.getUsername()).roles("ADMIN")).with(csrf()))
-                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("doit dépasser")));
+                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("plus récente")));
         // Nouvelle version, puis retour à l'ancienne, puis suppression de la nouvelle.
-        mvc.perform(multipart("/dashboard/parametres/apk").file(new MockMultipartFile("fichier", "c.apk", null, apk("v2")))
-                .param("version", "3.1").param("code", String.valueOf(base + 2))
+        mvc.perform(multipart("/dashboard/parametres/apk").file(new MockMultipartFile("fichier", "c.apk", null, apk(base + 2, "3.1")))
                 .with(user(admin.getUsername()).roles("ADMIN")).with(csrf())).andExpect(flash().attributeExists("success"));
         ApkVersion b = service.actif().orElseThrow();
         assertThat(b.getVersionName()).isEqualTo("3.1");
@@ -123,11 +164,10 @@ class ApkImportTest {
         assertThat(versions.findById(b.getId())).isEmpty();
         assertThat(Files.exists(service.dossier().resolve(b.getFichier()))).isFalse();
 
-        // Page Paramètres : formulaire pour l'administrateur, pas pour le DGA Tech.
+        // Page Paramètres : formulaire pour l'administrateur.
         assertThat(mvc.perform(get("/dashboard/parametres").with(user(admin.getUsername()).roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains("Importer et publier");
-        assertThat(mvc.perform(get("/dashboard/parametres").with(user(tech.getUsername()).roles("DGA_TECH")))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .doesNotContain("Importer et publier").contains("Version publiée");
+        // Les autres profils n'ont pas la page Paramètres.
+        mvc.perform(get("/dashboard/parametres").with(user(tech.getUsername()).roles("DGA_TECH"))).andExpect(status().isForbidden());
     }
 }

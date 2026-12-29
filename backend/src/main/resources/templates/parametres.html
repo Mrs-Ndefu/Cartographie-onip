@@ -51,15 +51,10 @@
       <form th:if="${peutImporterApk}" th:action="@{/dashboard/parametres/apk}" method="post" enctype="multipart/form-data" class="apk-import">
         <label class="apk-champ apk-fichier">Fichier APK
           <input type="file" name="fichier" accept=".apk,application/vnd.android.package-archive" class="form-control form-control-sm" required></label>
-        <label class="apk-champ">Version
-          <input type="text" name="version" class="form-control form-control-sm" placeholder="ex. 2.13" maxlength="20" required></label>
-        <label class="apk-champ">N° de version (versionCode)
-          <input type="number" name="code" class="form-control form-control-sm" min="1" step="1"
-                 th:placeholder="${apks != null and !apks.isEmpty()} ? 'plus de ' + ${apks[0].versionCode} : 'ex. 20'" required></label>
         <label class="apk-champ apk-notes">Nouveautés (facultatif)
           <input type="text" name="notes" class="form-control form-control-sm" maxlength="500"></label>
         <button type="submit" class="btn btn-sm btn-primary">Importer et publier</button>
-        <small class="d-block text-muted w-100">Le fichier est vérifié (application Android valide, 200 Mo au plus), rangé dans le dossier
+        <small class="d-block text-muted w-100">Le fichier est vérifié (application Android valide, 200 Mo au plus) et sa version est lue dans l'APK ; il est rangé dans le dossier
           des APK du serveur, puis publié : les utilisateurs le téléchargent depuis l'accueil et les tablettes voient la mise à jour.</small>
       </form>
       <div class="table-scroll" th:if="${apks != null and !apks.isEmpty()}">
