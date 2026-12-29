@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
 /**
  * Administrateurs et super admins (sauf le principal) en lecture seule sur le tableau de bord : ils
  * voient tout mais ne modifient rien, sauf les comptes (registre des agents : création et
- * correction), les zones et territoires (création, quartiers, sites), leur profil et leurs notifications. Les campagnes, les zones et les foyers sont
+ * correction), les zones et territoires (création, quartiers, sites), la partie ressources humaines (dossiers,
+ * import, contrats, affectations ; sans les montants, cf. AccountGuard#adminSansChiffres), leur
+ * profil et leurs notifications. Les campagnes, les zones et les foyers sont
  * gérés par le DGA Tech. Ce filtre passe après Spring Security (rôles déjà connus) et refuse toute
  * écriture, ainsi que l'ouverture des formulaires de saisie.
  */
@@ -23,7 +25,7 @@ import java.util.regex.Pattern;
 public class LectureSeuleFilter extends OncePerRequestFilter {
 
     private static final Pattern AUTORISES = Pattern.compile(
-            "^/dashboard/(agents|profile|notifications|parametres/apk|zones)(/.*)?$"
+            "^/dashboard/(agents|profile|notifications|parametres/apk|zones|personnel|contrats|affectations)(/.*)?$"
             // Équipe d'une campagne : l'administrateur l'affecte (ajout, retrait, zone, catégorie, objectif).
             + "|^/dashboard/campagnes/[^/]+/(membres(/.*)?|equipes/zone)$");
     private static final Pattern FORMULAIRES = Pattern.compile(

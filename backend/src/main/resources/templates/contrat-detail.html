@@ -81,7 +81,8 @@
       <section class="acc-card">
         <h2>Rémunération</h2>
         <th:block th:each="af : ${affectations}">
-          <p class="pers-remu" th:if="${af.remuneration() != null}" th:text="${af.remuneration()}">-</p>
+          <p class="pers-remu" th:if="${menuChiffres and af.remuneration() != null}" th:text="${af.remuneration()}">-</p>
+          <p class="pers-remu champ-reserve" th:if="${!menuChiffres}">Montant réservé à qui de droit</p>
           <p class="small text-muted mb-1" th:text="${af.campagne().nom} + ' · ' + (${af.categorie()} ?: 'catégorie à choisir')
                 + (${af.remuneration() == null and af.categorie() != null} ? ' : montants pas encore saisis dans la grille de la campagne' : '')">campagne</p>
         </th:block>

@@ -5773,3 +5773,7 @@ a.pd-stat-value:hover { color: #1d4ed8; }
 .stats-page .chart-card .households-table thead th { background: #f8fafc; color: #475569; border-bottom: 1px solid #e3e8ef; }
 .ep-hero { z-index: 5; }
 .ep-card-head .pers-filtres { display: flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; }
+
+/* Montant réservé (administrateur et super admin non principal) */
+.champ-reserve { color: #8a6d1f; font-style: italic; font-size: 0.78rem; }
+.champ-reserve-input { background: #fdf8e8 !important; color: #8a6d1f !important; font-style: italic; cursor: not-allowed; }

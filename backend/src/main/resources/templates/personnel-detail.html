@@ -82,7 +82,7 @@
       </dl>
       <div class="pd-hero-actions" th:if="${peutGerer}">
         <a class="det-btn" th:href="@{/dashboard/personnel/{id}/edit(id=${d.id})}"><svg aria-hidden="true"><use href="#si-pencil"/></svg>Modifier</a>
-        <a class="det-btn" th:if="${d.statut.name() != 'SORTI' and menuChiffres}" th:href="@{/dashboard/contrats/new(dossier=${d.id})}"><svg aria-hidden="true"><use href="#si-file"/></svg>Nouveau contrat</a>
+        <a class="det-btn" th:if="${d.statut.name() != 'SORTI'}" th:href="@{/dashboard/contrats/new(dossier=${d.id})}"><svg aria-hidden="true"><use href="#si-file"/></svg>Nouveau contrat</a>
       </div>
     </section>
 
@@ -100,7 +100,7 @@
           <span th:if="${cp == null}" class="pd-stat-value is-empty">Aucune</span>
         </th:block>
       </div>
-      <div class="pd-stat" th:if="${menuChiffres}">
+      <div class="pd-stat">
         <span class="pd-stat-label">Contrat</span>
         <th:block th:if="${contratEnCours != null}">
           <a class="pd-stat-value" th:href="@{/dashboard/contrats/{id}(id=${contratEnCours.id})}" th:text="${contratEnCours.numero}">CTR</a>
@@ -113,11 +113,12 @@
       </div>
       <div class="pd-stat">
         <span class="pd-stat-label">Rémunération</span>
-        <th:block th:if="${!affectationsEnCours.isEmpty() and affectationsEnCours[0].bareme() != null}" th:with="b=${affectationsEnCours[0].bareme()}">
+        <span th:if="${!menuChiffres}" class="pd-stat-value is-empty">Réservé à qui de droit</span>
+        <th:block th:if="${menuChiffres and !affectationsEnCours.isEmpty() and affectationsEnCours[0].bareme() != null}" th:with="b=${affectationsEnCours[0].bareme()}">
           <span class="pd-stat-value" th:text="${b.lisible}">montant</span>
           <span class="pd-stat-sub" th:text="${b.decomposition} ?: 'Grille de la campagne'">détail</span>
         </th:block>
-        <span th:unless="${!affectationsEnCours.isEmpty() and affectationsEnCours[0].bareme() != null}" class="pd-stat-value is-empty">Selon la campagne</span>
+        <span th:if="${menuChiffres and !(!affectationsEnCours.isEmpty() and affectationsEnCours[0].bareme() != null)}" class="pd-stat-value is-empty">Selon la campagne</span>
       </div>
       <div class="pd-stat">
         <span class="pd-stat-label">Compte de l'application</span>
@@ -152,9 +153,9 @@
 
       <!-- Parcours : contrats et campagnes. -->
       <section class="acc-card pd-card" id="contrats">
-        <h2 th:text="${menuChiffres} ? 'Contrats et campagnes' : 'Campagnes'">Contrats et campagnes</h2>
-        <p th:if="${(contrats.isEmpty() or !menuChiffres) and campagnes.isEmpty()}" class="acc-card-sub" th:text="${menuChiffres} ? 'Aucun contrat ni campagne pour le moment.' : 'Pas encore membre d’une campagne.'">Aucun.</p>
-        <ol class="pd-timeline" th:unless="${contrats.isEmpty() or !menuChiffres}">
+        <h2>Contrats et campagnes</h2>
+        <p th:if="${contrats.isEmpty() and campagnes.isEmpty()}" class="acc-card-sub">Aucun contrat ni campagne pour le moment.</p>
+        <ol class="pd-timeline" th:unless="${contrats.isEmpty()}">
           <li th:each="c : ${contrats}" th:with="st=${c.statut(today)}">
             <span class="pd-dot" th:classappend="${st.css()}"></span>
             <div class="pd-tl-head">
@@ -166,7 +167,7 @@
           </li>
         </ol>
         <div th:unless="${campagnes.isEmpty()}" class="pd-campagnes">
-          <span class="pd-mini-title" th:if="${menuChiffres}">Campagnes</span>
+          <span class="pd-mini-title">Campagnes</span>
           <a th:each="cp : ${campagnes}" class="pd-chip-link" th:href="@{/dashboard/campagnes/{id}(id=${cp.id})}">
             <span th:text="${cp.nom}">campagne</span><span class="camp-badge" th:classappend="${cp.statut.css()}" th:text="${cp.statut.label()}">statut</span></a>
         </div>
@@ -198,24 +199,29 @@
       </div>
     </details>
 
-    <details class="acc-card pd-fold" id="paie" th:if="${voitPaie}">
-      <summary><span>Paie</span><span class="pd-count" th:text="${historiquePaie == null ? 0 : historiquePaie.size()}">0</span></summary>
+    <details class="acc-card pd-fold" id="paie" th:if="${voitPaie or peutGerer}">
+      <summary><span>Paie</span><span class="pd-count" th:if="${voitPaie}" th:text="${historiquePaie == null ? 0 : historiquePaie.size()}">0</span></summary>
       <div class="pd-fold-body">
       <div class="pers-grid">
         <div>
           <p class="acc-card-sub mb-1">Profil de paie</p>
           <ul class="pers-list">
             <li th:if="${d.type.name() == 'AGENT_ONIP'}">Salaire de base :
-              <strong th:text="${profil != null and profil.salaireLisible != null} ? ${profil.salaireLisible} : 'non renseigné'">-</strong></li>
+              <strong th:if="${menuChiffres}" th:text="${profil != null and profil.salaireLisible != null} ? ${profil.salaireLisible} : 'non renseigné'">-</strong>
+              <em th:unless="${menuChiffres}" class="champ-reserve">Réservé à qui de droit</em></li>
             <li th:if="${d.type.name() != 'AGENT_ONIP'}">Rémunération : selon les contrats ci-dessus</li>
             <li>Paiement : <strong th:text="${profil != null and profil.paiementLisible != null} ? ${profil.paiementLisible} : 'non renseigné'">-</strong></li>
           </ul>
           <form th:if="${peutGerer}" th:action="@{/dashboard/personnel/{id}/paie(id=${d.id})}" method="post" class="pers-paie-form">
             <th:block th:if="${d.type.name() == 'AGENT_ONIP'}">
-              <label>Salaire de base mensuel
+              <label th:if="${menuChiffres}">Salaire de base mensuel
                 <input type="text" inputmode="decimal" name="salaireBase" class="form-control form-control-sm"
                        th:value="${profil != null and profil.salaireBase != null} ? ${profil.salaireBase.toPlainString()} : ''"></label>
-              <label>Devise
+              <label th:unless="${menuChiffres}">Salaire de base mensuel
+                <input type="text" class="form-control form-control-sm champ-reserve-input" disabled
+                       value="Ce champ est réservé à qui de droit" title="Ce champ est réservé à qui de droit" aria-describedby="salaire-reserve">
+                <small id="salaire-reserve" class="champ-reserve">Ce champ est réservé à qui de droit.</small></label>
+              <label th:if="${menuChiffres}">Devise
                 <select name="devise" class="form-select form-select-sm">
                   <option th:each="dv : ${devises}" th:value="${dv}" th:text="${dv}" th:selected="${profil != null and profil.deviseSalaire == dv}">CDF</option>
                 </select></label>
@@ -241,7 +247,7 @@
             <button class="btn btn-sm btn-outline-primary">Enregistrer le profil de paie</button>
           </form>
         </div>
-        <div>
+        <div th:if="${voitPaie}">
           <p class="acc-card-sub mb-1">Historique de paie</p>
           <p th:if="${historiquePaie == null or historiquePaie.isEmpty()}" class="acc-card-sub">Aucune paie calculée.</p>
           <table th:unless="${historiquePaie == null or historiquePaie.isEmpty()}" class="households-table camp-table">

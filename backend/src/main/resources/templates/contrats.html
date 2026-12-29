@@ -63,7 +63,8 @@
               <td th:text="${c.campagne != null} ? ${c.campagne.nom} : '—'">camp</td>
               <td th:text="${c.fonction}">fonction</td>
               <td th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(c.finEffective, 'dd/MM/yyyy')}">période</td>
-              <td th:text="${c.remuneration} ?: '—'">rémun</td>
+              <td th:if="${menuChiffres}" th:text="${c.remuneration} ?: '—'">rémun</td>
+              <td th:unless="${menuChiffres}" class="champ-reserve">Réservé</td>
               <td><span class="camp-badge" th:classappend="${st.css()}" th:text="${st.label()}">st</span></td>
             </tr>
           </tbody>

@@ -31,11 +31,12 @@ class PrincipalAccesRhTest {
     private static final String AUTRE = "autre.sa.rh@test.local";
     // Partie RH : l'autre super admin a les mêmes droits que l'administrateur.
     private static final String[] PAGES_RH = {
-            "/dashboard/personnel", "/dashboard/historique/superviseurs",
+            "/dashboard/personnel", "/dashboard/historique/superviseurs", "/dashboard/contrats", "/dashboard/affectations",
+            "/dashboard/personnel/new", "/dashboard/personnel/import", "/dashboard/contrats/new",
     };
-    // Paie, rapports, contrats et affectations : ni l'administrateur ni l'autre super admin ; le principal oui.
+    // Paie et rapports : ni l'administrateur ni l'autre super admin ; le principal oui.
     private static final String[] PAGES_CHIFFRES = {
-            "/dashboard/contrats", "/dashboard/affectations", "/dashboard/paie", "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
+            "/dashboard/paie", "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
     };
 
     @Autowired
@@ -71,7 +72,10 @@ class PrincipalAccesRhTest {
         // Lecture seule : pas d'écriture, comme l'administrateur.
         mvc.perform(post("/dashboard/paie").param("periode", "2026-12").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/dashboard/personnel").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
+        // Partie RH en écriture (dossiers, import, contrats, affectations), sans les montants.
+        mvc.perform(post("/dashboard/personnel").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))  // formulaire réaffiché avec ses erreurs : accepté, pas refusé
+                .andExpect(status().isOk());
+        mvc.perform(post("/dashboard/campagnes").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
         // Sauf les zones : l'administrateur et le super admin non principal en créent (formulaire visible).
         for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
@@ -80,11 +84,11 @@ class PrincipalAccesRhTest {
             assertThat(page("/dashboard/zones", compte[0], compte[1])).contains("action=\"/dashboard/zones\"").doesNotContain("lecture-seule-bandeau");
         }
 
-        // Menu : les dossiers du personnel oui ; contrats, affectations, paie et rapports non.
+        // Menu : dossiers, contrats et affectations oui ; paie et rapports non.
         for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
             String accueil = page("/dashboard/accueil", compte[0], compte[1]);
-            assertThat(accueil).contains("href=\"/dashboard/personnel\"").doesNotContain("href=\"/dashboard/contrats\"")
-                    .doesNotContain("href=\"/dashboard/affectations\"").doesNotContain("href=\"/dashboard/paie\"").doesNotContain("/dashboard/rapports/")
+            assertThat(accueil).contains("href=\"/dashboard/personnel\"").contains("href=\"/dashboard/contrats\"")
+                    .contains("href=\"/dashboard/affectations\"").doesNotContain("href=\"/dashboard/paie\"").doesNotContain("/dashboard/rapports/")
                     .doesNotContain("Masse salariale");
         }
         // Le principal, lui, voit tout.

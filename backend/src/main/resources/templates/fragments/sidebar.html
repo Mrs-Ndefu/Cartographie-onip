@@ -96,9 +96,9 @@
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-folder"/></svg>Dossiers du personnel</a>
     <a th:if="${registre}" th:href="@{/dashboard/agents}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/agents')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-users"/></svg>Registre des agents</a>
-    <a th:if="${dossiers and menuChiffres}" th:href="@{/dashboard/contrats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/contrats')} ? 'active'">
+    <a th:if="${dossiers}" th:href="@{/dashboard/contrats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/contrats')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-file"/></svg>Contrats</a>
-    <a th:if="${dossiers and menuChiffres}" th:href="@{/dashboard/affectations}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/affectations')} ? 'active'">
+    <a th:if="${dossiers}" th:href="@{/dashboard/affectations}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/affectations')} ? 'active'">
       <svg class="sirh-ico" aria-hidden="true"><use href="#si-swap"/></svg>Affectations</a>
 
     <div th:if="${menuRole.canViewPresences() or menuRole.canViewConges()}" class="sirh-group">Temps de travail</div>

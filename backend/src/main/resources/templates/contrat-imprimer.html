@@ -42,7 +42,7 @@
     <tr th:if="${c.grade != null}"><th>Grade</th><td th:text="${c.grade}">-</td></tr>
     <tr th:if="${!affectations.isEmpty()}"><th>Lieu d'affectation</th><td><th:block th:each="af, it : ${affectations}"><span th:text="${af.lieu()} ?: '—'">-</span><br th:unless="${it.last}"></th:block></td></tr>
     <tr><th>Période</th><td th:text="'Du ' + ${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' au ' + ${#temporals.format(c.dateFin, 'dd/MM/yyyy')}">-</td></tr>
-    <tr><th>Rémunération</th><td><th:block th:each="af, it : ${affectations}"><span th:text="${af.remuneration()} ?: '—'">-</span><br th:unless="${it.last}"></th:block><span th:if="${affectations.isEmpty()}">—</span></td></tr>
+    <tr><th>Rémunération</th><td><th:block th:each="af, it : ${affectations}"><span th:text="${menuChiffres} ? (${af.remuneration()} ?: '—') : 'Réservé à qui de droit'">-</span><br th:unless="${it.last}"></th:block><span th:if="${affectations.isEmpty()}">—</span></td></tr>
     <tr th:if="${c.resilieLe != null}"><th>Résiliation</th><td th:text="'Le ' + ${#temporals.format(c.resilieLe, 'dd/MM/yyyy')} + ' — ' + ${c.motifResiliation}">-</td></tr>
   </table>
   <p th:if="${c.conditions != null}" style="white-space: pre-line" th:text="${c.conditions}">conditions</p>

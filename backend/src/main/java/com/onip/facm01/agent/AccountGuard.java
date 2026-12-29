@@ -92,7 +92,7 @@ public class AccountGuard {
 
     /** Contrats et affectations : pas l'administrateur ni le super admin non principal. */
     public boolean voitContrats(Agent agent) {
-        return voitPersonnel(agent) && !adminSansChiffres(agent);
+        return voitPersonnel(agent);
     }
 
     /** Budget prévisionnel et coût des campagnes : pas l'administrateur ni le super admin non principal. */

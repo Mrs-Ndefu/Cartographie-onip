@@ -176,6 +176,13 @@ public class PersonnelController {
         try {
             java.math.BigDecimal salaire = salaireBase == null || salaireBase.isBlank() ? null
                     : new java.math.BigDecimal(salaireBase.replaceAll("[\\s\u00a0\u202f]", "").replace(',', '.'));
+            // Administrateur et super admin non principal : moyen de paiement seulement ; le salaire
+            // (champ réservé à qui de droit) reste celui déjà enregistré.
+            if (accountGuard.adminSansChiffres(agentRepository.findByUsername(auth.getName()).orElseThrow())) {
+                com.onip.facm01.paie.ProfilPaie actuel = paie.profil(id);
+                salaire = actuel == null ? null : actuel.getSalaireBase();
+                devise = actuel == null ? null : actuel.getDeviseSalaire();
+            }
             paie.enregistrerProfil(id, salaire, devise, mode, operateur, numero, auth.getName());
             service.noter(id, auth.getName(), "Profil de paie mis à jour");
             ra.addFlashAttribute("success", "Profil de paie enregistré.");

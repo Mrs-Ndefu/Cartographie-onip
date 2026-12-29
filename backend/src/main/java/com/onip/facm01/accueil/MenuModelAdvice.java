@@ -34,7 +34,8 @@ public class MenuModelAdvice {
     @ModelAttribute("lectureSeule")
     public boolean lectureSeule(Authentication authentication, HttpServletRequest request) {
         String p = request.getRequestURI();
-        if (p.startsWith("/dashboard/agents") || p.startsWith("/dashboard/zones") || p.startsWith("/dashboard/profile")
+        if (p.startsWith("/dashboard/agents") || p.startsWith("/dashboard/zones") || p.startsWith("/dashboard/personnel")
+                || p.startsWith("/dashboard/contrats") || p.startsWith("/dashboard/affectations") || p.startsWith("/dashboard/profile")
                 || p.startsWith("/dashboard/notifications")) {
             return false;
         }
