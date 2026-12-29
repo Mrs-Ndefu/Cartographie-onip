@@ -53,7 +53,7 @@
             <span class="acc-kpi-sub" th:text="'du ' + ${#temporals.format(e.debut(), 'dd/MM/yyyy')} + ' au ' + ${#temporals.format(e.fin(), 'dd/MM/yyyy')}">-</span>
           </div>
         </th:block>
-        <div class="acc-kpi" th:if="${e.pourcentBudget(c.budget) != null and menuRole != null and menuRole.canViewBudget()}" th:with="pct=${e.pourcentBudget(c.budget)}">
+        <div class="acc-kpi" th:if="${e.pourcentBudget(c.budget) != null and menuRole != null and menuRole.canViewBudget() and menuChiffres}" th:with="pct=${e.pourcentBudget(c.budget)}">
           <span class="acc-kpi-label">Budget prévisionnel (FC)</span>
           <span class="acc-kpi-value" th:text="${#numbers.formatDecimal(c.budget, 1, 'WHITESPACE', 0, 'POINT')}">0</span>
           <div class="acc-bar"><div class="acc-bar-fill" th:classappend="${pct > 100} ? 'low' : (${pct >= 80} ? 'mid' : 'ok')"

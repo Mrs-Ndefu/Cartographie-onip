@@ -44,7 +44,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
             <span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')} + ' → ' + (${c.dateFin != null} ? ${#temporals.format(c.dateFin, 'dd/MM/yyyy')} : 'fin non fixée')">dates</span>
           </span>
-          <span th:if="${c.budget != null and menuRole != null and menuRole.canViewBudget()}" class="camp-dates" th:text="'Budget ' + ${#numbers.formatDecimal(c.budget, 0, 'WHITESPACE', 0, 'POINT')} + ' FC'">budget</span>
+          <span th:if="${c.budget != null and menuRole != null and menuRole.canViewBudget() and menuChiffres}" class="camp-dates" th:text="'Budget ' + ${#numbers.formatDecimal(c.budget, 0, 'WHITESPACE', 0, 'POINT')} + ' FC'">budget</span>
         </div>
         <h2 th:text="${c.nom}">Nom</h2>
         <p th:if="${c.description != null}" class="camp-hero-desc" th:text="${c.description}">description</p>
@@ -121,13 +121,13 @@
           <small th:if="${c.menagesEstimes != null and c.menagesEstimes > 0}"
                  th:text="${#numbers.formatDecimal(r.foyers() * 100.0 / c.menagesEstimes, 1, 1, 'COMMA')} + ' % de l\'estimation ONIP'">-</small>
         </div>
-        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget()}">
+        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget() and menuChiffres}">
           <span class="prev-label">Budget prévisionnel</span>
           <strong th:text="${c.budget != null} ? ${#numbers.formatDecimal(c.budget, 1, 'WHITESPACE', 0, 'POINT')} + ' FC' : '—'">—</strong>
           <small th:text="'Présences payées à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'
                           + (${cout.pourcentBudget(c.budget) != null} ? ' (' + ${cout.pourcentBudget(c.budget)} + ' %)' : '')">coût</small>
         </div>
-        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget() and c.budget != null and c.menagesEstimes != null and c.menagesEstimes > 0}">
+        <div class="prev-item" th:if="${cout != null and menuRole != null and menuRole.canViewBudget() and menuChiffres and c.budget != null and c.menagesEstimes != null and c.menagesEstimes > 0}">
           <span class="prev-label">Coût prévu par ménage</span>
           <strong th:text="${#numbers.formatDecimal(c.budget.doubleValue() / c.menagesEstimes, 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">0</strong>
           <small th:if="${r.foyers() > 0}" th:text="'Réel à ce jour : ' + ${#numbers.formatDecimal(cout.cumulCdf().doubleValue() / r.foyers(), 1, 'WHITESPACE', 0, 'POINT')} + ' FC'">réel</small>
@@ -274,8 +274,8 @@
       </div>
       <p class="acc-card-sub">Montants fixés une fois par catégorie : chaque membre de l'équipe est payé selon la catégorie choisie à son affectation.
         Journalier : (transport + prime + extra) par jour de présence. Mensuel : (transport + prime + extra) par mois. Pour ajouter un extra à une catégorie, il suffit de saisir l'extra : le transport et la prime déjà fixés sont gardés (un champ vide garde sa valeur, 0 l'efface).
-        Changer un montant vaut pour tous les membres de la catégorie (les états de paie déjà validés ne changent pas). Suivi des paiements
-        dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</p>
+        Changer un montant vaut pour tous les membres de la catégorie (les états de paie déjà validés ne changent pas).<th:block th:if="${cout != null}"> Suivi des paiements
+        dans <a th:href="@{/dashboard/campagnes/{id}/remuneration(id=${c.id})}">Rémunération des agents</a>.</th:block></p>
       <p th:if="${grille.isEmpty()}" class="text-muted small">Aucune catégorie : ajoutez-en pour payer les membres de l'équipe.</p>
       <div class="table-responsive" th:unless="${grille.isEmpty()}">
         <table class="households-table grille-table">

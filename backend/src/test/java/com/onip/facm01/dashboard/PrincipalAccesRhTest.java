@@ -29,10 +29,13 @@ class PrincipalAccesRhTest {
 
     private static final String PRINCIPAL = "principal.rh@test.local";
     private static final String AUTRE = "autre.sa.rh@test.local";
-    private static final String[] PAGES = {
-            "/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/paie",
-            "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
-            "/dashboard/historique/superviseurs",
+    // Partie RH : l'autre super admin a les mêmes droits que l'administrateur.
+    private static final String[] PAGES_RH = {
+            "/dashboard/personnel", "/dashboard/contrats", "/dashboard/affectations", "/dashboard/historique/superviseurs",
+    };
+    // Paie et rapports : ni l'administrateur ni l'autre super admin ; le principal oui.
+    private static final String[] PAGES_CHIFFRES = {
+            "/dashboard/paie", "/dashboard/paie/retenues", "/dashboard/rapports/masse-salariale", "/dashboard/rapports/journal",
     };
 
     @Autowired
@@ -51,31 +54,37 @@ class PrincipalAccesRhTest {
     }
 
     @Test
-    void autreSuperAdminNaPasLaPartieRhNiLaPaie() throws Exception {
+    void autreSuperAdminCommeAdminSansPaieNiRapports() throws Exception {
         save(PRINCIPAL, AgentRole.SUPER_ADMIN);
         save(AUTRE, AgentRole.SUPER_ADMIN);
         save("admin.rh@test.local", AgentRole.ADMIN);
-        for (String url : PAGES) {
-            mvc.perform(get(url).with(user(AUTRE).roles("SUPER_ADMIN"))).andExpect(status().isForbidden());
+        for (String url : PAGES_RH) {
+            mvc.perform(get(url).with(user(AUTRE).roles("SUPER_ADMIN"))).andExpect(status().isOk());
             mvc.perform(get(url).with(user(PRINCIPAL).roles("SUPER_ADMIN"))).andExpect(status().isOk());
             mvc.perform(get(url).with(user("admin.rh@test.local").roles("ADMIN"))).andExpect(status().isOk());
         }
-        // Même en écriture : préparer une paie, créer un dossier.
+        for (String url : PAGES_CHIFFRES) {
+            mvc.perform(get(url).with(user(AUTRE).roles("SUPER_ADMIN"))).andExpect(status().isForbidden());
+            mvc.perform(get(url).with(user("admin.rh@test.local").roles("ADMIN"))).andExpect(status().isForbidden());
+            mvc.perform(get(url).with(user(PRINCIPAL).roles("SUPER_ADMIN"))).andExpect(status().isOk());
+        }
+        // Lecture seule : pas d'écriture, comme l'administrateur.
         mvc.perform(post("/dashboard/paie").param("periode", "2026-12").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/dashboard/personnel").with(user(AUTRE).roles("SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
 
-        // Menu et accueil : rien de tout cela pour l'autre super admin.
-        String accueil = page("/dashboard/accueil", AUTRE, "SUPER_ADMIN");
-        assertThat(accueil).doesNotContain("href=\"/dashboard/personnel\"").doesNotContain("href=\"/dashboard/paie\"")
-                .doesNotContain("href=\"/dashboard/contrats\"").doesNotContain("/dashboard/rapports/")
-                .doesNotContain("/dashboard/historique/superviseurs").doesNotContain("Effectif ONIP");
+        // Menu : la partie RH oui, la paie et les rapports non.
+        for (String[] compte : new String[][]{{AUTRE, "SUPER_ADMIN"}, {"admin.rh@test.local", "ADMIN"}}) {
+            String accueil = page("/dashboard/accueil", compte[0], compte[1]);
+            assertThat(accueil).contains("href=\"/dashboard/personnel\"").contains("href=\"/dashboard/contrats\"")
+                    .doesNotContain("href=\"/dashboard/paie\"").doesNotContain("/dashboard/rapports/")
+                    .doesNotContain("Masse salariale");
+        }
         // Le principal, lui, voit tout.
         String principal = page("/dashboard/accueil", PRINCIPAL, "SUPER_ADMIN");
         assertThat(principal).contains("href=\"/dashboard/personnel\"").contains("href=\"/dashboard/paie\"")
                 .contains("/dashboard/rapports/").contains("/dashboard/historique/superviseurs");
-        // Les pages ouvertes restent accessibles à l'autre super admin.
         page("/dashboard/agents", AUTRE, "SUPER_ADMIN");
         page("/dashboard/campagnes", AUTRE, "SUPER_ADMIN");
         page("/dashboard/stats", AUTRE, "SUPER_ADMIN");

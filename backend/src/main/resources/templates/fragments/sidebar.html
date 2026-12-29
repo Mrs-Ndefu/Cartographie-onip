@@ -7,10 +7,10 @@
                    foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR' or r == 'DGA_TECH'},
                    registre=${(foyers and r != 'SUPER_SUPERVISEUR' and r != 'DGA_TECH') or r == 'CHEF_EQUIPE'},
                    stats=${foyers or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
-                   perf=${(r == 'SUPER_ADMIN' and !menuRestreint) or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
-                   dossiers=${menuRole.canViewPersonnel() and !menuRestreint},
-                   paie=${menuRole.canViewPaie() and !menuRestreint},
-                   rapports=${menuRole.canViewRapports() and !menuRestreint},
+                   perf=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
+                   dossiers=${menuRole.canViewPersonnel()},
+                   paie=${menuRole.canViewPaie() and menuChiffres},
+                   rapports=${menuRole.canViewRapports() and menuChiffres},
                    p=${menuPath}">
   <!-- Lecture seule (administrateurs hors principal) : formulaires d'écriture et liens de saisie
        masqués sur toutes les pages, sauf comptes, profil et notifications (cf. MenuModelAdvice). -->

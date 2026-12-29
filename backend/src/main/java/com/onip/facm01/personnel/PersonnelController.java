@@ -152,8 +152,9 @@ public class PersonnelController {
         model.addAttribute("operateursMobile", com.onip.facm01.paie.ProfilPaie.OPERATEURS_MOBILE);
         model.addAttribute("devises", com.onip.facm01.paie.PaieService.DEVISES);
         Agent lecteur = agentRepository.findByUsername(auth.getName()).orElseThrow();
-        model.addAttribute("voitPaie", lecteur.getRole().canViewPaie());
-        if (lecteur.getRole().canViewPaie()) {
+        boolean voitPaie = accountGuard.voitPaie(lecteur);
+        model.addAttribute("voitPaie", voitPaie);
+        if (voitPaie) {
             model.addAttribute("historiquePaie", paie.historique(id));
         }
         if (Boolean.TRUE.equals(model.getAttribute("peutGerer")) && d.getAgent() == null) {

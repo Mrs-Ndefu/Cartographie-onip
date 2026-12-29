@@ -72,21 +72,27 @@ public class AccountGuard {
     }
 
     /**
-     * Super admin autre que le principal : n'a ni la partie RH (dossiers du personnel, contrats,
-     * affectations), ni la paie (états, retenues, grille de rémunération des campagnes), ni les
-     * rapports, ni l'historique des superviseurs. Seul le super admin principal voit tout.
-     * Sans PRINCIPAL_SUPER_ADMIN sur le serveur, tous les super admins sont dans ce cas.
+     * Administrateur et super admin autre que le principal : mêmes droits (partie RH en lecture,
+     * comptes, équipes de campagne, APK), mais ni la paie, ni les rapports, ni le budget des
+     * campagnes. Restent aussi au principal : comptes hors du fichier du personnel, gestion des
+     * super admins, montants de la grille, prime spéciale et montants dus des présences.
      */
-    public boolean isSuperAdminRestreint(Agent agent) {
-        return agent != null && agent.getRole() == AgentRole.SUPER_ADMIN && !isPrincipal(agent);
+    public boolean adminSansChiffres(Agent agent) {
+        return agent != null && agent.getRole().isAdminTier() && !isPrincipal(agent);
     }
 
     public boolean voitPersonnel(Agent agent) {
-        return agent != null && agent.getRole().canViewPersonnel() && !isSuperAdminRestreint(agent);
+        return agent != null && agent.getRole().canViewPersonnel();
     }
 
+    /** Paie (états, bulletins, retenues, rémunération des campagnes) : pas l'administrateur ni le super admin non principal. */
     public boolean voitPaie(Agent agent) {
-        return agent != null && agent.getRole().canViewPaie() && !isSuperAdminRestreint(agent);
+        return agent != null && agent.getRole().canViewPaie() && !adminSansChiffres(agent);
+    }
+
+    /** Budget prévisionnel et coût des campagnes : pas l'administrateur ni le super admin non principal. */
+    public boolean voitBudget(Agent agent) {
+        return agent != null && agent.getRole().canViewBudget() && !adminSansChiffres(agent);
     }
 
     /** Grille de rémunération (transport, prime, extra) : DGA Tech, DGA Finances et RH, super admin principal. */
@@ -105,7 +111,7 @@ public class AccountGuard {
     }
 
     public boolean voitRapports(Agent agent) {
-        return agent != null && agent.getRole().canViewRapports() && !isSuperAdminRestreint(agent);
+        return agent != null && agent.getRole().canViewRapports() && !adminSansChiffres(agent);
     }
 
     /**

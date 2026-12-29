@@ -128,9 +128,9 @@ public class CampagneController {
         if (accountGuard.voitPaie(viewer)) {
             model.addAttribute("cout", remunerations.etat(c, LocalDate.now(com.onip.facm01.dashboard.DashboardService.ZONE)));
         }
-        // Grille de rémunération : montants visibles par qui voit la paie, modifiables par le RH et
-        // les administrateurs tant que la campagne n'est pas clôturée.
-        if (accountGuard.voitPaie(viewer)) {
+        // Grille de rémunération : visible par les rôles qui consultent la paie (administrateurs compris),
+        // modifiable par le DGA Tech, le DGA Finances et RH et le principal tant que la campagne est ouverte.
+        if (viewer.getRole().canViewPaie()) {
             model.addAttribute("grille", grilles.lignes(c.getId()));
             model.addAttribute("peutGererGrille", accountGuard.peutSaisirMontants(viewer)
                     && c.getStatut() != CampagneStatut.CLOTUREE);

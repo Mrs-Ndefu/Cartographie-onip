@@ -37,9 +37,11 @@ public class RapportController {
     private final JournalDossierRepository journalDossiers;
     private final DossierRepository dossiers;
     private final AgentRepository agentRepository;
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
 
     public RapportController(PaieService paie, CampagneRepository campagnes, JournalDossierRepository journalDossiers,
-                             DossierRepository dossiers, AgentRepository agentRepository) {
+                             DossierRepository dossiers, AgentRepository agentRepository, com.onip.facm01.agent.AccountGuard accountGuard) {
+        this.accountGuard = accountGuard;
         this.paie = paie;
         this.campagnes = campagnes;
         this.journalDossiers = journalDossiers;
@@ -49,7 +51,7 @@ public class RapportController {
 
     private void viewer(Authentication auth, Model model) {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
-        if (!agent.getRole().canViewRapports()) {
+        if (!accountGuard.voitRapports(agent)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         model.addAttribute("currentAgent", AgentDto.from(agent));

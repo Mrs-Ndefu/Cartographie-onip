@@ -26,19 +26,6 @@ public class MenuModelAdvice {
     }
 
     /**
-     * Super admin autre que le principal (cf. AccountGuard#isSuperAdminRestreint) : le menu et les
-     * pages masquent la partie RH, la paie, les rapports et l'historique des superviseurs.
-     */
-    @ModelAttribute("menuRestreint")
-    public boolean menuRestreint(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return false;
-        }
-        return authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()))
-                && !accountGuard.isPrincipalUsername(authentication.getName());
-    }
-
-    /**
      * Administrateur ou super admin (hors principal) en lecture seule : les formulaires de saisie et
      * les liens de modification sont masqués (fragments/sidebar.html), sauf sur le registre des
      * agents (comptes), le profil et les notifications. Le serveur refuse de toute façon
@@ -51,6 +38,15 @@ public class MenuModelAdvice {
             return false;
         }
         return accountGuard.lectureSeule(authentication);
+    }
+
+    /** Menu et pages : paie, rapports et budget des campagnes (cf. AccountGuard#adminSansChiffres). */
+    @ModelAttribute("menuChiffres")
+    public boolean menuChiffres(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        return agentRepository.findByUsername(authentication.getName()).map(a -> !accountGuard.adminSansChiffres(a)).orElse(false);
     }
 
     @ModelAttribute("menuRole")

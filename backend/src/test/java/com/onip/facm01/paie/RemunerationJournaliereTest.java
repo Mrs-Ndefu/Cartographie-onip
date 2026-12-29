@@ -340,11 +340,16 @@ class RemunerationJournaliereTest {
         String detail = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(dga)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(detail).contains("Prévisions et estimations").doesNotContain("Estimation INS");
-        // Budget prévisionnel et coût par ménage : administrateurs seulement.
+        // Budget prévisionnel et coût par ménage : Direction générale et super admin principal ;
+        // ni les DGA, ni l'administrateur (ni le super admin non principal).
         assertThat(detail).doesNotContain("Budget prévisionnel").doesNotContain("Coût prévu par ménage");
         String vueAdmin = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(vueAdmin).contains("Budget prévisionnel").contains("Coût prévu par ménage");
+        assertThat(vueAdmin).doesNotContain("Budget prévisionnel").doesNotContain("Coût prévu par ménage")
+                .doesNotContain("Présences payées").doesNotContain("Rémunération des agents");
+        String vueDg = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(as(compte(AgentRole.DIRECTION_GENERALE))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(vueDg).contains("Budget prévisionnel").contains("Coût prévu par ménage");
 
         // Présences : montant dû à chacun (taux journalier × présences notées).
         var dus = remunerations.dusParCompte(List.of(agent.getId(), chef.getId(), sansCat.getId()), m.plusDays(3));

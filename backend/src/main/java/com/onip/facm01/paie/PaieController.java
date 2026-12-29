@@ -38,15 +38,18 @@ public class PaieController {
     private final PaieService service;
     private final AgentRepository agentRepository;
 
-    public PaieController(PaieService service, AgentRepository agentRepository) {
+    private final com.onip.facm01.agent.AccountGuard accountGuard;
+
+    public PaieController(PaieService service, AgentRepository agentRepository, com.onip.facm01.agent.AccountGuard accountGuard) {
         this.service = service;
         this.agentRepository = agentRepository;
+        this.accountGuard = accountGuard;
     }
 
     private Agent viewer(Authentication auth, Model model) {
         Agent agent = agentRepository.findByUsername(auth.getName()).orElseThrow();
         AgentRole role = agent.getRole();
-        if (!role.canViewPaie()) {
+        if (!accountGuard.voitPaie(agent)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         if (model != null) {
