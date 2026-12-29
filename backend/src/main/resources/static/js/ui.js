@@ -285,3 +285,58 @@ window.choixLibre = (function () {
     });
   });
 })();
+
+// « Tout cocher » au-dessus de chaque liste d'au moins 3 cases à cocher d'un même formulaire
+// (équipe et zones d'une campagne, zones d'un superviseur, quartiers d'un agent…). Ne coche que
+// les cases visibles et actives : respecte les filtres (disponibilité, recherche). Laisse de côté
+// les cases qui enregistrent à chaque clic (js-autosubmit) et les questionnaires (qa.*).
+(function () {
+  function visible(b) { return !b.disabled && b.offsetParent !== null; }
+  function ancetre(a, b) {
+    var n = a;
+    while (n && !n.contains(b)) n = n.parentElement;
+    return n;
+  }
+  document.querySelectorAll('form').forEach(function (form) {
+    var groupes = {};
+    form.querySelectorAll('input[type="checkbox"][name]').forEach(function (b) {
+      if (b.classList.contains('js-autosubmit') || b.name.indexOf('qa.') === 0) return;
+      (groupes[b.name] = groupes[b.name] || []).push(b);
+    });
+    Object.keys(groupes).forEach(function (nom) {
+      var cases = groupes[nom];
+      if (cases.length < 3) return;
+      var zone = ancetre(cases[0].closest('label') || cases[0], cases[cases.length - 1]);
+      if (!zone || zone === form) zone = (cases[0].closest('label') || cases[0]).parentElement;
+      var label = document.createElement('label');
+      label.className = 'tout-cocher';
+      var maitre = document.createElement('input');
+      maitre.type = 'checkbox';
+      var texte = document.createElement('span');
+      label.appendChild(maitre);
+      label.appendChild(texte);
+      function majEtat() {
+        var vues = cases.filter(visible);
+        var cochees = vues.filter(function (b) { return b.checked; }).length;
+        maitre.checked = vues.length > 0 && cochees === vues.length;
+        maitre.indeterminate = cochees > 0 && cochees < vues.length;
+        texte.textContent = maitre.checked ? 'Tout décocher' : 'Tout cocher (' + vues.length + ')';
+      }
+      maitre.addEventListener('change', function () {
+        var cocher = maitre.checked;
+        cases.filter(visible).forEach(function (b) {
+          if (b.checked !== cocher) {
+            b.checked = cocher;
+            b.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+        majEtat();
+      });
+      cases.forEach(function (b) { b.addEventListener('change', majEtat); });
+      form.addEventListener('filtrer', function () { setTimeout(majEtat, 0); });
+      form.addEventListener('input', function () { setTimeout(majEtat, 0); });
+      zone.parentElement.insertBefore(label, zone);
+      majEtat();
+    });
+  });
+})();

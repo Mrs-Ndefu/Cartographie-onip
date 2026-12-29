@@ -5420,3 +5420,8 @@ label > .choix-libre { display: flex; }
 .camp-etat.e-pris { color: #a33a2b; }
 .camp-check.is-pris { opacity: .75; cursor: not-allowed; }
 .camp-check.is-cache { display: none !important; }
+
+/* « Tout cocher » d'une liste de cases (cf. ui.js). */
+.tout-cocher { display: inline-flex; align-items: center; gap: .4rem; margin: .25rem 0 .4rem; font-size: .82rem;
+  font-weight: 600; color: var(--ink-muted, #5b6675); cursor: pointer; }
+.tout-cocher input { margin: 0; }
