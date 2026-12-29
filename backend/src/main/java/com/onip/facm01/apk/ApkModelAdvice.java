@@ -3,9 +3,8 @@ package com.onip.facm01.apk;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-/** Version publiée de l'APK pour le bouton « Télécharger » de la connexion et de l'accueil. */
-@ControllerAdvice(assignableTypes = {com.onip.facm01.dashboard.DashboardController.class,
-        com.onip.facm01.accueil.AccueilController.class})
+/** Version publiée de l'APK pour le bouton « Télécharger » de l'accueil (administrateurs et super admins). */
+@ControllerAdvice(assignableTypes = com.onip.facm01.accueil.AccueilController.class)
 public class ApkModelAdvice {
 
     private final ApkService apks;

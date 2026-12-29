@@ -42,7 +42,7 @@
         <h2>Bonjour <span th:text="${currentAgent.fullName}">Nom</span></h2>
         <p>Voici l'activité de l'opération d'adressage aujourd'hui : <strong th:text="${a.foyersJour()}">0</strong> foyer(s) enregistré(s),
           <strong th:text="${a.presents() + a.retards()}">0</strong> agent(s) présent(s), <strong th:text="${campagnesEnCours.size()}">0</strong> campagne(s) en cours.</p>
-        <a th:if="${apkPublie != null}" th:href="@{/telecharger/application}" class="btn btn-sm btn-light telecharger-app"
+        <a th:if="${apkPublie != null and menuRole != null and menuRole.isAdminTier()}" th:href="@{/telecharger/application}" class="btn btn-sm btn-light telecharger-app"
            th:text="'Télécharger l’application (' + ${apkPublie.versionName} + ')'">Télécharger l'application</a>
       </div>
       <div class="camp-ring camp-ring-lg acc-hero-ring" th:style="'--p:' + ${a.progression()}" th:classappend="${a.progression() >= 100} ? 'ok' : ''">
