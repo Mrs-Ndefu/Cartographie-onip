@@ -352,6 +352,12 @@ class PaieTest {
         // Validation : le DGA Tech et la Direction générale sont prévenus.
         assertThat(notifications.nonLues(tech.getId())).anyMatch(n -> n.getTitre().endsWith("validé") && n.getMessage().contains("Bon pour paiement"));
         assertThat(notifications.nonLues(dg.getId())).anyMatch(n -> n.getTitre().contains("validé par la DGA Finances") && url.equals(n.getLien()));
+        // Une fois validé, le DGA Tech et la Direction générale voient tout, en lecture seule.
+        for (Agent x : List.of(tech, dg)) {
+            String vue = mvc.perform(get(url).with(as(x))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+                    .replaceAll("(?s)<form action=\"/dashboard/notifications/lues\".*?</form>", "");
+            assertThat(vue).contains("160 000 CDF").contains("Prime corrigée").contains("Bon pour paiement").doesNotContain("method=\"post\"");
+        }
         mvc.perform(post(url + "/recalculer").with(csrf()).with(as(tech))).andExpect(status().is3xxRedirection());
         assertThat(paie.get(e.getId()).getStatut()).isEqualTo(StatutPaie.VALIDE);
         mvc.perform(post(url + "/payer").with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());

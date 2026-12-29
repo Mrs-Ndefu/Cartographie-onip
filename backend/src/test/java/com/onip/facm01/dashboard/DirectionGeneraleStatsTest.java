@@ -80,9 +80,10 @@ class DirectionGeneraleStatsTest {
                         .param("commune", commune).param("search", "kabila agent").with(user(LOGIN).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(parNom).contains("1 à 1 sur 1 au total");
-        // Cloche : les foyers renvoient à la liste des incomplets de la page Statistiques.
-        assertThat(html).contains("pending-notif-bell", "/dashboard/stats?statut=incomplet#foyers")
-                .doesNotContain("/dashboard/sites?incompletes=true");
+        // Cloche : plus de compteurs d'adressage ni de repérage pour la direction, seulement ses notifications.
+        String cloche = html.substring(html.indexOf("pending-notif-popover"), html.indexOf("</div>", html.indexOf("Aucune notification.")));
+        assertThat(cloche).contains("Aucune notification.")
+                .doesNotContain("foyer(s) incomplet(s)").doesNotContain("fiche(s) de repérage").doesNotContain("Consulter");
 
         String csv = mvc.perform(get("/dashboard/stats/foyers.csv").param("province", "KINSHASA").param("ville", "KINSHASA")
                         .param("commune", commune).with(user(LOGIN).roles("DIRECTION_GENERALE")))
