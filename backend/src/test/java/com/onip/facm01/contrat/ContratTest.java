@@ -184,17 +184,13 @@ class ContratTest {
         for (String p : List.of("/dashboard/contrats", fiche, fiche + "/imprimer", "/dashboard/affectations")) {
             mvc.perform(get(p).with(user(dgRh.getUsername()).roles("DIRECTION_GENERALE"))).andExpect(status().isForbidden());
         }
-        for (AgentRole role : List.of(AgentRole.DGA_FINANCES)) {
-            Agent a = compte(role);
-            for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations")) {
-                String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))
-                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-                assertThat(html).as(role + " " + p).doesNotContain("method=\"post\"");
-            }
-            mvc.perform(get("/dashboard/contrats/new").with(user(a.getUsername()).roles(role.name()))).andExpect(status().isForbidden());
-            mvc.perform(post(fiche + "/resilier").with(csrf()).with(user(a.getUsername()).roles(role.name()))
-                    .param("date", LocalDate.now().toString()).param("motif", "x")).andExpect(status().isForbidden());
+        // DGA Finances et RH (rôle fusionné) : gère les contrats comme les RH.
+        Agent dgaRh = compte(AgentRole.DGA_FINANCES);
+        for (String p : List.of("/dashboard/contrats", fiche, "/dashboard/affectations", "/dashboard/contrats/new")) {
+            mvc.perform(get(p).with(user(dgaRh.getUsername()).roles("DGA_FINANCES"))).andExpect(status().isOk());
         }
+        // DGA Tech : pas de partie ressources humaines.
+        mvc.perform(get("/dashboard/contrats").with(user("tech@test.local").roles("DGA_TECH"))).andExpect(status().isForbidden());
         for (AgentRole role : List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT)) {
             mvc.perform(get("/dashboard/contrats").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
             mvc.perform(get("/dashboard/affectations").with(user("x@test.local").roles(role.name()))).andExpect(status().isForbidden());
@@ -250,11 +246,24 @@ class ContratTest {
                         .with(user(rh.getUsername()).roles("GESTIONNAIRE_RH")).with(csrf()))
                 .andExpect(status().is3xxRedirection());
         assertThat(grille.trouver(c.getId(), "chef d'équipe")).isPresent();
+        // DGA Finances et RH et DGA Tech fixent aussi les montants ; la Direction générale les consulte.
         Agent dga = compte(AgentRole.DGA_FINANCES);
+        Agent tech = compte(AgentRole.DGA_TECH);
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "Logisticien")
+                        .param("mode", "JOURNALIER").param("transport", "3000").param("devise", "CDF")
+                        .with(user(dga.getUsername()).roles("DGA_FINANCES")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "Chauffeur")
+                        .param("mode", "FORFAIT").param("transport", "50000").param("prime", "30000").param("devise", "CDF")
+                        .with(user(tech.getUsername()).roles("DGA_TECH")).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(grille.trouver(c.getId(), "logisticien")).isPresent();
+        assertThat(grille.trouver(c.getId(), "chauffeur")).hasValueSatisfying(x -> assertThat(x.getMontant()).isEqualByComparingTo("80000"));
+        Agent dg = compte(AgentRole.DIRECTION_GENERALE);
         mvc.perform(post("/dashboard/campagnes/" + c.getId() + "/grille").param("fonction", "X")
-                        .param("mode", "JOURNALIER").param("montant", "1").with(user(dga.getUsername()).roles("DGA_FINANCES")).with(csrf()))
+                        .param("mode", "JOURNALIER").param("montant", "1").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")).with(csrf()))
                 .andExpect(status().isForbidden());
-        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(dga.getUsername()).roles("DGA_FINANCES")))
+        String page = mvc.perform(get("/dashboard/campagnes/" + c.getId()).with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(page).contains("Grille de rémunération").contains("15 000 CDF par jour de présence").doesNotContain("/grille\" method");
     }

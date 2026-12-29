@@ -10,10 +10,10 @@
      compte (mesNotifications, cf. NotificationModelAdvice), ex. un état de paie soumis à la DGA Finances
      et à la Direction générale : la cloche apparaît alors pour tout rôle du tableau de bord. -->
 <th:block th:fragment="bell"
-     th:with="terrain=${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN' or currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES')},
+     th:with="terrain=${currentAgent != null and (currentAgent.role.name() == 'ADMIN' or currentAgent.role.name() == 'SUPERVISEUR' or currentAgent.role.name() == 'SUPER_SUPERVISEUR' or currentAgent.role.name() == 'SUPER_ADMIN' or currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES' or currentAgent.role.name() == 'GESTIONNAIRE_RH' or currentAgent.role.name() == 'DGA_TECH')},
               nbNotifs=${nbNotifications ?: 0}">
-<div class="notif-wrap" th:if="${currentAgent != null and (terrain or nbNotifs > 0 or currentAgent.role.name() == 'DGA_FINANCES')}">
-  <th:block th:with="nbFoyers=${terrain ? (countIncomplet ?: 0) : 0}, nbSites=${terrain ? (countSitesIncomplets ?: 0) : 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES'},
+<div class="notif-wrap" th:if="${currentAgent != null and (terrain or nbNotifs > 0 or currentAgent.role.name() == 'DGA_FINANCES' or currentAgent.role.name() == 'GESTIONNAIRE_RH' or currentAgent.role.name() == 'DGA_TECH')}">
+  <th:block th:with="nbFoyers=${terrain ? (countIncomplet ?: 0) : 0}, nbSites=${terrain ? (countSitesIncomplets ?: 0) : 0}, dg=${currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES' or currentAgent.role.name() == 'GESTIONNAIRE_RH' or currentAgent.role.name() == 'DGA_TECH'},
               equipe=${currentAgent.role.name() == 'SUPERVISEUR' ? ' de votre équipe' : ''}">
   <button type="button" id="pending-notif-bell" class="notif-bell"
           title="Notifications et éléments en attente" th:attr="data-pending-count=${nbFoyers + nbSites + nbNotifs}"

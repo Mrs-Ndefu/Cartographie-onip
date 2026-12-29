@@ -278,8 +278,10 @@ class PaieTest {
         Agent dg = compte(AgentRole.DIRECTION_GENERALE);
         Agent sup = compte(AgentRole.SUPERVISEUR);
 
-        // Les RH préparent ; la DGA Finances ne peut pas créer d'état.
-        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(dga)))
+        // DGA Finances et RH (l'ancien rôle RH compris) préparent ; pas la Direction générale ni le DGA Tech.
+        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(dg)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(compte(AgentRole.DGA_TECH))))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/dashboard/paie").param("mois", YearMonth.from(m).toString()).with(csrf()).with(as(rh)))
                 .andExpect(status().is3xxRedirection());
@@ -315,8 +317,7 @@ class PaieTest {
         mvc.perform(post("/dashboard/notifications/lues").with(csrf()).with(as(dg))).andExpect(status().is3xxRedirection());
         assertThat(notifications.nombreNonLues(dg.getId())).isZero();
 
-        // Les RH ne valident pas leur propre état ; la DG non plus.
-        mvc.perform(post(url + "/valider").with(csrf()).with(as(rh))).andExpect(status().isForbidden());
+        // La Direction générale ne valide pas.
         mvc.perform(post(url + "/valider").with(csrf()).with(as(dg))).andExpect(status().isForbidden());
         assertThatThrownBy(() -> paie.ajuster(e.getId(), l.getId(), BigDecimal.ONE, null, "x", "rh")).hasMessageContaining("ne peut plus");
 
@@ -348,8 +349,8 @@ class PaieTest {
         assertThat(mvc.perform(get(url + "/bulletins").param("dossier", d.getId().toString()).with(as(dg))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)).contains(d.getNomComplet()).contains("160 000 CDF");
 
-        // Retenues : la DGA Finances les fixe, pas les RH ; un superviseur ne voit pas la paie.
-        mvc.perform(post("/dashboard/paie/retenues").param("libelle", "X").param("taux", "1").with(csrf()).with(as(rh)))
+        // Retenues : la DGA Finances et RH les fixe, pas la Direction générale ; un superviseur ne voit pas la paie.
+        mvc.perform(post("/dashboard/paie/retenues").param("libelle", "X").param("taux", "1").with(csrf()).with(as(dg)))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/dashboard/paie/retenues").param("libelle", "Essai " + u()).param("taux", "0").param("cible", "RECRUE_CAMPAGNE")
                 .with(csrf()).with(as(dga))).andExpect(status().is3xxRedirection());

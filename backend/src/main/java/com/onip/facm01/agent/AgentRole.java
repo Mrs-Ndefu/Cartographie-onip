@@ -24,14 +24,20 @@ public enum AgentRole {
     // canBeManagedBy).
     CHEF_EQUIPE,
     DIRECTION_GENERALE,
-    // Ressources humaines (SIRH) : tient les dossiers du personnel (création, import Excel, pièces
-    // jointes, liaison aux comptes). Pas d'accès aux foyers ni à la gestion des comptes ; consulte
-    // les campagnes et les présences. Compte web uniquement, créé par l'ADMIN ou le SUPER_ADMIN.
+    // Ancien rôle « Gestionnaire RH », fusionné dans DGA_FINANCES (« DGA Finances et RH ») : il
+    // garde les mêmes droits que DGA_FINANCES tant que ses comptes ne sont pas passés à ce rôle
+    // (deploy/migrations/2026-12-29b-roles-dga.sql) ; il n'est plus proposé à la création.
     GESTIONNAIRE_RH,
-    // Direction financière : valide (ou rejette) les états de paie préparés par les RH, les marque
-    // payés et fixe les retenues ; consulte le personnel, les contrats et les rapports. N'en
-    // prépare jamais (séparation des tâches). Compte web, créé par l'ADMIN ou le SUPER_ADMIN.
+    // DGA Finances et RH : tient les dossiers du personnel, les contrats, les congés et la paie
+    // (préparation, retenues) ; valide ou rejette, avec un commentaire, la paie d'une campagne
+    // soumise par le DGA Tech, puis la transmet à la Direction générale. Compte web, créé par
+    // l'ADMIN ou le SUPER_ADMIN.
     DGA_FINANCES,
+    // DGA Technique : accès à toutes les campagnes ; fixe les montants de la grille (transport,
+    // prime, extra, prime spéciale), coche la prime spéciale sur les présences, et valide les
+    // opérations d'une campagne (paiement de la période) avant de les soumettre à la DGA Finances
+    // et RH. Compte web, créé par l'ADMIN ou le SUPER_ADMIN.
+    DGA_TECH,
     AGENT;
 
     // Libellé affiché dans le tableau de bord.
@@ -43,8 +49,9 @@ public enum AgentRole {
             case SUPERVISEUR -> "Superviseur";
             case CHEF_EQUIPE -> "Chef d'équipe";
             case DIRECTION_GENERALE -> "Direction générale";
-            case GESTIONNAIRE_RH -> "Gestionnaire RH";
-            case DGA_FINANCES -> "DGA Finances";
+            case GESTIONNAIRE_RH -> "DGA Finances et RH (ancien RH)";
+            case DGA_FINANCES -> "DGA Finances et RH";
+            case DGA_TECH -> "DGA Tech";
             case AGENT -> "Agent";
         };
     }
@@ -147,7 +154,12 @@ public enum AgentRole {
     // Page cachée des performances (superviseurs, chefs d'équipe, agents) : ADMIN, SUPER_ADMIN et
     // DIRECTION_GENERALE, par la ligne « Voir les performances » de leur profil.
     public boolean canViewPerformances() {
-        return isAdminTier() || this == DIRECTION_GENERALE || this == DGA_FINANCES || this == SUPER_SUPERVISEUR;
+        return isAdminTier() || this == DIRECTION_GENERALE || isDgaFinances() || this == DGA_TECH || this == SUPER_SUPERVISEUR;
+    }
+
+    /** DGA Finances et RH (l'ancien rôle Gestionnaire RH compris, en attendant sa migration). */
+    public boolean isDgaFinances() {
+        return this == DGA_FINANCES || this == GESTIONNAIRE_RH;
     }
 
     // Registre des agents (RH) : pas le super-superviseur, qui n'a aucune donnée RH.
@@ -164,7 +176,7 @@ public enum AgentRole {
         // Le super-superviseur suit les opérations seulement (foyers, campagnes, présences,
         // statistiques), en lecture seule : pas de données RH ni de paie. La Direction générale
         // ne voit pas la partie ressources humaines (dossiers, contrats, affectations).
-        return canManagePersonnel() || this == DGA_FINANCES;
+        return canManagePersonnel();
     }
 
     // Temps de travail (présences) et budget des campagnes : pas le super-superviseur, qui suit les
@@ -185,20 +197,26 @@ public enum AgentRole {
     // Paie : consultation (sans le super-superviseur : montants individuels), préparation par les RH
     // et les administrateurs, validation par la DGA Finances seule (cf. PaieService, SecurityConfig).
     public boolean canViewPaie() {
-        return canPreparePaie() || this == DGA_FINANCES || this == DIRECTION_GENERALE;
+        return canPreparePaie() || this == DIRECTION_GENERALE || this == DGA_TECH;
     }
 
     public boolean canPreparePaie() {
-        return isAdminTier() || this == GESTIONNAIRE_RH;
+        return isAdminTier() || isDgaFinances();
     }
 
     public boolean canValidatePaie() {
-        return this == DGA_FINANCES;
+        return isDgaFinances();
+    }
+
+    // Montants de la grille de rémunération d'une campagne (transport, prime, extra, prime spéciale) :
+    // DGA Tech, DGA Finances et RH, administrateurs (le super admin restreint exclu, cf. AccountGuard).
+    public boolean canSetMontants() {
+        return isAdminTier() || isDgaFinances() || this == DGA_TECH;
     }
 
     // Taux des retenues appliquées par la paie.
     public boolean canManageRetenues() {
-        return isAdminTier() || this == DGA_FINANCES;
+        return isAdminTier() || isDgaFinances();
     }
 
     // Rapports (masse salariale) et journal d'audit.
@@ -215,11 +233,11 @@ public enum AgentRole {
         if (isAdminTier()) {
             return java.util.EnumSet.allOf(AgentRole.class);
         }
-        return this == GESTIONNAIRE_RH ? ROLES_TERRAIN : java.util.EnumSet.noneOf(AgentRole.class);
+        return isDgaFinances() ? ROLES_TERRAIN : java.util.EnumSet.noneOf(AgentRole.class);
     }
 
     public boolean canManagePersonnel() {
-        return isAdminTier() || this == GESTIONNAIRE_RH;
+        return isAdminTier() || isDgaFinances();
     }
 
     public String homePath() {
@@ -231,11 +249,11 @@ public enum AgentRole {
     // CHEF_EQUIPE (plus directement des AGENT) ; un CHEF_EQUIPE crée des AGENT.
     public List<AgentRole> assignableRoles() {
         return switch (this) {
-            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT);
-            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT);
+            case SUPER_ADMIN -> List.of(SUPER_ADMIN, ADMIN, SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, DGA_FINANCES, DGA_TECH, AGENT);
+            case ADMIN -> List.of(SUPER_SUPERVISEUR, SUPERVISEUR, CHEF_EQUIPE, DIRECTION_GENERALE, DGA_FINANCES, DGA_TECH, AGENT);
             case SUPERVISEUR -> List.of(CHEF_EQUIPE);
             case CHEF_EQUIPE -> List.of(AGENT);
-            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, AGENT -> List.of();
+            case SUPER_SUPERVISEUR, DIRECTION_GENERALE, GESTIONNAIRE_RH, DGA_FINANCES, DGA_TECH, AGENT -> List.of();
         };
     }
 

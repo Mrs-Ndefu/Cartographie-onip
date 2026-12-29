@@ -283,7 +283,7 @@ public class AgentAdminController {
 
     // Le Gestionnaire RH n'a pas accès au registre des agents : il importe depuis la page d'import du personnel.
     private static String retourListe(AgentRole role) {
-        return role == AgentRole.GESTIONNAIRE_RH ? "redirect:/dashboard/personnel/import" : "redirect:/dashboard/agents";
+        return role.isDgaFinances() ? "redirect:/dashboard/personnel/import" : "redirect:/dashboard/agents";
     }
 
     // Crée en une seule fois un compte (rôle AGENT par défaut, ou celui suggéré par le fichier
@@ -300,7 +300,7 @@ public class AgentAdminController {
                 result.created() + " compte(s) créé(s)"
                         + (result.skipped() > 0 ? ", " + result.skipped() + " déjà existant(s) ignoré(s)" : "")
                         + (result.reserves() > 0 ? ", " + result.reserves() + " laissé(s) à l'administrateur (rôle réservé)" : "")
-                        + (role == AgentRole.GESTIONNAIRE_RH
+                        + (role.isDgaFinances()
                         ? ". L'administrateur communique les mots de passe (« Gérer » dans le registre des agents)."
                         : ". Mots de passe consultables dans \"Gérer\" pour chaque compte."));
         return retourListe(role);

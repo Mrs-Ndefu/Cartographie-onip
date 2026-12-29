@@ -22,7 +22,7 @@
     <h1>Foyer <span th:text="${household.codeMenage ?: '(sans code)'}"></span></h1>
     <nav class="topbar-nav">
       <a th:if="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard}" class="link-btn">← Foyers</a>
-      <a th:unless="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn" th:text="${currentAgent != null and (currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES')} ? '← Suivi des opérations' : '← Statistiques'">← Statistiques</a>
+      <a th:unless="${currentAgent == null or currentAgent.role.canViewHouseholds()}" th:href="@{/dashboard/stats} + '#foyers'" class="link-btn" th:text="${currentAgent != null and (currentAgent.role.name() == 'DIRECTION_GENERALE' or currentAgent.role.name() == 'DGA_FINANCES' or currentAgent.role.name() == 'GESTIONNAIRE_RH' or currentAgent.role.name() == 'DGA_TECH')} ? '← Suivi des opérations' : '← Statistiques'">← Statistiques</a>
       <a th:if="${canEdit}"
          th:href="@{/dashboard/households/{id}/edit(id=${household.id})}" class="link-btn">Modifier le foyer</a>
       <form th:if="${household.status.value != 'complet' and currentAgent != null and currentAgent.role.canReviewHousehold(household.status)}"

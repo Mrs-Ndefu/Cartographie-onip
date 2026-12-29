@@ -174,18 +174,12 @@ class PersonnelTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(accueilDgPage).doesNotContain(">Ressources humaines<", "Effectif ONIP / recrutés", "Contrats qui se terminent");
 
-        // DGA Finances : lecture seule.
-        for (AgentRole role : List.of(AgentRole.DGA_FINANCES)) {
-            Agent a = agent(role);
-            for (String p : List.of("/dashboard/personnel", fiche)) {
-                String html = mvc.perform(get(p).with(user(a.getUsername()).roles(role.name())))
-                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-                assertThat(html).as(role + " " + p).doesNotContain("method=\"post\"");
-            }
-            mvc.perform(get("/dashboard/personnel/new").with(user(a.getUsername()).roles(role.name()))).andExpect(status().isForbidden());
-            mvc.perform(post(fiche + "/compte/delier").with(csrf()).with(user(a.getUsername()).roles(role.name())))
-                    .andExpect(status().isForbidden());
+        // DGA Finances et RH (rôle fusionné) : gère les dossiers comme les RH ; le DGA Tech n'y a pas accès.
+        Agent dgaRh = agent(AgentRole.DGA_FINANCES);
+        for (String p : List.of("/dashboard/personnel", fiche, "/dashboard/personnel/new")) {
+            mvc.perform(get(p).with(user(dgaRh.getUsername()).roles("DGA_FINANCES"))).andExpect(status().isOk());
         }
+        mvc.perform(get("/dashboard/personnel").with(user("tech@test.local").roles("DGA_TECH"))).andExpect(status().isForbidden());
 
         // Superviseur, chef d'équipe et agent : pas d'accès aux dossiers (données personnelles).
         for (AgentRole role : List.of(AgentRole.SUPERVISEUR, AgentRole.CHEF_EQUIPE, AgentRole.AGENT)) {

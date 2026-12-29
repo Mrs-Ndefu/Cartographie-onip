@@ -199,7 +199,8 @@ public class DashboardController {
         // Direction générale et DGA Finances : liste des foyers juste après la qualité des fiches,
         // graphique « Foyers par province » en bas de la page (cf. stats.html).
         model.addAttribute("vueDirection", authentication.getAuthorities().stream().map(Object::toString)
-                .anyMatch(r -> r.equals("ROLE_DIRECTION_GENERALE") || r.equals("ROLE_DGA_FINANCES")));
+                .anyMatch(r -> r.equals("ROLE_DIRECTION_GENERALE") || r.equals("ROLE_DGA_FINANCES")
+                        || r.equals("ROLE_GESTIONNAIRE_RH") || r.equals("ROLE_DGA_TECH")));
         // Super admins, administrateur, super-superviseur et superviseur : ils ont déjà la page Foyers
         // (cadres Total foyers / Population, liste des foyers, carte) ; la page Statistiques ne reprend
         // pas ces blocs et les cadres complets / incomplets mènent à la page Foyers.

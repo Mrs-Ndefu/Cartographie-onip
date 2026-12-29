@@ -6,8 +6,8 @@
           th:with="r=${menuRole.name()},
                    foyers=${r == 'SUPER_ADMIN' or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'SUPERVISEUR'},
                    registre=${(foyers and r != 'SUPER_SUPERVISEUR') or r == 'CHEF_EQUIPE'},
-                   stats=${foyers or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES'},
-                   perf=${(r == 'SUPER_ADMIN' and !menuRestreint) or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES'},
+                   stats=${foyers or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
+                   perf=${(r == 'SUPER_ADMIN' and !menuRestreint) or r == 'ADMIN' or r == 'SUPER_SUPERVISEUR' or r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'},
                    dossiers=${menuRole.canViewPersonnel() and !menuRestreint},
                    paie=${menuRole.canViewPaie() and !menuRestreint},
                    rapports=${menuRole.canViewRapports() and !menuRestreint},
@@ -100,7 +100,7 @@
     <th:block th:if="${stats or perf or rapports}">
       <div class="sirh-group">Rapports</div>
       <a th:if="${stats}" th:href="@{/dashboard/stats}" class="sirh-link" th:classappend="${#strings.startsWith(p, '/dashboard/stats')} ? 'active'">
-        <svg class="sirh-ico" aria-hidden="true"><use href="#si-chart"/></svg><th:block th:text="${r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES'} ? 'Suivi des opérations' : 'Statistiques'">Statistiques</th:block></a>
+        <svg class="sirh-ico" aria-hidden="true"><use href="#si-chart"/></svg><th:block th:text="${r == 'DIRECTION_GENERALE' or r == 'DGA_FINANCES' or r == 'GESTIONNAIRE_RH' or r == 'DGA_TECH'} ? 'Suivi des opérations' : 'Statistiques'">Statistiques</th:block></a>
       <a th:if="${perf}" th:href="@{/dashboard/historique/superviseurs}" class="sirh-link" th:classappend="${p == '/dashboard/historique/superviseurs'} ? 'active'">
         <svg class="sirh-ico" aria-hidden="true"><use href="#si-trend"/></svg>Performances des équipes</a>
       <a th:if="${rapports}" th:href="@{/dashboard/rapports/masse-salariale}" class="sirh-link" th:classappend="${p == '/dashboard/rapports/masse-salariale'} ? 'active'">

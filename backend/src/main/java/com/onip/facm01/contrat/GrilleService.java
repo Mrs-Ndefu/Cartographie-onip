@@ -47,7 +47,7 @@ public class GrilleService {
 
     /** Remplir la grille : RH et administrateurs (ceux qui préparent la paie). */
     public static boolean peutGerer(AgentRole role) {
-        return role.canPreparePaie();
+        return role.canSetMontants();
     }
 
     public static String cle(String fonction) {
