@@ -291,6 +291,10 @@ class RemunerationJournaliereTest {
         assertThat(campagnes.membres(c.getId())).filteredOn(x -> x.getAgent().getId().equals(agent.getId()))
                 .singleElement().satisfies(x -> assertThat(x.getCategorie()).isEqualTo("Agent recenseur"));
         campagnes.ajouter(c.getId(), List.of(sansCat.getId()), false, null, "t");
+        // Ajouté sans choix : il prend la catégorie de son rôle ; on la lui retire (« Aucune »).
+        assertThat(campagnes.membres(c.getId())).filteredOn(x -> x.getAgent().getId().equals(sansCat.getId()))
+                .singleElement().satisfies(x -> assertThat(x.getCategorie()).isEqualTo("Agent recenseur"));
+        campagnes.fixerCategorie(c.getId(), sansCat.getId(), null);
         assertThat(grilles.lignes(c.getId())).filteredOn(l -> l.bareme().getFonction().equals("Agent recenseur"))
                 .singleElement().satisfies(l -> assertThat(l.membres()).isEqualTo(1));
 

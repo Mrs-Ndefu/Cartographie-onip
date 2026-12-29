@@ -40,6 +40,8 @@ class CampagneTest {
     @Autowired
     CampagneMembreRepository membres;
     @Autowired
+    com.onip.facm01.contrat.GrilleService grilles;
+    @Autowired
     com.onip.facm01.agent.AgentService agentService;
     @Autowired
     com.onip.facm01.zone.ZoneRepository zones;
@@ -266,6 +268,28 @@ class CampagneTest {
 
         // L'agent de terrain n'a pas accès au tableau de bord.
         mvc.perform(get("/dashboard/campagnes").with(user("agent@test.local").roles("AGENT"))).andExpect(status().isForbidden());
+    }
+
+    // Sans catégorie choisie à l'ajout, chacun prend celle de son rôle ; ajoutée plus tard à la grille, elle se remplit.
+    @Test
+    void categorieSelonLeRole() {
+        Agent sup = agent(AgentRole.SUPERVISEUR, null);
+        Agent chef = agent(AgentRole.CHEF_EQUIPE, sup);
+        Agent terrain = agent(AgentRole.AGENT, chef);
+        Campagne c = campagne("Catégories");
+        grilles.enregistrer(c.getId(), null, "Agent recenseur", com.onip.facm01.contrat.ModeRemuneration.JOURNALIER,
+                new BigDecimal("5000"), "CDF", "t");
+        grilles.enregistrer(c.getId(), null, "Chef d'équipe", com.onip.facm01.contrat.ModeRemuneration.JOURNALIER,
+                new BigDecimal("8000"), "CDF", "t");
+        service.ajouter(c.getId(), List.of(sup.getId()), true, null, null, "t");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), terrain.getId()).orElseThrow().getCategorie()).isEqualTo("Agent recenseur");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), chef.getId()).orElseThrow().getCategorie()).isEqualTo("Chef d'équipe");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId()).orElseThrow().getCategorie()).isNull();
+        grilles.enregistrer(c.getId(), null, "Superviseur", com.onip.facm01.contrat.ModeRemuneration.FORFAIT,
+                new BigDecimal("300000"), "CDF", "t");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId()).orElseThrow().getCategorie()).isEqualTo("Superviseur");
+        assertThat(com.onip.facm01.contrat.GrilleService.categoriePourRole(List.of("Chef d’Équipe"), AgentRole.CHEF_EQUIPE)).isEqualTo("Chef d’Équipe");
+        assertThat(com.onip.facm01.contrat.GrilleService.categoriePourRole(List.of("CHEF-EQUIPE"), AgentRole.CHEF_EQUIPE)).isEqualTo("CHEF-EQUIPE");
     }
 
     // Arrivée différée : la zone change toute seule le jour de l'arrivée, pas avant.

@@ -643,6 +643,7 @@ public class CampagneService {
     public Ajout ajouter(UUID id, Collection<UUID> agentIds, boolean equipes, String categorie, UUID zoneId, String par) {
         Campagne c = get(id);
         String cat = categorieDeLaGrille(id, categorie);
+        List<String> categoriesGrille = categories(id);
         if (!c.isOuverte()) {
             throw new IllegalArgumentException("Une campagne clôturée ne peut plus changer d'équipe.");
         }
@@ -740,7 +741,8 @@ public class CampagneService {
                 agentRepository.save(a);
             }
             CampagneMembre m = new CampagneMembre(c, a, par);
-            m.setCategorie(cat);
+            // Sans catégorie choisie : celle de la grille qui correspond à son rôle.
+            m.setCategorie(cat != null ? cat : com.onip.facm01.contrat.GrilleService.categoriePourRole(categoriesGrille, a.getRole()));
             m.setDateArrivee(arrivee);
             if (change && arrivee != null) {
                 m.setZoneArrivee(z);

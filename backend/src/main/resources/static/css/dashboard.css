@@ -5013,6 +5013,8 @@ a.stat-card.stat-link:hover .stat-label::after { opacity: 1; transform: translat
 .grille-derog { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .grille-derog-note { font-size: 0.76rem; padding: 0.5rem 0.75rem; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 .grille-card .table-responsive { overflow: visible; }
+/* Les lignes animées (opacity) forment chacune un contexte d'empilement : la ligne ouverte doit passer devant. */
+.grille-table tbody tr:has(.grille-edit[open]) { position: relative; z-index: 40; animation: none; }
 .camp-form .grille-derog label.pers-check { flex-direction: row; align-items: center; gap: 0.45rem; font-size: 0.76rem; }
 
 

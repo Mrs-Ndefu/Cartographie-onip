@@ -54,6 +54,51 @@ public class GrilleService {
         return fonction == null ? "" : fonction.trim().replaceAll("\\s+", " ").toLowerCase(Locale.FRENCH);
     }
 
+    /** Sans accents, tirets ni apostrophes : « Chef d'équipe » = « chef equipe ». */
+    private static String souple(String s) {
+        String n = java.text.Normalizer.normalize(cle(s), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return n.replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    /**
+     * Catégorie de la grille qui correspond au rôle d'une personne (Agent recenseur ou Agent,
+     * Chef d'équipe, Superviseur, Super-superviseur) ; null s'il n'y en a pas.
+     */
+    public static String categoriePourRole(java.util.Collection<String> categories, com.onip.facm01.agent.AgentRole role) {
+        if (role == null || categories == null) {
+            return null;
+        }
+        List<String> noms = switch (role) {
+            case AGENT -> List.of("agent recenseur", "agent", "agents", "recenseur");
+            case CHEF_EQUIPE -> List.of("chef d equipe", "chef equipe", "chefs d equipe", "chef");
+            case SUPERVISEUR -> List.of("superviseur", "superviseurs");
+            case SUPER_SUPERVISEUR -> List.of("super superviseur", "super superviseurs");
+            default -> List.of();
+        };
+        for (String n : noms) {
+            for (String c : categories) {
+                if (souple(c).equals(n)) {
+                    return c;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Membres de la campagne encore sans catégorie : celle de leur rôle, si la grille l'a. */
+    private void remplirSelonRole(UUID campagneId) {
+        List<String> cats = repository.findByCampagne_IdOrderByFonctionAsc(campagneId).stream().map(Bareme::getFonction).toList();
+        for (com.onip.facm01.campagne.CampagneMembre m : membres.findByCampagne_Id(campagneId)) {
+            if (m.getCategorie() == null) {
+                String c = categoriePourRole(cats, m.getAgent().getRole());
+                if (c != null) {
+                    m.setCategorie(c);
+                    membres.save(m);
+                }
+            }
+        }
+    }
+
     public List<Bareme> grille(UUID campagneId) {
         return repository.findByCampagne_IdOrderByFonctionAsc(campagneId);
     }
@@ -198,7 +243,9 @@ public class GrilleService {
         b.setDevise(dv);
         b.setMajLe(Instant.now());
         b.setMajPar(par);
-        return repository.save(b);
+        Bareme enregistre = repository.save(b);
+        remplirSelonRole(campagneId);
+        return enregistre;
     }
 
     @Transactional

@@ -389,12 +389,13 @@
             <option th:each="z : ${c.zones}" th:value="${z.id}" th:text="${z.code} + ' · ' + ${z.name}">zone</option>
           </select></label>
         <label class="camp-categorie mt-2" th:unless="${categoriesGrille.isEmpty()}">Catégorie (grille de rémunération)
-          <select name="categorie" class="form-select form-select-sm" required>
-            <option value="" selected disabled>Choisir la catégorie…</option>
-            <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="${g}">Catégorie</option>
+          <select name="categorie" class="form-select form-select-sm">
+            <option value="" selected>Selon le rôle de chacun (automatique)</option>
+            <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="'Tous en « ' + ${g} + ' »'">Catégorie</option>
           </select>
-          <small class="text-muted">Elle vaut pour toutes les personnes ajoutées ; elle se change ensuite personne par personne dans le tableau de l'équipe.</small></label>
-        <p th:if="${categoriesGrille.isEmpty()}" class="text-muted small mt-2">La grille de rémunération n'a pas encore de catégorie : les personnes ajoutées n'en auront pas (à choisir ensuite).</p>
+          <small class="text-muted">Automatique : chaque personne prend la catégorie de son rôle (Agent recenseur, Chef d'équipe, Superviseur…).
+            Elle se change ensuite personne par personne dans le tableau de l'équipe.</small></label>
+        <p th:if="${categoriesGrille.isEmpty()}" class="text-muted small mt-2">La grille de rémunération n'a pas encore de catégorie : chaque personne prendra celle de son rôle dès qu'elle sera ajoutée à la grille.</p>
         <button type="submit" class="btn btn-primary mt-2">Ajouter à l'équipe</button>
       </form>
     </section>
