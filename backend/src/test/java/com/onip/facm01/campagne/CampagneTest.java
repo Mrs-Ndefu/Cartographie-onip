@@ -284,12 +284,28 @@ class CampagneTest {
         service.ajouter(c.getId(), List.of(sup.getId()), true, null, null, "t");
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), terrain.getId()).orElseThrow().getCategorie()).isEqualTo("Agent recenseur");
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), chef.getId()).orElseThrow().getCategorie()).isEqualTo("Chef d'équipe");
-        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId()).orElseThrow().getCategorie()).isNull();
+        // Pas encore de ligne « Superviseur » : nom par défaut du rôle, repris tel quel quand la ligne arrive.
+        assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId()).orElseThrow().getCategorie()).isEqualTo("Superviseur");
         grilles.enregistrer(c.getId(), null, "Superviseur", com.onip.facm01.contrat.ModeRemuneration.FORFAIT,
                 new BigDecimal("300000"), "CDF", "t");
         assertThat(membres.findByCampagne_IdAndAgent_Id(c.getId(), sup.getId()).orElseThrow().getCategorie()).isEqualTo("Superviseur");
         assertThat(com.onip.facm01.contrat.GrilleService.categoriePourRole(List.of("Chef d’Équipe"), AgentRole.CHEF_EQUIPE)).isEqualTo("Chef d’Équipe");
         assertThat(com.onip.facm01.contrat.GrilleService.categoriePourRole(List.of("CHEF-EQUIPE"), AgentRole.CHEF_EQUIPE)).isEqualTo("CHEF-EQUIPE");
+
+        // Grille vide à l'affectation : nom par défaut, puis réaligné sur la ligne saisie sous un autre nom.
+        Agent seul = agent(AgentRole.AGENT, null);
+        Agent choisi = agent(AgentRole.AGENT, null);
+        Campagne vide = campagne("Sans grille");
+        service.ajouter(vide.getId(), List.of(seul.getId(), choisi.getId()), false, null, null, "t");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(vide.getId(), seul.getId()).orElseThrow().getCategorie()).isEqualTo("Agent recenseur");
+        grilles.enregistrer(vide.getId(), null, "Contrôleur", com.onip.facm01.contrat.ModeRemuneration.JOURNALIER,
+                new BigDecimal("6000"), "CDF", "t");
+        service.fixerCategorie(vide.getId(), choisi.getId(), "Contrôleur");
+        grilles.enregistrer(vide.getId(), null, "Agents", com.onip.facm01.contrat.ModeRemuneration.JOURNALIER,
+                new BigDecimal("5000"), "CDF", "t");
+        assertThat(membres.findByCampagne_IdAndAgent_Id(vide.getId(), seul.getId()).orElseThrow().getCategorie()).isEqualTo("Agents");
+        // Un choix fait à la main ne bouge pas.
+        assertThat(membres.findByCampagne_IdAndAgent_Id(vide.getId(), choisi.getId()).orElseThrow().getCategorie()).isEqualTo("Contrôleur");
     }
 
     // Arrivée différée : la zone change toute seule le jour de l'arrivée, pas avant.

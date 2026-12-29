@@ -85,18 +85,51 @@ public class GrilleService {
         return null;
     }
 
-    /** Membres de la campagne encore sans catégorie : celle de leur rôle, si la grille l'a. */
-    private void remplirSelonRole(UUID campagneId) {
+    /** Nom de catégorie donné d'office selon le rôle quand la grille n'en a pas encore ; null pour les autres rôles. */
+    public static String categorieParDefaut(com.onip.facm01.agent.AgentRole role) {
+        if (role == null) {
+            return null;
+        }
+        return switch (role) {
+            case AGENT -> "Agent recenseur";
+            case CHEF_EQUIPE -> "Chef d'équipe";
+            case SUPERVISEUR -> "Superviseur";
+            case SUPER_SUPERVISEUR -> "Super superviseur";
+            default -> null;
+        };
+    }
+
+    /** Catégorie à l'affectation : celle de la grille qui correspond au rôle, sinon le nom par défaut du rôle. */
+    public static String categorieAffectation(java.util.Collection<String> categories, com.onip.facm01.agent.AgentRole role) {
+        String c = categoriePourRole(categories, role);
+        return c != null ? c : categorieParDefaut(role);
+    }
+
+    /**
+     * Membres sans catégorie, ou portant encore le nom par défaut de leur rôle absent de la grille :
+     * celle de leur rôle dans la grille (ou le nom par défaut). Un choix fait à la main n'est pas touché.
+     */
+    @Transactional
+    public int remplirSelonRole(UUID campagneId) {
         List<String> cats = repository.findByCampagne_IdOrderByFonctionAsc(campagneId).stream().map(Bareme::getFonction).toList();
+        java.util.Set<String> cles = cats.stream().map(GrilleService::cle).collect(java.util.stream.Collectors.toSet());
+        int n = 0;
         for (com.onip.facm01.campagne.CampagneMembre m : membres.findByCampagne_Id(campagneId)) {
-            if (m.getCategorie() == null) {
-                String c = categoriePourRole(cats, m.getAgent().getRole());
-                if (c != null) {
-                    m.setCategorie(c);
-                    membres.save(m);
-                }
+            com.onip.facm01.agent.AgentRole role = m.getAgent().getRole();
+            String actuelle = m.getCategorie();
+            boolean auto = actuelle == null
+                    || (!cles.contains(cle(actuelle)) && categorieParDefaut(role) != null && cle(actuelle).equals(cle(categorieParDefaut(role))));
+            if (!auto) {
+                continue;
+            }
+            String c = categorieAffectation(cats, role);
+            if (c != null && !c.equals(actuelle)) {
+                m.setCategorie(c);
+                membres.save(m);
+                n++;
             }
         }
+        return n;
     }
 
     public List<Bareme> grille(UUID campagneId) {

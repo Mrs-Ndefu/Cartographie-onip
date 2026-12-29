@@ -742,7 +742,7 @@ public class CampagneService {
             }
             CampagneMembre m = new CampagneMembre(c, a, par);
             // Sans catégorie choisie : celle de la grille qui correspond à son rôle.
-            m.setCategorie(cat != null ? cat : com.onip.facm01.contrat.GrilleService.categoriePourRole(categoriesGrille, a.getRole()));
+            m.setCategorie(cat != null ? cat : com.onip.facm01.contrat.GrilleService.categorieAffectation(categoriesGrille, a.getRole()));
             m.setDateArrivee(arrivee);
             if (change && arrivee != null) {
                 m.setZoneArrivee(z);

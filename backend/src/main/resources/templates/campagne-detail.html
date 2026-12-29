@@ -256,6 +256,7 @@
                           th:classappend="${cat == null} ? 'camp-cat-vide' : ''">
                     <option value="" th:selected="${cat == null}">— Aucune —</option>
                     <option th:each="g : ${categoriesGrille}" th:value="${g}" th:text="${g}" th:selected="${cat == g}">Catégorie</option>
+                    <option th:if="${cat != null and !categoriesGrille.contains(cat)}" th:value="${cat}" th:text="${cat} + ' (pas encore dans la grille)'" selected>Catégorie</option>
                   </select>
                 </form>
                 <span th:unless="${peutAffecter and c.statut.name() != 'CLOTUREE' and !categoriesGrille.isEmpty()}"
@@ -395,7 +396,7 @@
           </select>
           <small class="text-muted">Automatique : chaque personne prend la catégorie de son rôle (Agent recenseur, Chef d'équipe, Superviseur…).
             Elle se change ensuite personne par personne dans le tableau de l'équipe.</small></label>
-        <p th:if="${categoriesGrille.isEmpty()}" class="text-muted small mt-2">La grille de rémunération n'a pas encore de catégorie : chaque personne prendra celle de son rôle dès qu'elle sera ajoutée à la grille.</p>
+        <p th:if="${categoriesGrille.isEmpty()}" class="text-muted small mt-2">La grille de rémunération n'a pas encore de catégorie : chaque personne reçoit dès maintenant celle de son rôle (Agent recenseur, Chef d'équipe, Superviseur…), qui sera payée une fois ajoutée à la grille.</p>
         <button type="submit" class="btn btn-primary mt-2">Ajouter à l'équipe</button>
       </form>
     </section>
