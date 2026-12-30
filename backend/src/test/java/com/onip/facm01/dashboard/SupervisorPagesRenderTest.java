@@ -141,6 +141,13 @@ class SupervisorPagesRenderTest {
                 .doesNotContain("Consulter les foyers").doesNotContain("Consulter le repérage");
         mvc.perform(get("/dashboard/historique/superviseurs").with(user(dga.getUsername()).roles("DGA_FINANCES")))
                 .andExpect(status().isOk());
+        // DGA Tech : comme la direction, pas de partie Adressage dans son menu, le suivi des opérations à la place.
+        Agent tech = agentRepository.save(new Agent(UUID.randomUUID(), "tech.render@test.local", "x", "DGA Tech", AgentRole.DGA_TECH));
+        assertThat(mvc.perform(get("/dashboard/stats").with(user(tech.getUsername()).roles("DGA_TECH")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .contains("Suivi des opérations")
+                .doesNotContain("Foyers retirés").doesNotContain("Repérage de sites").doesNotContain("Zones et territoires");
         assertThat(mvc.perform(get("/dashboard/stats").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .contains("historique/superviseurs"); // désormais dans le menu latéral de l'admin aussi
