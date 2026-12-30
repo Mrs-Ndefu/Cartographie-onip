@@ -35,7 +35,7 @@
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
 
-  <main class="acc-main" th:with="r=${t.resume()}">
+  <main class="acc-main page-campagne" th:with="r=${t.resume()}">
     <section class="camp-hero" th:classappend="'is-' + ${#strings.toLowerCase(c.statut.name())}">
       <div class="camp-hero-main">
         <div class="camp-card-top">

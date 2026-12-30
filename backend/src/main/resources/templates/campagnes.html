@@ -31,7 +31,7 @@
     <div th:if="${success}" class="alert alert-success py-2 mt-3" th:text="${success}">-</div>
     <div th:if="${error}" class="alert alert-danger py-2 mt-3" th:text="${error}">-</div>
   </section>
-  <main class="acc-main">
+  <main class="acc-main page-campagne">
     <div class="camp-head">
       <p class="acc-hello">Une campagne regroupe un territoire (zones), une période et une équipe. Objectif : 30 foyers par jour et par agent, du lundi au samedi.</p>
       <a th:if="${peutGerer}" th:href="@{/dashboard/campagnes/new}" class="btn btn-primary">+ Nouvelle campagne</a>
