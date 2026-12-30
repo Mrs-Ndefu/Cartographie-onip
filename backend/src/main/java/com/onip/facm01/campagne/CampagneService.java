@@ -395,8 +395,73 @@ public class CampagneService {
      */
     public record Candidat(Agent agent, String etat, String detail, String zone, String equipe) {
         public boolean selectionnable() {
-            return !"PRIS".equals(etat);
+            return !"PRIS".equals(etat) && !"MEMBRE".equals(etat);
         }
+    }
+
+    /** Bloc d'ajout : l'équipe d'un superviseur (superviseur vide = sans superviseur), dans l'ordre
+     *  superviseur, chaque chef d'équipe suivi de ses agents, puis les agents sans chef. */
+    public record BlocCandidats(String superviseur, List<Candidat> personnes) {
+    }
+
+    /**
+     * Candidats regroupés par équipe de superviseur, avec les membres déjà dans la campagne (état
+     * MEMBRE, grisés) pour voir l'équipe entière. Seules les équipes qui ont quelqu'un à ajouter
+     * ou encore pris ailleurs sont montrées.
+     */
+    @Transactional(readOnly = true)
+    public List<BlocCandidats> blocsCandidats(Campagne c) {
+        List<Candidat> tous = new ArrayList<>(candidatsTous(c));
+        membres.findByCampagne_Id(c.getId()).forEach(m -> {
+            Agent a = m.getAgent();
+            Agent sup = superviseurDe(a);
+            tous.add(new Candidat(a, "MEMBRE", "Déjà dans cette campagne", zoneLibelle(a), sup == null ? "" : sup.getFullName()));
+        });
+        Map<UUID, List<Candidat>> parSup = new java.util.LinkedHashMap<>();
+        Map<UUID, String> noms = new HashMap<>();
+        List<Candidat> sansSup = new ArrayList<>();
+        for (Candidat k : tous) {
+            Agent sup = superviseurDe(k.agent());
+            if (sup == null) {
+                sansSup.add(k);
+            } else {
+                parSup.computeIfAbsent(sup.getId(), x -> new ArrayList<>()).add(k);
+                noms.put(sup.getId(), sup.getFullName());
+            }
+        }
+        List<BlocCandidats> out = new ArrayList<>();
+        parSup.forEach((id, liste) -> out.add(new BlocCandidats(noms.get(id), ordonner(liste))));
+        out.sort(Comparator.comparing(BlocCandidats::superviseur, String.CASE_INSENSITIVE_ORDER));
+        if (!sansSup.isEmpty()) {
+            out.add(new BlocCandidats("", ordonner(sansSup)));
+        }
+        out.removeIf(b -> b.personnes().stream().allMatch(k -> "MEMBRE".equals(k.etat())));
+        return out;
+    }
+
+    /** Superviseur, puis chaque chef d'équipe suivi de ses agents, puis les autres (par nom). */
+    private static List<Candidat> ordonner(List<Candidat> liste) {
+        Comparator<Candidat> parNom = Comparator.comparing(k -> k.agent().getFullName(), String.CASE_INSENSITIVE_ORDER);
+        List<Candidat> out = new ArrayList<>();
+        liste.stream().filter(k -> k.agent().getRole() == AgentRole.SUPERVISEUR).sorted(parNom).forEach(out::add);
+        Set<UUID> places = new HashSet<>();
+        out.forEach(k -> places.add(k.agent().getId()));
+        liste.stream().filter(k -> k.agent().getRole() == AgentRole.CHEF_EQUIPE).sorted(parNom).forEach(chef -> {
+            out.add(chef);
+            places.add(chef.agent().getId());
+            liste.stream().filter(k -> k.agent().getRole() == AgentRole.AGENT && chefDe(k.agent()) != null
+                            && chefDe(k.agent()).getId().equals(chef.agent().getId()))
+                    .sorted(parNom).forEach(k -> { out.add(k); places.add(k.agent().getId()); });
+        });
+        liste.stream().filter(k -> !places.contains(k.agent().getId())).sorted(parNom).forEach(out::add);
+        return out;
+    }
+
+    private static String zoneLibelle(Agent a) {
+        List<Zone> zs = a.getRole() == AgentRole.AGENT || a.getSupervisedZones().isEmpty()
+                ? (a.getZone() == null ? List.of() : List.of(a.getZone())) : a.getSupervisedZones();
+        return zs.isEmpty() ? "Sans zone" : "Zone " + String.join(", ", zs.stream()
+                .map(z -> z.getCode() == null ? z.getName() : z.getCode()).toList());
     }
 
     @Transactional(readOnly = true)
@@ -428,10 +493,7 @@ public class CampagneService {
                 etat = "LIBRE";
                 detail = "Sa campagne « " + actuelle.getNom() + " » finit le " + actuelle.getDateFin().format(f) + ", avant le début";
             }
-            List<Zone> zs = a.getRole() == AgentRole.AGENT || a.getSupervisedZones().isEmpty()
-                    ? (a.getZone() == null ? List.of() : List.of(a.getZone())) : a.getSupervisedZones();
-            String zone = zs.isEmpty() ? "Sans zone" : "Zone " + String.join(", ", zs.stream()
-                    .map(z -> z.getCode() == null ? z.getName() : z.getCode()).toList());
+            String zone = zoneLibelle(a);
             Agent sup = superviseurDe(a);
             out.add(new Candidat(a, etat, detail, zone, sup == null ? "" : sup.getFullName()));
         }

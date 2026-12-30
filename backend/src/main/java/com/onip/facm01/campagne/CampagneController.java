@@ -121,6 +121,7 @@ public class CampagneController {
         model.addAttribute("categoriesGrille", service.categories(c.getId()));
         if (CampagneService.peutGerer(viewer.getRole()) && c.isOuverte()) {
             model.addAttribute("candidats", service.candidatsTous(c));
+            model.addAttribute("blocsCandidats", service.blocsCandidats(c));
         }
         model.addAttribute("zonesEquipe", service.zonesEquipe(c));
         model.addAttribute("zonesCampagne", service.zonesCampagne(c));

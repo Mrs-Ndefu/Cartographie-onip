@@ -364,19 +364,31 @@
           <input type="search" class="form-control form-control-sm camp-filter" placeholder="Filtrer par nom, matricule, rôle, zone ou équipe…"
                  onkeydown="if(event.key==='Enter'){event.preventDefault();}" oninput="this.form.dispatchEvent(new Event('filtrer'))">
         </div>
-        <div class="camp-zone-list camp-candidates">
-          <label th:each="k : ${candidats}" class="camp-check" th:classappend="${k.selectionnable()} ? '' : 'is-pris is-cache'"
-                 th:attr="data-etat=${k.etat()}">
-            <input type="checkbox" name="agents" th:value="${k.agent().id}" th:disabled="${!k.selectionnable()}">
-            <span><strong th:text="${k.agent().fullName}">Nom</strong>
-              <span class="agent-role-badge" th:text="${k.agent().role.label()}">Agent</span>
-              <small th:text="(${k.agent().matricule} ?: '') + ' · ' + ${k.zone()} + (${k.equipe() != ''} ? ' · équipe ' + ${k.equipe()} : '')">détails</small>
-              <small class="d-block camp-etat" th:classappend="'e-' + ${#strings.toLowerCase(k.etat())}" th:text="${k.detail()}">état</small></span>
-          </label>
+        <div class="camp-candidates">
+          <!-- Un bloc par équipe de superviseur : « Toute l'équipe » coche ses personnes disponibles,
+               chacune reste cochable seule, et on peut cocher dans plusieurs équipes. -->
+          <div class="camp-bloc" th:each="b : ${blocsCandidats}">
+            <label class="camp-bloc-tete">
+              <input type="checkbox" class="js-bloc-tout" th:aria-label="'Cocher toute l’équipe ' + (${b.superviseur() != ''} ? 'de ' + ${b.superviseur()} : 'sans superviseur')">
+              <strong th:text="${b.superviseur() != ''} ? 'Équipe de ' + ${b.superviseur()} : 'Sans superviseur'">Équipe</strong>
+              <span class="camp-bloc-nb">Toute l’équipe</span>
+            </label>
+            <div class="camp-zone-list">
+              <label th:each="k : ${b.personnes()}" class="camp-check"
+                     th:classappend="${(k.selectionnable() or k.etat() == 'MEMBRE' ? '' : 'is-pris is-cache ') + (k.etat() == 'MEMBRE' ? 'is-membre ' : '') + 'camp-niv-' + #strings.toLowerCase(k.agent().role.name())}"
+                     th:attr="data-etat=${k.etat()}">
+                <input type="checkbox" name="agents" th:value="${k.agent().id}" th:disabled="${!k.selectionnable()}">
+                <span><strong th:text="${k.agent().fullName}">Nom</strong>
+                  <span class="agent-role-badge" th:text="${k.agent().role.label()}">Agent</span>
+                  <small th:text="(${k.agent().matricule} ?: '') + ' · ' + ${k.zone()}">détails</small>
+                  <small class="d-block camp-etat" th:classappend="'e-' + ${#strings.toLowerCase(k.etat())}" th:text="${k.detail()}">état</small></span>
+              </label>
+            </div>
+          </div>
         </div>
         <p class="text-muted small camp-vide" hidden>Personne ne correspond au filtre.</p>
-        <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true" checked>
-          <span>Ajouter aussi leurs équipes : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur.
+        <label class="camp-check mt-2"><input type="checkbox" name="equipes" value="true">
+          <span>Ajouter aussi automatiquement leurs équipes (même non cochées) : les chefs d'équipe et agents d'un superviseur ; les agents d'un chef d'équipe et son superviseur.
             L'équipe d'une personne venant d'une autre zone la suit entière.</span></label>
         <label class="camp-categorie mt-2" th:if="${c.zones.size() > 1}">Zone d'arrivée des personnes venant d'une autre zone
           <select name="zone" class="form-select form-select-sm">

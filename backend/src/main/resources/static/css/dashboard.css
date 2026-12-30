@@ -5803,3 +5803,22 @@ a.pd-stat-value:hover { color: #1d4ed8; }
   font-size: 10.5px;
   letter-spacing: -0.2px;
 }
+
+/* Ajout à l'équipe d'une campagne : un petit cadre par équipe de superviseur, côte à côte. */
+.camp-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px;
+  align-items: start; max-height: 560px; }
+.camp-bloc { border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(16, 37, 66, .05); }
+.camp-bloc-tete { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px;
+  background: #f4f7fb; border-bottom: 1px solid #e3e8ef; cursor: pointer; font-size: .8rem; }
+.camp-bloc-tete { flex-wrap: wrap; row-gap: 0; }
+.camp-bloc-tete strong { color: #1d4f8c; flex: 1; min-width: 0; line-height: 1.25; }
+.camp-bloc-nb { flex-basis: 100%; padding-left: 21px; color: #6b7785; font-size: .7rem; }
+.camp-bloc .camp-zone-list { display: flex; flex-direction: column; gap: 1px; padding: 4px; }
+.camp-bloc .camp-check { border: 0; border-radius: 6px; padding: 4px 6px; font-size: .78rem; gap: .4rem; }
+.camp-bloc .camp-check:hover { background: #f4f7fb; }
+.camp-bloc .camp-check small { font-size: .68rem; line-height: 1.25; }
+.camp-bloc .camp-check .agent-role-badge { font-size: .6rem; padding: 1px 5px; }
+.camp-bloc .camp-niv-agent { padding-left: 18px; }
+.camp-bloc .camp-niv-superviseur strong { color: #1d4f8c; }
+.camp-check.is-membre { opacity: .5; }

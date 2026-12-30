@@ -281,8 +281,42 @@ window.choixLibre = (function () {
         l.classList.toggle('is-cache', !ok);
         if (ok) vus++;
       });
+      form.querySelectorAll('.camp-bloc').forEach(function (b) {
+        b.hidden = !b.querySelector('.camp-check[data-etat]:not(.is-cache)');
+      });
       form.querySelector('.camp-vide').hidden = vus > 0;
     });
+    // « Toute l'équipe » : coche ou décoche les personnes visibles et disponibles du bloc.
+    form.querySelectorAll('.camp-bloc').forEach(function (b) {
+      var maitre = b.querySelector('.js-bloc-tout');
+      var nb = b.querySelector('.camp-bloc-nb');
+      function cases() {
+        return Array.prototype.filter.call(b.querySelectorAll('input[name="agents"]'), function (x) {
+          return !x.disabled && x.offsetParent !== null;
+        });
+      }
+      function maj() {
+        var v = cases();
+        var n = v.filter(function (x) { return x.checked; }).length;
+        maitre.disabled = v.length === 0;
+        maitre.checked = v.length > 0 && n === v.length;
+        maitre.indeterminate = n > 0 && n < v.length;
+        nb.textContent = v.length === 0 ? 'personne de disponible'
+          : (n > 0 ? n + ' / ' + v.length + ' cochée(s)' : 'Toute l’équipe (' + v.length + ')');
+      }
+      maitre.addEventListener('change', function () {
+        var c = maitre.checked;
+        cases().forEach(function (x) {
+          if (x.checked !== c) { x.checked = c; x.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
+        maj();
+      });
+      b.addEventListener('change', function (e) { if (e.target !== maitre) maj(); });
+      form.addEventListener('filtrer', function () { setTimeout(maj, 0); });
+      form.addEventListener('change', function () { setTimeout(maj, 0); });
+      maj();
+    });
+    form.dispatchEvent(new Event('filtrer'));
   });
 })();
 
