@@ -368,10 +368,17 @@
           <!-- Un bloc par équipe de superviseur : « Toute l'équipe » coche ses personnes disponibles,
                chacune reste cochable seule, et on peut cocher dans plusieurs équipes. -->
           <div class="camp-bloc" th:each="b : ${blocsCandidats}">
-            <label class="camp-bloc-tete">
-              <input type="checkbox" class="js-bloc-tout" th:aria-label="'Cocher toute l’équipe ' + (${b.superviseur() != ''} ? 'de ' + ${b.superviseur()} : 'sans superviseur')">
-              <strong th:text="${b.superviseur() != ''} ? 'Équipe de ' + ${b.superviseur()} : 'Sans superviseur'">Équipe</strong>
-              <span class="camp-bloc-nb">Toute l’équipe</span>
+            <label class="camp-bloc-tete" th:classappend="${b.superviseur() == ''} ? 'sans-sup'">
+              <span class="camp-bloc-avatar" aria-hidden="true" th:text="${b.initiales()}">CB</span>
+              <span class="camp-bloc-titre">
+                <small th:text="${b.superviseur() != ''} ? 'Équipe de' : 'Équipe'">Équipe de</small>
+                <strong th:text="${b.superviseur() != ''} ? ${b.superviseur()} : 'Sans superviseur'">Nom</strong>
+                <span class="camp-bloc-compte" th:text="${b.chefs()} + ' chef(s) d’équipe · ' + ${b.agents()} + ' agent(s)'">0 chef · 0 agent</span>
+              </span>
+              <span class="camp-bloc-choix">
+                <input type="checkbox" class="js-bloc-tout" th:aria-label="'Cocher toute l’équipe ' + (${b.superviseur() != ''} ? 'de ' + ${b.superviseur()} : 'sans superviseur')">
+                <span class="camp-bloc-nb">Toute l’équipe</span>
+              </span>
             </label>
             <div class="camp-zone-list">
               <label th:each="k : ${b.personnes()}" class="camp-check"

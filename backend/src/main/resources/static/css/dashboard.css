@@ -5804,23 +5804,47 @@ a.pd-stat-value:hover { color: #1d4ed8; }
   letter-spacing: -0.2px;
 }
 
-/* Ajout à l'équipe d'une campagne : un petit cadre par équipe de superviseur, côte à côte. */
-.camp-candidates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
-  align-items: start; max-height: 560px; }
-.camp-bloc { border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; overflow: hidden;
-  box-shadow: 0 1px 2px rgba(16, 37, 66, .05); }
-.camp-bloc-tete { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px;
-  background: #f4f7fb; border-bottom: 1px solid #e3e8ef; cursor: pointer; font-size: .8rem; }
-.camp-bloc-tete { flex-wrap: wrap; row-gap: 0; }
-.camp-bloc-tete strong { color: #1d4f8c; flex: 1; min-width: 0; line-height: 1.25; }
-.camp-bloc-nb { flex-basis: 100%; padding-left: 21px; color: #6b7785; font-size: .7rem; }
-.camp-bloc .camp-zone-list { display: flex; flex-direction: column; gap: 1px; padding: 4px; }
-.camp-bloc .camp-check { border: 0; border-radius: 6px; padding: 4px 6px; font-size: .78rem; gap: .4rem; }
-.camp-bloc .camp-check:hover { background: #f4f7fb; }
-.camp-bloc .camp-check small { font-size: .68rem; line-height: 1.25; }
-.camp-bloc .camp-check .agent-role-badge { font-size: .6rem; padding: 1px 5px; }
-.camp-bloc .camp-niv-agent { padding-left: 18px; }
-.camp-bloc .camp-niv-superviseur strong { color: #1d4f8c; }
-.camp-check.is-membre { opacity: .5; }
+/* Ajout à l'équipe d'une campagne : un petit cadre par équipe de superviseur, 3 par ligne. */
+.camp-candidates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+  align-items: start; max-height: 600px; padding: 2px 4px 6px 2px; }
+.camp-bloc { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 35, 64, .04), 0 4px 14px rgba(15, 35, 64, .05);
+  transition: box-shadow .15s ease, border-color .15s ease; }
+.camp-bloc:hover { border-color: #c9d6e6; box-shadow: 0 2px 4px rgba(15, 35, 64, .06), 0 8px 22px rgba(15, 35, 64, .08); }
+.camp-bloc:has(input[name="agents"]:checked) { border-color: #8fb0d8; }
+
+.camp-bloc-tete { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 12px 11px;
+  background: linear-gradient(180deg, #f8fafd 0%, #fff 100%); border-bottom: 1px solid #edf1f6; cursor: pointer; }
+.camp-bloc-avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: #1d4f8c; color: #fff; font-size: .74rem; font-weight: 700; letter-spacing: .03em; }
+.camp-bloc-tete.sans-sup .camp-bloc-avatar { background: #e5e9ef; color: #6b7785; }
+.camp-bloc-titre { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.camp-bloc-titre small { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; color: #8a96a5; font-weight: 600; }
+.camp-bloc-titre strong { font-size: .86rem; color: #16324f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camp-bloc-compte { font-size: .68rem; color: #6b7785; margin-top: 1px; }
+.camp-bloc-choix { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: 0 0 auto; }
+.camp-bloc-choix input { width: 16px; height: 16px; margin: 0; accent-color: #1d4f8c; cursor: pointer; }
+.camp-bloc-nb { font-size: .62rem; color: #6b7785; white-space: nowrap; }
+
+.camp-bloc .camp-zone-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; }
+.camp-bloc .camp-check { border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; font-size: .78rem;
+  gap: .5rem; transition: background .12s ease; }
+.camp-bloc .camp-check:hover { background: #f5f8fc; }
+.camp-bloc .camp-check:has(input:checked) { background: #eaf2fc; border-color: #c4d8f0; }
+.camp-bloc .camp-check input { accent-color: #1d4f8c; }
+.camp-bloc .camp-check strong { color: #1f2d3d; font-weight: 600; }
+.camp-bloc .camp-check small { font-size: .67rem; line-height: 1.3; color: #8a96a5; }
+.camp-bloc .camp-check .agent-role-badge { font-size: .56rem; padding: 1px 6px; margin-left: 3px; vertical-align: 1px; }
+.camp-bloc .camp-niv-superviseur .agent-role-badge { background: #1d4f8c; color: #fff; }
+.camp-bloc .camp-niv-chef_equipe .agent-role-badge { background: #e6eef8; color: #1d4f8c; }
+.camp-bloc .camp-niv-agent .agent-role-badge { background: #f1f3f6; color: #5b6878; }
+.camp-bloc .camp-niv-agent { margin-left: 16px; }
+.camp-bloc .camp-etat { font-size: .66rem !important; font-weight: 500; }
+.camp-bloc .camp-etat.e-pris { color: #b4572f; }
+.camp-bloc .camp-etat.e-bientot { color: #a26a00; }
+.camp-bloc .camp-etat.e-non_affecte { color: #2f7d4f; }
+.camp-bloc .camp-etat.e-membre { color: #8a96a5; font-style: italic; }
+.camp-check.is-membre { opacity: .55; }
+.camp-bloc .camp-check.is-pris { opacity: .7; }
 @media (max-width: 1100px) { .camp-candidates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .camp-candidates { grid-template-columns: 1fr; } }

@@ -301,7 +301,7 @@ window.choixLibre = (function () {
         maitre.disabled = v.length === 0;
         maitre.checked = v.length > 0 && n === v.length;
         maitre.indeterminate = n > 0 && n < v.length;
-        nb.textContent = v.length === 0 ? 'personne de disponible'
+        nb.textContent = v.length === 0 ? 'aucun disponible'
           : (n > 0 ? n + ' / ' + v.length + ' cochée(s)' : 'Toute l’équipe (' + v.length + ')');
       }
       maitre.addEventListener('change', function () {

@@ -402,6 +402,21 @@ public class CampagneService {
     /** Bloc d'ajout : l'équipe d'un superviseur (superviseur vide = sans superviseur), dans l'ordre
      *  superviseur, chaque chef d'équipe suivi de ses agents, puis les agents sans chef. */
     public record BlocCandidats(String superviseur, List<Candidat> personnes) {
+        public long chefs() {
+            return personnes.stream().filter(k -> k.agent().getRole() == AgentRole.CHEF_EQUIPE).count();
+        }
+
+        public long agents() {
+            return personnes.stream().filter(k -> k.agent().getRole() == AgentRole.AGENT).count();
+        }
+
+        /** Initiales du superviseur pour la pastille du cadre (« — » sans superviseur). */
+        public String initiales() {
+            String[] mots = superviseur.trim().split("\\s+");
+            if (superviseur.isBlank()) return "—";
+            String i = mots[0].substring(0, 1) + (mots.length > 1 ? mots[mots.length - 1].substring(0, 1) : "");
+            return i.toUpperCase(java.util.Locale.ROOT);
+        }
     }
 
     /**
