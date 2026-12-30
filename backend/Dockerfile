@@ -14,6 +14,7 @@ WORKDIR /app
 RUN addgroup -S onip && adduser -S onip -G onip
 # Dossier des APK importés depuis les Paramètres (volume en production, cf. deploy/docker-compose.prod.yml).
 RUN mkdir -p /storage/applications/apk && chown -R onip:onip /storage
+ENV APK_DIR=/storage/applications/apk
 COPY --from=build /src/target/facm01-backend.jar app.jar
 USER onip
 EXPOSE 8080
