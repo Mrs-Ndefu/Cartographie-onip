@@ -5796,3 +5796,10 @@ a.pd-stat-value:hover { color: #1d4ed8; }
 .acces-table td small { display: block; color: var(--ink-muted); font-size: 0.7rem; }
 .acces-decision { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: flex-start; }
 .acces-decision input { font-size: 0.75rem; min-width: 180px; }
+
+/* Nombre abrégé (1,2K, 999K, 2,3M) : police un peu plus petite pour tenir dans l'épingle. */
+.province-dot.province-dot--abrege {
+  padding: 0 2px;
+  font-size: 10.5px;
+  letter-spacing: -0.2px;
+}

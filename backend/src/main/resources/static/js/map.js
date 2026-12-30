@@ -117,6 +117,16 @@
     return p._province;
   }
 
+  // Nombre abrégé pour les points : 999, 1K, 1,5K, 12K, 999K, 1M, 2,3M, 1G…
+  function compactCount(n) {
+    var units = ['', 'K', 'M', 'G'];
+    var i = 0;
+    while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+    if (i === 0) return String(n);
+    var r = n < 10 ? Math.floor(n * 10) / 10 : Math.floor(n);
+    return String(r).replace('.', ',') + units[i];
+  }
+
   // Foyers d'une même parcelle (même relevé GPS) : un seul point, avec leur nombre ; le clic
   // donne la liste des foyers. Un foyer seul sur sa parcelle garde le point simple.
   const parcelles = [];
@@ -140,7 +150,7 @@
     var m = zoomableDot(L.marker([first.latitude, first.longitude], {
       icon: L.divIcon({
         className: 'parcelle-dot-wrap',
-        html: '<span class="parcelle-dot" style="background:' + ADRESSAGE_COLOR + '">' + group.length + '</span>',
+        html: '<span class="parcelle-dot" style="background:' + ADRESSAGE_COLOR + '">' + compactCount(group.length) + '</span>',
         iconSize: [24, 24],
         iconAnchor: [12, 12]
       }),
@@ -199,10 +209,12 @@
     return Object.keys(groups).map(function (k) { return groups[k]; });
   }
 
-  // Point de province avec son nombre de points (orange = adressage, vert = repérage).
+  // Point de province avec son nombre de points (orange = adressage, vert = repérage) ;
+  // à partir de 1000, nombre abrégé (1,2K, 15K, 1M) et nombre exact au survol.
   function countPin(color, count) {
     var kind = color === ADRESSAGE_COLOR ? 'adressage' : 'reperage';
-    return '<span class="province-dot" data-kind="' + kind + '" style="background:' + color + '">' + count + '</span>';
+    return '<span class="province-dot' + (count >= 1000 ? ' province-dot--abrege' : '') + '" data-kind="' + kind + '" style="background:' + color + '"'
+      + (count >= 1000 ? ' title="' + count.toLocaleString('fr-FR') + '"' : '') + '>' + compactCount(count) + '</span>';
   }
 
   // Une paire d'épingles par province (seulement celles qui ont des points pour le filtre
