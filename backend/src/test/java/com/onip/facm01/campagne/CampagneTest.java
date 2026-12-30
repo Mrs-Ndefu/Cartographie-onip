@@ -309,6 +309,25 @@ class CampagneTest {
     }
 
     // Arrivée différée : la zone change toute seule le jour de l'arrivée, pas avant.
+    // Campagne déjà commencée : les jours restants se comptent depuis aujourd'hui, pas depuis son début.
+    @Test
+    void campagneEnCoursAccueilleQuiFinitBientot() {
+        String v = UUID.randomUUID().toString().substring(0, 4);
+        LocalDate auj = com.onip.facm01.attendance.AttendanceService.today();
+        Agent a = agent(AgentRole.AGENT, null);
+        Campagne actuelle = service.creer(new CampagneService.Formulaire("Finit " + v, null, auj.minusDays(25), auj.plusDays(1),
+                BigDecimal.ZERO, List.of()), "test");
+        Campagne enCours = service.creer(new CampagneService.Formulaire("En cours " + v, null, auj.minusDays(20), auj.plusDays(30),
+                BigDecimal.ZERO, List.of()), "test");
+        service.ajouterMembres(actuelle.getId(), List.of(a.getId()), false, "test");
+        // 2 jours restants depuis aujourd'hui (28 depuis le début de la campagne en cours) : sélectionnable.
+        assertThat(service.candidatsTous(enCours)).filteredOn(k -> k.agent().getId().equals(a.getId()))
+                .singleElement().satisfies(k -> assertThat(k.etat()).isEqualTo("BIENTOT"));
+        assertThat(service.ajouterMembres(enCours.getId(), List.of(a.getId()), false, "test")).isEqualTo(1);
+        assertThat(membres.findByCampagne_IdAndAgent_Id(enCours.getId(), a.getId()).orElseThrow().getDateArrivee())
+                .isEqualTo(auj.plusDays(2));
+    }
+
     @Test
     void zoneChangeeAutomatiquementALArrivee() {
         String v = UUID.randomUUID().toString().substring(0, 3);

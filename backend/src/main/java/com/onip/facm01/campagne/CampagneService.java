@@ -494,7 +494,10 @@ public class CampagneService {
         List<Candidat> out = new ArrayList<>();
         for (Agent a : tous) {
             List<CampagneMembre> siennes = ailleurs.getOrDefault(a.getId(), List.of());
-            CampagneMembre pris = siennes.stream().filter(m -> chevauche(m.getCampagne(), c)).findFirst().orElse(null);
+            // Campagne qui retient le plus longtemps (sans date de fin d'abord) : c'est elle qui décide.
+            CampagneMembre pris = siennes.stream().filter(m -> chevauche(m.getCampagne(), c))
+                    .max(Comparator.comparing(m -> m.getCampagne().getDateFin() == null ? LocalDate.MAX : m.getCampagne().getDateFin()))
+                    .orElse(null);
             String etat, detail;
             if (siennes.isEmpty()) {
                 etat = "NON_AFFECTE";
@@ -601,7 +604,8 @@ public class CampagneService {
     /**
      * Jour d'arrivée dans la nouvelle campagne d'une personne encore prise ailleurs à son début :
      * lendemain de la fin de ses autres campagnes, si elles ont toutes une date de fin, qu'il lui
-     * reste moins de {@value #JOURS_FIN_PROCHE} jours à y faire au début de la nouvelle, et que ce
+     * reste moins de {@value #JOURS_FIN_PROCHE} jours à y faire au début de la nouvelle (ou aujourd'hui si
+     * elle a déjà commencé), et que ce
      * jour tombe avant la fin de la nouvelle. Null : la personne reste prise.
      */
     /** Une personne qui finit sa campagne moins de 7 jours après le début de la nouvelle peut y être ajoutée. */
@@ -622,7 +626,11 @@ public class CampagneService {
         if (fin == null) {
             return null;
         }
-        long reste = java.time.temporal.ChronoUnit.DAYS.between(nouvelle.getDateDebut(), fin) + 1;
+        // Jours restants comptés depuis le début de la nouvelle campagne, ou depuis aujourd'hui si elle
+        // a déjà commencé (une campagne en cours accueille qui finit la sienne dans les prochains jours).
+        LocalDate auj = com.onip.facm01.attendance.AttendanceService.today();
+        LocalDate depuis = nouvelle.getDateDebut().isAfter(auj) ? nouvelle.getDateDebut() : auj;
+        long reste = java.time.temporal.ChronoUnit.DAYS.between(depuis, fin) + 1;
         if (reste >= JOURS_FIN_PROCHE) {
             return null;
         }

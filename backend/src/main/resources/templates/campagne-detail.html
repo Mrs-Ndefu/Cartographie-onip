@@ -348,7 +348,8 @@
       <h2>Ajouter à l'équipe</h2>
       <p class="acc-card-sub">Superviseurs, chefs d'équipe et agents actifs, de toutes les zones. Règle des dates : une personne
         encore prise par une autre campagne à la date de début de celle-ci (<span th:text="${#temporals.format(c.dateDebut, 'dd/MM/yyyy')}">01/01</span>)
-        peut être ajoutée si sa campagne actuelle finit moins de 7 jours après ce début : elle arrive le lendemain de sa fin.
+        peut être ajoutée si sa campagne actuelle finit moins de 7 jours après ce début (après aujourd'hui si la campagne
+        a déjà commencé) : elle arrive le lendemain de sa fin.
         <th:block th:unless="${c.zones.isEmpty()}">Une personne venant d'une autre zone passe dans la zone de la campagne.</th:block></p>
       <p th:if="${candidats.isEmpty()}" class="text-muted">Personne à proposer.</p>
       <form th:unless="${candidats.isEmpty()}" th:action="@{/dashboard/campagnes/{id}/membres(id=${c.id})}" method="post" class="camp-ajout">

@@ -218,7 +218,9 @@ class RemunerationJournaliereTest {
         campagnes.ajouter(formation.getId(), List.of(agent.getId()), false, "Agent", "t");
         campagnes.ajouter(longue.getId(), List.of(occupe.getId()), false, "Agent", "t");
 
-        // 3 jours restants : proposé, arrivée le lendemain de sa fin. 10 jours restants : encore pris.
+        // 3 jours restants : proposé, arrivée le lendemain de sa fin. Campagnes passées : les jours restants se
+        // comptent depuis aujourd'hui, la campagne « longue » est finie, son agent est donc proposé lui aussi
+        // (la règle des 7 jours sur des dates à venir est vérifiée dans CampagneTest).
         var cands = campagnes.candidatsTous(masina);
         assertThat(cands).filteredOn(k -> k.agent().getId().equals(agent.getId())).singleElement().satisfies(k -> {
             assertThat(k.etat()).isEqualTo("BIENTOT");
@@ -226,9 +228,7 @@ class RemunerationJournaliereTest {
             assertThat(k.detail()).contains("arrivée le " + m.plusDays(3).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
         });
         assertThat(cands).filteredOn(k -> k.agent().getId().equals(occupe.getId())).singleElement()
-                .satisfies(k -> assertThat(k.etat()).isEqualTo("PRIS"));
-        assertThatThrownBy(() -> campagnes.ajouter(masina.getId(), List.of(occupe.getId()), false, "Agent", "t"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("moins de 7 jours");
+                .satisfies(k -> assertThat(k.selectionnable()).isTrue());
         CampagneService.Ajout r = campagnes.ajouter(masina.getId(), List.of(agent.getId()), false, "Agent", "t");
         assertThat(r.arrivees()).singleElement().asString().contains(agent.getFullName());
 
