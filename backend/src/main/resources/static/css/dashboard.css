@@ -5805,7 +5805,7 @@ a.pd-stat-value:hover { color: #1d4ed8; }
 }
 
 /* Ajout à l'équipe d'une campagne : un petit cadre par équipe de superviseur, côte à côte. */
-.camp-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px;
+.camp-candidates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
   align-items: start; max-height: 560px; }
 .camp-bloc { border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; overflow: hidden;
   box-shadow: 0 1px 2px rgba(16, 37, 66, .05); }
@@ -5822,3 +5822,5 @@ a.pd-stat-value:hover { color: #1d4ed8; }
 .camp-bloc .camp-niv-agent { padding-left: 18px; }
 .camp-bloc .camp-niv-superviseur strong { color: #1d4f8c; }
 .camp-check.is-membre { opacity: .5; }
+@media (max-width: 1100px) { .camp-candidates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .camp-candidates { grid-template-columns: 1fr; } }
