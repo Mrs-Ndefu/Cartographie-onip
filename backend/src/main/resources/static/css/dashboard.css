@@ -4,10 +4,10 @@
   display: none !important;
 }
 
-/* Taille de base du texte : 17 px au lieu de 16 px. Toutes les tailles du tableau de bord (et
-   de Bootstrap) sont en rem, donc tout le texte grandit d'environ 6 % dans les mêmes proportions. */
+/* Taille de base du texte : 17,5 px au lieu de 16 px. Toutes les tailles du tableau de bord (et
+   de Bootstrap) sont en rem, donc tout le texte grandit d'environ 9 % dans les mêmes proportions. */
 html {
-  font-size: 106.25%;
+  font-size: 109.375%;
 }
 
 :root {
