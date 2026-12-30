@@ -110,18 +110,18 @@ class SupervisorPagesRenderTest {
         assertThat(supStats).contains("Répartition géographique", "Classement des quartiers", "Population recensée",
                         "Voir les foyers complets dans le tableau de bord")
                 .doesNotContain("id=\"foyers\"").doesNotContain("id=\"carte\"").doesNotContain("hero-row hero-pro");
-        // Seul accès : le lien « Voir les performances » du profil de l'admin.
+        // Plus de raccourci « Voir les performances » dans le profil (accès par le menu).
         assertThat(mvc.perform(get("/dashboard/profile").with(user("admin@test.local").roles("ADMIN")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .contains("historique/superviseurs", "Voir les performances");
+                .doesNotContain("Voir les performances");
         assertThat(mvc.perform(get("/dashboard/profile").with(user(sup.getUsername()).roles("SUPERVISEUR")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
                 .doesNotContain("historique/superviseurs");
-        // Direction générale : même ligne dans son profil et même page, retour vers ses statistiques.
+        // Direction générale : même page, retour vers ses statistiques ; rien dans son profil.
         Agent dg = agentRepository.save(new Agent(UUID.randomUUID(), "dg.render@test.local", "x", "Directrice Générale", AgentRole.DIRECTION_GENERALE));
         assertThat(mvc.perform(get("/dashboard/profile").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .contains("historique/superviseurs", "Voir les performances");
+                .doesNotContain("Voir les performances");
         assertThat(mvc.perform(get("/dashboard/historique/superviseurs").with(user(dg.getUsername()).roles("DIRECTION_GENERALE")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
